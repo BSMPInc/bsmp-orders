@@ -1649,7 +1649,7 @@ const PAGE_HELP={
     <li>The page looks for those emails when you open it, every couple of minutes while it's open, and when you press <b>Check email</b>. Only emails since the round started count. You can still tick or untick by hand; an email you've unticked won't tick it again.</li>
     <li><b>Available balance</b> follows the <b>Utilities</b> account's balance from Cash Flow &mdash; update it there and it changes here. Use the dropdown under it to follow a different account or to type an amount instead.</li>
     <li><b>Remaining balance</b> = Available balance &minus; Scheduled payments. It turns red when the plan is more than you have.</li>
-    <li><b>Send to Cash Flow</b> turns each Scheduled payment into an LADWP bill on the linked bank account, already marked <b>Scheduled</b> with today as the withdrawal date &mdash; so it counts against that account's Projected balance and shows in the Forecast. Each row then shows "In Cash Flow" (click it to open the bill). Change a charge or multiplier afterwards and press the button again to update the bill's amount. Mark the bills Withdrawn in Cash Flow when the money actually leaves the bank.</li>
+    <li><b>Send to Cash Flow</b> turns each Scheduled payment into an LADWP bill on the linked bank account, already marked <b>Scheduled</b> with no withdrawal date (LADWP takes a day or two; the date is filled in the day you mark the bill Withdrawn) &mdash; so it counts against that account's Projected balance and shows in the Forecast. Each row then shows "In Cash Flow" (click it to open the bill). Change a charge or multiplier afterwards and press the button again to update the bill's amount. Mark the bills Withdrawn in Cash Flow when the money actually leaves the bank.</li>
     <li><b>Payment history</b> at the bottom fills itself in: once every bill you sent is marked <b>Withdrawn</b> in Cash Flow, that round is recorded there &mdash; each account's charge, multiplier, amount, confirmation number and withdrawal date, plus the balance you had when you sent it. Nothing to press. If you start the next round before the money has left the bank, the earlier round is still recorded when its bills are withdrawn.</li>
     <li><b>Start next round</b> unticks every Confirmed box and starts watching for new confirmation emails from that moment; the bills already sent stay in Cash Flow and the next Send makes new ones; charges, multipliers and notices stay so you only change what moved.</li></ul>`},
   archive:{title:'Archive',body:`<p>Invoices that are fully paid (or, for payables, withdrawn) file themselves here automatically, keeping your active Receivables and Payables lists to just what's still open.</p>
@@ -4739,7 +4739,7 @@ window.lwSendToCash=()=>{
   const line=r=>'  '+(r.label||'(unnamed)')+'  '+lwMoney(lwSchedCents(r));
   const sum=l=>lwMoney(l.reduce((t,r)=>t+lwSchedCents(r),0));
   let msg='';
-  if(add.length) msg+='Schedule '+add.length+' LADWP payment'+(add.length===1?'':'s')+' in Cash Flow on '+accounts[acct].name+' ('+sum(add)+' total), withdrawal date today?\n\n'+add.map(line).join('\n');
+  if(add.length) msg+='Schedule '+add.length+' LADWP payment'+(add.length===1?'':'s')+' in Cash Flow on '+accounts[acct].name+' ('+sum(add)+' total)?\n\nNo withdrawal date is set — it is recorded the day you mark each bill Withdrawn.\n\n'+add.map(line).join('\n');
   if(upd.length) msg+=(msg?'\n\n':'')+'Update the amount on '+upd.length+' bill'+(upd.length===1?'':'s')+' already in Cash Flow:\n\n'+upd.map(line).join('\n');
   if(!confirm(msg)) return;
   if(add.length&&ladwp.sentAvailCents==null){ ladwp.sentAvailCents=lwAvailCents(); dbSet('apar/ladwp/sentAvailCents',ladwp.sentAvailCents,'LADWP to Cash Flow'); }   // for the history record
@@ -4747,7 +4747,7 @@ window.lwSendToCash=()=>{
     const id='m_'+Date.now().toString(36)+i+Math.floor(Math.random()*1000);
     const amt=lwSchedCents(r)/100;
     writeOverlay(id,{manual:true,type:'ap',party:'LADWP',ref:r.label||'',rel:lwBillRel(r),amount:amt,
-      issue:today,terms:0,dueDate:today,account:acct,payStatus:'scheduled',planDate:today,payments:[]});
+      issue:today,terms:0,dueDate:today,account:acct,payStatus:'scheduled',payments:[]});   // no planDate: the withdrawal date is the day the bill is marked Withdrawn
     ladwp.accounts[r.id].billId=id;
     dbSet('apar/ladwp/accounts/'+r.id+'/billId',id,'LADWP to Cash Flow');
     logAudit('add',{entryId:id,party:'LADWP',detail:`LADWP plan \u2192 Cash Flow \u00b7 ${r.label||''} \u00b7 ${fmtMoney(amt)} scheduled on ${accounts[acct].name}`});
