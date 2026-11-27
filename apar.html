@@ -4698,13 +4698,13 @@ function renderLadwp(){
     </div>
     <div class="lw-list">
       <div class="lw-head"><span>Account</span><span class="r">New charge</span><span class="r">Multiplier</span><span class="r">Scheduled payment</span><span>Disconnect notice</span><span>Payment confirmed</span><span></span></div>
-      ${rows.length?rows.map(row).join(''):`<div class="acct-empty" style="padding:16px">No LADWP accounts yet. Add them one at a time, or load the four from your payment-schedule spreadsheet.</div>`}
+      ${rows.length?rows.map(row).join(''):!_lwLoaded?`<div class="acct-empty" style="padding:16px"><i class="ti ti-loader"></i> Loading your plan…</div>`:`<div class="acct-empty" style="padding:16px">No LADWP accounts yet. Add them one at a time, or load the four from your payment-schedule spreadsheet.</div>`}
       <div class="lw-sum" id="lw-sum">${lwSumHtml()}</div>
     </div>
     <div class="toolbar" style="margin-top:14px;flex-wrap:wrap;gap:8px">
       <button class="btn primary" onclick="lwAdd()"><i class="ti ti-plus"></i> Add account</button>
       ${rows.length?`<button class="btn" onclick="lwNextRound()" title="Untick every Payment confirmed box; charges, multipliers and notices stay"><i class="ti ti-refresh"></i> Start next round</button>`
-        :`<button class="btn" onclick="lwLoadSheet()"><i class="ti ti-table-import"></i> Load my spreadsheet accounts</button>`}
+        :(_lwLoaded?`<button class="btn" onclick="lwLoadSheet()"><i class="ti ti-table-import"></i> Load my spreadsheet accounts</button>`:'')}
       ${rows.length?`<button class="btn" onclick="lwSendToCash()" title="Create these payments as Scheduled LADWP bills on the linked account in Cash Flow"><i class="ti ti-building-bank"></i> Send to Cash Flow</button>`:''}
       ${rows.length?`<button class="btn" onclick="lwCheckMail(true)" title="Look for LADWP payment confirmation emails now"><i class="ti ti-mail-check"></i> Check email</button>`:''}
       <span id="lw-mailstat">${lwMailStatHtml()}</span>
@@ -4789,7 +4789,7 @@ window.lwDel=id=>{
   delete ladwp.accounts[id]; dbRemove('apar/ladwp/accounts/'+id,'LADWP remove account'); render();
 };
 window.lwLoadSheet=()=>{
-  if(lwRows().length)return;
+  if(!_lwLoaded||lwRows().length)return;   // never before the saved plan has arrived - that is how rows got doubled
   const up={}; const base=Date.now().toString(36);
   LW_SHEET.forEach((x,i)=>{ up['lw'+base+i]=lwNewRow(x[0],x[1],x[2],x[3],i+1); });
   ladwp.accounts=Object.assign(ladwp.accounts||{},up);
