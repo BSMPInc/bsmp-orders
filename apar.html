@@ -467,6 +467,52 @@ body{margin:0;font-family:'Hanken Grotesk',-apple-system,Segoe UI,Arial,sans-ser
   .rr-amt,.rr-due{text-align:left}
   .rr-actions{justify-content:flex-start}
 }
+/* LADWP payment plan */
+.lw-top{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}
+.lw-top .dep-calc{margin-bottom:0;flex:1 1 300px}
+.lw-src{font-size:12px;padding:6px 8px;border:1px solid var(--border);font-family:inherit;background:#fff;color:var(--text);margin-top:8px;width:100%}
+.lw-list{background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden}
+.lw-head,.lw-row{display:grid;grid-template-columns:minmax(80px,1.2fr) minmax(92px,1fr) 62px minmax(100px,1.1fr) 104px 104px 26px;gap:10px;align-items:center;padding:9px 16px}
+.lw-head{border-bottom:1px solid var(--border);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text3)}
+.lw-head .r,.lw-row .r{text-align:right}
+.lw-row{border-bottom:1px solid var(--border2);border-left:3px solid transparent}
+.lw-row.notice{border-left-color:var(--red)}
+.lw-row.done{background:#fafbf8}
+.lw-row.done .lw-sched b{color:var(--text3)}
+.lw-num{width:100%;min-width:0;border:1px solid var(--border);background:#fff;font-size:13px;font-weight:700;font-family:inherit;padding:5px 6px;color:var(--text);text-align:right}
+.lw-num:focus{outline:none;border-color:var(--navy)}
+.lw-money{display:flex;align-items:center;gap:3px}
+.lw-money span{font-size:12px;color:var(--text3)}
+.lw-sched{text-align:right;line-height:1.2}
+.lw-sched b{display:block;font-size:14px;font-weight:800;color:var(--text)}
+.lw-sched small{font-size:10.5px;color:var(--text3);white-space:nowrap}
+.lw-sched small.lw-bill{display:block;color:var(--blue);cursor:pointer;font-weight:700}
+.lw-sched small.lw-bill:hover{text-decoration:underline}
+.lw-sched small.lw-bill.diff{color:var(--amber)}
+.lw-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;font-size:11.5px;font-weight:700;font-family:inherit;padding:5px 6px;border:1px solid var(--border);background:#fff;color:var(--text3);cursor:pointer;white-space:nowrap}
+.lw-chip.on-notice{color:var(--red);background:#fbeceb;border-color:#a32d2d44}
+.lw-chip.on-conf{color:#1f7d57;background:#e7f4ee;border-color:#1f7d5744}
+.lw-acctcell{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lw-acctno{border:1px solid transparent;background:transparent;font-size:10.5px;font-family:inherit;padding:2px 7px;color:var(--text3);min-width:0;width:100%}
+.lw-acctno:hover{background:#f5f7fa}.lw-acctno:focus{background:#fff;border-color:var(--border);outline:none;color:var(--text)}
+.lw-confcell{display:flex;flex-direction:column;gap:2px;min-width:0}
+.lw-confinfo{font-size:10px;color:var(--text3);text-align:center;line-height:1.25}
+.lw-confinfo .diff{color:var(--amber);font-weight:700}
+.lw-mailstat{font-size:11.5px;color:var(--text3)}
+.lw-mailstat.err{color:var(--red)}
+.lw-unmatched{margin-top:12px;background:#BA75170d;border:1px solid #BA751733;color:var(--amber);padding:10px 14px;font-size:12.5px}
+.lw-unmatched div+div{margin-top:4px}
+.lw-sum{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:12px 16px;background:#fafbfd;font-size:13px}
+.lw-sum .k{font-weight:700;color:var(--text)}
+.lw-sum .k small{display:block;font-weight:500;font-size:11px;color:var(--text3)}
+.lw-sum .v{text-align:right;font-weight:800;font-size:14px}
+.lw-sum .tot{border-top:1px solid var(--border);padding-top:8px;margin-top:4px;font-size:15px}
+.lw-sum .v.neg{color:var(--red)}.lw-sum .v.pos{color:var(--green)}
+@media(max-width:640px){
+  .lw-head{display:none}
+  .lw-row{grid-template-columns:1fr 1fr;gap:8px}
+  .lw-sched{text-align:left}
+}
 /* deposit allocation */
 .dep-calc{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:16px;margin-bottom:16px;max-width:420px}
 .dep-calc label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text3);margin-bottom:7px}
@@ -973,6 +1019,7 @@ body{ background-image:none; font-feature-settings:"tnum" 1; font-variant-numeri
       <div class="nav-item" id="nav-payrun" onclick="go('payrun')"><i class="ti ti-cash"></i> Pay Run</div>
       <div class="nav-item" id="nav-recur" onclick="go('recur')"><i class="ti ti-repeat"></i> Recurring <span class="nb" id="nb-recur" style="display:none"></span></div>
       <div class="nav-item" id="nav-deposit" onclick="go('deposit')"><i class="ti ti-chart-pie"></i> Deposits Calculator</div>
+      <div class="nav-item" id="nav-ladwp" onclick="go('ladwp')"><i class="ti ti-bolt"></i> LADWP Plan <span class="nb" id="nb-ladwp" style="display:none"></span></div>
       <div class="nav-item" id="nav-archive" onclick="go('archive')"><i class="ti ti-archive"></i> Archive</div>
       <div class="nav-item" id="nav-activity" onclick="go('activity')"><i class="ti ti-history"></i> Activity</div>
       <div class="nav-item" id="nav-trash" onclick="go('trash')"><i class="ti ti-trash"></i> Trash <span class="nb" id="nb-trash" style="display:none"></span></div>
@@ -1226,6 +1273,8 @@ let vendorAliases = {};   // apar/vendorAliases node: {variantKey: canonicalName
 let vendorAliasNames = {}; // apar/vendorAliasNames node: {variantKey: originalDisplayName} — for un-merge labels
 let apSplit = {};         // apar/apSplit node: {groupKey:true} -> keep this vendor+PO's steps as separate bills
 let auditLog = {};        // apar/audit node: {id:{ts,user,action,entryId,party,detail}}
+let ladwp = {};           // apar/ladwp node: {balance,balanceAccount,accounts:{id:{label,charge,mult,notice,confirmed,order}}} LADWP payment plan
+let mailSettings = {};    // mail/settings node: {proxyUrl,mailboxes} - the LADWP plan reads confirmation emails through the mail proxy
 let aparSettings = {};    // apar/settings node: {deletePin} shared app settings
 let currentUser = null;   // {email, name}
 
@@ -1522,6 +1571,7 @@ function go(p){
     cash:['Cash Flow','Bank account balances vs. what\'s scheduled to come out'],
     recur:['Recurring','Templates that auto-create your repeating bills each cycle'],
     deposit:['Deposits Calculator','Split incoming money across your Profit First buckets'],
+    ladwp:['LADWP Plan','Plan what to pay on each LADWP account against the balance you have'],
     archive:['Archive','Paid & settled invoices, grouped by customer and vendor'],
     payrun:['Pay Run','Per-account plan — which whole invoices to schedule from each balance'],
     activity:['Activity','Who changed what — payments, deletions, and status changes'],
@@ -1532,6 +1582,7 @@ function go(p){
   $('pg-title').textContent=meta[0];$('pg-sub').textContent=meta[1];
   renderPageHelpButton(p);
   render();
+  if(p==='ladwp') lwCheckMail(false);
 }
 // Per-tab help: purpose + how-to, shown in a popover from the title-bar "?" button.
 const PAGE_HELP={
@@ -1583,6 +1634,15 @@ const PAGE_HELP={
   deposit:{title:'Deposits Calculator',body:`<p>Split incoming money across your Profit First buckets (Profit, Owner's Pay, Tax, Operating, etc.).</p>
     <ul><li>Set each bucket's percentage; "Balance to 100%" scales them to total exactly 100%.</li>
     <li>Enter a deposit amount to see how it divides across buckets.</li></ul>`},
+  ladwp:{title:'LADWP Plan',body:`<p>Plan one round of LADWP payments across your accounts and see whether the balance covers it &mdash; the same layout as the payment-schedule spreadsheet.</p>
+    <ul><li>Each row is one LADWP account. Type its <b>New charge</b> and a <b>Multiplier</b> (how many bills' worth to pay). <b>Scheduled payment</b> = New charge &times; Multiplier.</li>
+    <li>Flag an account that has a <b>Disconnect notice</b> &mdash; it gets a red edge so it stands out while you decide where the money goes.</li>
+    <li><b>Payment confirmed</b> ticks itself when LADWP's "thanks for using our online payment service" email arrives. The email is matched by its <b>Account Number</b> &mdash; the small field under each account name. The first time, if that field is empty, a payment whose amount equals exactly one unconfirmed row's Scheduled payment is matched to that row and its account number is filled in for you. The confirmation number and date show under the tick.</li>
+    <li>The page looks for those emails when you open it, every couple of minutes while it's open, and when you press <b>Check email</b>. Only emails since the round started count. You can still tick or untick by hand; an email you've unticked won't tick it again.</li>
+    <li><b>Available balance</b> follows the <b>Utilities</b> account's balance from Cash Flow &mdash; update it there and it changes here. Use the dropdown under it to follow a different account or to type an amount instead.</li>
+    <li><b>Remaining balance</b> = Available balance &minus; Scheduled payments. It turns red when the plan is more than you have.</li>
+    <li><b>Send to Cash Flow</b> turns each Scheduled payment into an LADWP bill on the linked bank account, already marked <b>Scheduled</b> with today as the withdrawal date &mdash; so it counts against that account's Projected balance and shows in the Forecast. Each row then shows "In Cash Flow" (click it to open the bill). Change a charge or multiplier afterwards and press the button again to update the bill's amount. Mark the bills Withdrawn in Cash Flow when the money actually leaves the bank.</li>
+    <li><b>Start next round</b> unticks every Confirmed box and starts watching for new confirmation emails from that moment; the bills already sent stay in Cash Flow and the next Send makes new ones; charges, multipliers and notices stay so you only change what moved.</li></ul>`},
   archive:{title:'Archive',body:`<p>Invoices that are fully paid (or, for payables, withdrawn) file themselves here automatically, keeping your active Receivables and Payables lists to just what's still open.</p>
     <ul><li>Holds both receivables and payables, grouped by customer / vendor.</li>
     <li>Each group shows its count and total settled.</li>
@@ -1623,6 +1683,7 @@ function render(){
   else if(page==='cash') renderCash(entries);
   else if(page==='recur') renderRecurring();
   else if(page==='deposit') renderDeposit();
+  else if(page==='ladwp') renderLadwp();
   else if(page==='archive') renderArchive();
   else if(page==='payrun') renderPayRun();
   else if(page==='activity') renderActivity();
@@ -1638,6 +1699,7 @@ function updateBadges(entries){
   const due=Object.values(recurring).filter(r=>r&&!r.paused&&daysUntil(r.nextDue)!=null&&daysUntil(r.nextDue)<=0).length;
   set('nb-recur',due);
   set('nb-trash',trashedEntries().length);
+  set('nb-ladwp',lwRows().filter(r=>r.notice&&!r.confirmed).length);
 }
 // list view state (per side): search text, group-by-vendor, selected ids
 const listState={ar:{q:'',group:false,sort:'due',dir:1,sel:new Set(),focus:'all',compact:false},ap:{q:'',group:false,sort:'due',dir:1,sel:new Set(),focus:'all',compact:false}};
@@ -4555,10 +4617,296 @@ function tryOpenDeepEntry(){
   openEntry(e.id);
 }
 
+// ── LADWP payment plan ───────────────────────────────────────────────────────
+// One round of LADWP payments: per account, New charge x Multiplier = Scheduled payment,
+// summed against an Available balance. Every write touches a single key under apar/ladwp.
+const LW_SHEET=[['9527',377.73,1,false],['9521',898.65,3,true],['9525',734.82,3,true],['9525C',176.71,3,true]];  // the owner's spreadsheet rows
+function lwRows(){
+  return Object.entries((ladwp&&ladwp.accounts)||{}).filter(([,r])=>r&&typeof r==='object')
+    .map(([id,r])=>({id,...r})).sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0));
+}
+const lwCents=n=>Math.round((Number(n)||0)*100);
+function lwSchedCents(r){ return Math.round(lwCents(r.charge)*Math.max(0,Number(r.mult)||0)); }
+// Balance source: a chosen Cash Flow account, 'typed' for a hand-entered amount, or - when nothing
+// has been chosen yet - the Utilities account (LADWP is paid from it).
+function lwLinkedAcct(){
+  const id=ladwp&&ladwp.balanceAccount;
+  if(id==='typed') return '';
+  if(id&&accounts[id]) return id;
+  const u=Object.entries(accounts||{}).find(([,a])=>a&&/utilit/i.test(a.name||''));
+  return u?u[0]:'';
+}
+// bills already marked Scheduled on that account in Cash Flow (shown, not subtracted)
+function lwAcctSchedCents(accId){
+  const mine=new Set(lwRows().map(r=>r.billId).filter(Boolean));   // this plan's own bills are already in "Scheduled payments"
+  return lwCents(allEntries().filter(e=>e.type==='ap'&&!e.archived&&e.account===accId&&(e.payStatus||'')==='scheduled'&&!mine.has(e.id))
+    .reduce((s,e)=>s+Math.max(0,(e.amount||0)-(e.paid||0)),0));
+}
+function lwAvailCents(){ const id=lwLinkedAcct(); return lwCents(id?accounts[id].balance:(ladwp&&ladwp.balance)); }
+function lwMoney(c){ return (c<0?'−':'')+fmtMoney(Math.abs(c)/100); }
+function lwWork(r){ const m=Math.max(0,Number(r.mult)||0); return fmtMoney(Number(r.charge)||0)+' × '+m; }
+function lwSumHtml(){
+  const rows=lwRows(); let sched=0,conf=0,notice=0;
+  rows.forEach(r=>{ const c=lwSchedCents(r); sched+=c; if(r.confirmed)conf+=c; if(r.notice&&!r.confirmed)notice++; });
+  const avail=lwAvailCents(), rem=avail-sched;
+  const acct=lwLinkedAcct();
+  return `<div class="k">Scheduled payments<small>${rows.length} account${rows.length===1?'':'s'} · ${lwMoney(conf)} confirmed · ${lwMoney(sched-conf)} not yet confirmed${notice?` · ${notice} with a disconnect notice still unconfirmed`:''}</small></div><div class="v">${lwMoney(sched)}</div>
+    <div class="k">Available balance${acct?`<small>${esc(accounts[acct].name)} balance from Cash Flow${lwAcctSchedCents(acct)>0?` · ${lwMoney(lwAcctSchedCents(acct))} of other bills already Scheduled on it there are not subtracted`:''}</small>`:''}</div><div class="v">${lwMoney(avail)}</div>
+    <div class="k tot">Remaining balance<small>${lwMoney(avail)} − ${lwMoney(sched)}</small></div><div class="v tot ${rem<0?'neg':'pos'}">${lwMoney(rem)}</div>
+    ${rem<0?`<div class="dep-warn" style="grid-column:1/-1;margin-top:8px"><i class="ti ti-alert-triangle"></i> This plan is ${lwMoney(-rem)} more than the available balance.</div>`:''}`;
+}
+function lwRecalc(){
+  lwRows().forEach(r=>{
+    const el=document.getElementById('lw-sched-'+r.id);
+    if(el) el.innerHTML=lwSchedHtml(r);
+  });
+  const s=document.getElementById('lw-sum'); if(s) s.innerHTML=lwSumHtml();
+}
+function renderLadwp(){
+  const rows=lwRows();
+  const acct=lwLinkedAcct();
+  const srcOpts=`<option value="typed">Typed amount</option>`+Object.entries(accounts).map(([id,a])=>`<option value="${id}" ${acct===id?'selected':''}>Use ${esc(a.name)} balance</option>`).join('');
+  const row=r=>`<div class="lw-row${r.notice?' notice':''}${r.confirmed?' done':''}">
+      <div class="lw-acctcell"><input class="dep-name" value="${esc(r.label)}" placeholder="Account" title="Your name for this LADWP account" onchange="lwSave('${r.id}','label',this.value)">
+        <input class="lw-acctno" value="${esc(r.acctNo||'')}" placeholder="LADWP account #" title="The Account Number shown in LADWP's payment email - used to tick Payment confirmed automatically" onchange="lwSave('${r.id}','acctNo',this.value)"></div>
+      <div class="lw-money"><span>$</span><input class="lw-num" type="number" step="0.01" min="0" value="${Number(r.charge)||''}" placeholder="0.00" oninput="lwEdit('${r.id}','charge',this.value)" onchange="lwSave('${r.id}','charge',this.value)"></div>
+      <input class="lw-num" type="number" step="1" min="0" value="${r.mult==null?1:r.mult}" title="How many bills' worth to pay" oninput="lwEdit('${r.id}','mult',this.value)" onchange="lwSave('${r.id}','mult',this.value)">
+      <div class="lw-sched" id="lw-sched-${r.id}">${lwSchedHtml(r)}</div>
+      <button class="lw-chip${r.notice?' on-notice':''}" onclick="lwToggle('${r.id}','notice')" title="Click to change">${r.notice?'<i class="ti ti-alert-triangle"></i> Notice':'No notice'}</button>
+      <div class="lw-confcell"><button class="lw-chip${r.confirmed?' on-conf':''}" onclick="lwToggle('${r.id}','confirmed')" title="Click to change">${r.confirmed?'<i class="ti ti-check"></i> Confirmed':'Not yet'}</button>${lwConfInfoHtml(r)}</div>
+      <span class="dep-del" onclick="lwDel('${r.id}')" title="Remove account"><i class="ti ti-trash"></i></span>
+    </div>`;
+  $('content').innerHTML=`<div id="lw-page">
+    <div class="lw-top">
+      <div class="dep-calc">
+        <label>Available balance</label>
+        <div class="dep-calc-in">
+          <span class="dep-cur">$</span>
+          <input id="lw-bal" type="number" step="0.01" placeholder="0.00" value="${acct?(Number(accounts[acct].balance)||0):(Number(ladwp.balance)||'')}" ${acct?'disabled title="Linked to a Cash Flow account — change it there"':''} oninput="lwBal(this.value,false)" onchange="lwBal(this.value,true)" autocomplete="off">
+        </div>
+        <select class="lw-src" onchange="lwBalSrc(this.value)" title="Where the available balance comes from">${srcOpts}</select>
+      </div>
+    </div>
+    <div class="lw-list">
+      <div class="lw-head"><span>Account</span><span class="r">New charge</span><span class="r">Multiplier</span><span class="r">Scheduled payment</span><span>Disconnect notice</span><span>Payment confirmed</span><span></span></div>
+      ${rows.length?rows.map(row).join(''):`<div class="acct-empty" style="padding:16px">No LADWP accounts yet. Add them one at a time, or load the four from your payment-schedule spreadsheet.</div>`}
+      <div class="lw-sum" id="lw-sum">${lwSumHtml()}</div>
+    </div>
+    <div class="toolbar" style="margin-top:14px;flex-wrap:wrap;gap:8px">
+      <button class="btn primary" onclick="lwAdd()"><i class="ti ti-plus"></i> Add account</button>
+      ${rows.length?`<button class="btn" onclick="lwNextRound()" title="Untick every Payment confirmed box; charges, multipliers and notices stay"><i class="ti ti-refresh"></i> Start next round</button>`
+        :`<button class="btn" onclick="lwLoadSheet()"><i class="ti ti-table-import"></i> Load my spreadsheet accounts</button>`}
+      ${rows.length?`<button class="btn" onclick="lwSendToCash()" title="Create these payments as Scheduled LADWP bills on the linked account in Cash Flow"><i class="ti ti-building-bank"></i> Send to Cash Flow</button>`:''}
+      ${rows.length?`<button class="btn" onclick="lwCheckMail(true)" title="Look for LADWP payment confirmation emails now"><i class="ti ti-mail-check"></i> Check email</button>`:''}
+      <span id="lw-mailstat">${lwMailStatHtml()}</span>
+    </div>
+    <div id="lw-unmatched">${lwUnmatchedHtml()}</div>
+  </div>`;
+}
+function lwRow(id){ return ladwp&&ladwp.accounts&&ladwp.accounts[id]; }
+// ── LADWP plan -> Cash Flow: each Scheduled payment becomes a Scheduled LADWP bill on the linked account
+function lwBill(r){ return r.billId?(allEntries().find(e=>e.id===r.billId)||null):null; }   // null once trashed
+const LW_BILL_STATUS={open:'Open',attention:'Attention',scheduled:'Scheduled',withdrawn:'Withdrawn'};
+function lwSchedHtml(r){
+  const e=lwBill(r); let bill='';
+  if(e){
+    const diff=lwCents(e.amount)!==lwSchedCents(r);
+    bill=`<small class="lw-bill${diff?' diff':''}" onclick="openEntry('${e.id}')" title="${diff?'The bill in Cash Flow has a different amount - press Send to Cash Flow to update it. ':''}Click to open the bill">In Cash Flow \u00b7 ${LW_BILL_STATUS[e.payStatus||'open']||esc(e.payStatus)}${diff?` \u00b7 ${lwMoney(lwCents(e.amount))}`:''}</small>`;
+  }
+  return `<b>${lwMoney(lwSchedCents(r))}</b><small>${lwWork(r)}</small>${bill}`;
+}
+function lwBillRel(r){ return 'LADWP payment plan'+(r.acctNo?' \u00b7 acct '+r.acctNo:'')+' \u00b7 '+lwWork(r); }
+window.lwSendToCash=()=>{
+  const acct=lwLinkedAcct();
+  if(!acct){ alert('Pick the bank account these payments come out of first \u2014 the dropdown under Available balance.'); return; }
+  const rows=lwRows().filter(r=>lwSchedCents(r)>0);
+  const add=rows.filter(r=>!lwBill(r));
+  // an existing bill is only re-priced while nothing has been paid or withdrawn on it
+  const upd=rows.filter(r=>{ const e=lwBill(r); return e&&lwCents(e.amount)!==lwSchedCents(r)&&(e.payStatus||'open')!=='withdrawn'&&!(e.paid>0.005); });
+  if(!add.length&&!upd.length){ alert('Every payment in this plan is already in Cash Flow with the same amount.'); return; }
+  const today=toISO(new Date());
+  const line=r=>'  '+(r.label||'(unnamed)')+'  '+lwMoney(lwSchedCents(r));
+  const sum=l=>lwMoney(l.reduce((t,r)=>t+lwSchedCents(r),0));
+  let msg='';
+  if(add.length) msg+='Schedule '+add.length+' LADWP payment'+(add.length===1?'':'s')+' in Cash Flow on '+accounts[acct].name+' ('+sum(add)+' total), withdrawal date today?\n\n'+add.map(line).join('\n');
+  if(upd.length) msg+=(msg?'\n\n':'')+'Update the amount on '+upd.length+' bill'+(upd.length===1?'':'s')+' already in Cash Flow:\n\n'+upd.map(line).join('\n');
+  if(!confirm(msg)) return;
+  add.forEach((r,i)=>{
+    const id='m_'+Date.now().toString(36)+i+Math.floor(Math.random()*1000);
+    const amt=lwSchedCents(r)/100;
+    writeOverlay(id,{manual:true,type:'ap',party:'LADWP',ref:r.label||'',rel:lwBillRel(r),amount:amt,
+      issue:today,terms:0,dueDate:today,account:acct,payStatus:'scheduled',planDate:today,payments:[]});
+    ladwp.accounts[r.id].billId=id;
+    dbSet('apar/ladwp/accounts/'+r.id+'/billId',id,'LADWP to Cash Flow');
+    logAudit('add',{entryId:id,party:'LADWP',detail:`LADWP plan \u2192 Cash Flow \u00b7 ${r.label||''} \u00b7 ${fmtMoney(amt)} scheduled on ${accounts[acct].name}`});
+  });
+  upd.forEach(r=>{
+    const e=lwBill(r); const amt=lwSchedCents(r)/100; const patch={amount:amt,rel:lwBillRel(r)};
+    overlay[e.id]=Object.assign({},overlay[e.id],patch);
+    dbUpdate('apar/entries/'+e.id,patch,'LADWP to Cash Flow');
+    logAudit('add',{entryId:e.id,party:'LADWP',detail:`LADWP plan \u2192 Cash Flow \u00b7 ${r.label||''} \u00b7 amount ${fmtMoney(e.amount)} \u2192 ${fmtMoney(amt)}`});
+  });
+  render();
+  if(typeof showToast==='function'){ try{ showToast('LADWP payments are in Cash Flow'); }catch(e){} }
+};
+window.lwEdit=(id,f,v)=>{ const r=lwRow(id); if(!r)return; r[f]=Math.max(0,Number(v)||0); lwRecalc(); };   // while typing: screen only
+window.lwSave=(id,f,v)=>{
+  const r=lwRow(id); if(!r)return;
+  const val=(f==='label'||f==='acctNo')?String(v||'').trim():Math.max(0,Number(v)||0);
+  r[f]=val; dbSet('apar/ladwp/accounts/'+id+'/'+f,val,'LADWP plan'); lwRecalc();
+  if(f==='acctNo'&&val) lwCheckMail(true);   // a new account number may match an email that was waiting
+};
+window.lwToggle=(id,f)=>{
+  const r=lwRow(id); if(!r)return;
+  r[f]=!r[f]; const up={[f]:r[f]};
+  if(f==='confirmed'){ r.confirmInfo=null; up.confirmInfo=null; }   // a hand tick/untick drops the email's details
+  dbUpdate('apar/ladwp/accounts/'+id,up,'LADWP plan'); render();
+};
+function lwNewRow(label,charge,mult,notice,order){ return {label:label||'',charge:charge||0,mult:mult==null?1:mult,notice:!!notice,confirmed:false,order}; }
+function lwNextOrder(){ return lwRows().reduce((m,r)=>Math.max(m,Number(r.order)||0),0)+1; }
+window.lwAdd=()=>{
+  const id='lw'+Date.now().toString(36);
+  const r=lwNewRow('',0,1,false,lwNextOrder());
+  ladwp.accounts=ladwp.accounts||{}; ladwp.accounts[id]=r;
+  dbSet('apar/ladwp/accounts/'+id,r,'LADWP add account'); render();
+  const rowsEl=document.querySelectorAll('#lw-page .lw-row .dep-name'); if(rowsEl.length) rowsEl[rowsEl.length-1].focus();
+};
+window.lwDel=id=>{
+  const r=lwRow(id); if(!r)return;
+  if(!confirm('Remove LADWP account "'+(r.label||'unnamed')+'" from the plan?'))return;
+  delete ladwp.accounts[id]; dbRemove('apar/ladwp/accounts/'+id,'LADWP remove account'); render();
+};
+window.lwLoadSheet=()=>{
+  if(lwRows().length)return;
+  const up={}; const base=Date.now().toString(36);
+  LW_SHEET.forEach((x,i)=>{ up['lw'+base+i]=lwNewRow(x[0],x[1],x[2],x[3],i+1); });
+  ladwp.accounts=Object.assign(ladwp.accounts||{},up);
+  dbUpdate('apar/ladwp/accounts',up,'LADWP load spreadsheet'); render();
+};
+window.lwBal=(v,commit)=>{
+  if(lwLinkedAcct())return;
+  ladwp.balance=Number(v)||0;
+  if(commit) dbSet('apar/ladwp/balance',ladwp.balance,'LADWP balance');
+  lwRecalc();
+};
+window.lwBalSrc=id=>{
+  ladwp.balanceAccount=id||'typed';   // 'typed' is remembered, so the Utilities default doesn't come back
+  dbSet('apar/ladwp/balanceAccount',ladwp.balanceAccount,'LADWP balance source'); render();
+};
+window.lwNextRound=()=>{
+  const done=lwRows().filter(r=>r.confirmed);
+  if(!done.length){ alert('Nothing is ticked Confirmed yet, so there is nothing to clear.'); return; }
+  if(!confirm('Start the next round?\n\nThis unticks Payment confirmed on '+done.length+' account'+(done.length===1?'':'s')+'. Charges, multipliers and disconnect notices stay as they are.'))return;
+  const up={}; lwRows().forEach(r=>{ if(r.billId){ up[r.id+'/billId']=null; ladwp.accounts[r.id].billId=null; } });
+  done.forEach(r=>{ up[r.id+'/confirmed']=false; up[r.id+'/confirmInfo']=null; ladwp.accounts[r.id].confirmed=false; ladwp.accounts[r.id].confirmInfo=null; });
+  dbUpdate('apar/ladwp/accounts',up,'LADWP next round');
+  // only confirmation emails that arrive after this moment count toward the new round
+  ladwp.roundAt=Date.now(); ladwp.seenConf=null; _lwMail.unmatched=[];
+  dbUpdate('apar/ladwp',{roundAt:ladwp.roundAt,seenConf:null},'LADWP next round'); render();
+};
+
+// ── LADWP confirmation emails -> Payment confirmed ──────────────────────────
+// LADWP's online-payment email carries "Account Number", "Confirmation Number" and
+// "Payment Amount". Read through the mail proxy (same sign-in gate as the Mail app).
+const LW_FROM='ladwp.webnoreply@ladwp.com';
+const LW_DEFAULT_LOOKBACK=3*86400000;   // no round started yet -> only the last 3 days of email count
+let _lwMail={busy:false,at:0,err:'',unmatched:[]};
+function lwRoundAt(){ return Number(ladwp&&ladwp.roundAt)||(Date.now()-LW_DEFAULT_LOOKBACK); }
+function lwAcctKey(v){ return String(v==null?'':v).replace(/\D/g,'').replace(/^0+/,''); }
+function lwParseEmail(text){
+  const t=String(text||'').replace(/\u00a0/g,' ').replace(/\s+/g,' ');
+  const a=t.match(/(?<!Bank )Account Number:\s*(\d{6,})/i);          // not the masked "Bank Account Number: ######6499"
+  const c=t.match(/Confirmation Number:\s*([A-Za-z0-9-]+)/i);
+  const m=t.match(/Payment Amount:\s*\$?\s*([\d,]+\.\d{2})/i);
+  if(!a||!c||!m) return null;
+  return {acct:a[1], conf:c[1], cents:Math.round(parseFloat(m[1].replace(/,/g,''))*100)};
+}
+function lwHtmlText(html){ try{ return new DOMParser().parseFromString(String(html||''),'text/html').body.textContent||''; }catch(e){ return ''; } }
+// list: [{acct,conf,cents,date}] parsed emails. Ticks the matching rows; returns how many it ticked.
+function lwApplyEmails(list){
+  const since=lwRoundAt(); const unmatched=[]; let ticked=0;
+  list.slice().sort((a,b)=>a.date-b.date).forEach(m=>{
+    if(m.date<since) return;
+    if(ladwp.seenConf&&ladwp.seenConf[m.conf]) return;   // already handled (or unticked by hand afterwards)
+    const key=lwAcctKey(m.acct); const rows=lwRows();
+    let r=key?rows.find(x=>lwAcctKey(x.acctNo)===key):null, learned=false;
+    if(!r){   // first time: no row carries this account number yet -> match on an exact, unique amount
+      const c=rows.filter(x=>!x.confirmed&&!lwAcctKey(x.acctNo)&&lwSchedCents(x)>0&&lwSchedCents(x)===m.cents);
+      if(c.length===1){ r=c[0]; learned=true; }
+    }
+    if(!r){ unmatched.push(m); return; }
+    const up={};
+    if(learned) up.acctNo=m.acct;
+    if(!r.confirmed){ up.confirmed=true; up.confirmInfo={conf:m.conf,cents:m.cents,at:m.date}; ticked++; }
+    if(Object.keys(up).length){ Object.assign(ladwp.accounts[r.id],up); dbUpdate('apar/ladwp/accounts/'+r.id,up,'LADWP email confirmation'); }
+    ladwp.seenConf=ladwp.seenConf||{}; ladwp.seenConf[m.conf]=true;
+    dbSet('apar/ladwp/seenConf/'+m.conf,true,'LADWP email confirmation');
+  });
+  _lwMail.unmatched=unmatched;
+  return ticked;
+}
+async function lwMailApi(path){
+  const base=String(mailSettings.proxyUrl||'').replace(/\/+$/,'');
+  if(!base) throw new Error('Mail is not connected yet (set it up in the Mail app)');
+  const tok=await auth.currentUser.getIdToken();
+  const r=await fetch(base+path,{cache:'no-store',headers:{'Authorization':'Bearer '+tok}});
+  if(!r.ok) throw new Error('Mail proxy error '+r.status);
+  return r.json();
+}
+async function lwCheckMail(force){
+  if(_lwMail.busy||!auth.currentUser) return;
+  if(!force&&Date.now()-_lwMail.at<60000) return;
+  if(!lwRows().some(r=>!r.confirmed)) return;   // nothing left to confirm
+  _lwMail.busy=true; _lwMail.err=''; lwPaintMail();
+  let ticked=0;
+  try{
+    const since=lwRoundAt();
+    const d=await lwMailApi('/threads?q='+encodeURIComponent('from:'+LW_FROM+' after:'+Math.floor(since/1000)));
+    const found=[];
+    for(const t of ((d&&d.threads)||[])){
+      const box=Object.keys(t.ids||{})[0]; if(!box) continue;
+      const th=await lwMailApi('/thread?box='+encodeURIComponent(box)+'&id='+encodeURIComponent(t.ids[box]));
+      ((th&&th.messages)||[]).forEach(m=>{
+        if(String(m.fromEmail||'').toLowerCase()!==LW_FROM) return;
+        const e=lwParseEmail(m.bodyText)||lwParseEmail(lwHtmlText(m.bodyHtml));
+        if(e){ e.date=Number(m.date)||0; found.push(e); }
+      });
+    }
+    ticked=lwApplyEmails(found);
+    if(ticked&&typeof showToast==='function'){ try{ showToast('LADWP email: '+ticked+' payment'+(ticked===1?'':'s')+' confirmed'); }catch(e){} }
+  }catch(e){ _lwMail.err=(e&&e.message)||'Could not check email'; }
+  _lwMail.busy=false; _lwMail.at=Date.now();
+  if(page==='ladwp'){
+    const a=document.activeElement;
+    if(ticked&&!(a&&a.closest&&a.closest('#lw-page')&&a.tagName==='INPUT')) render(); else { lwRecalc(); lwPaintMail(); }
+  }
+}
+window.lwCheckMail=lwCheckMail;
+function lwMailStatHtml(){
+  if(_lwMail.busy) return `<span class="lw-mailstat"><i class="ti ti-loader"></i> Checking email\u2026</span>`;
+  if(_lwMail.err) return `<span class="lw-mailstat err"><i class="ti ti-alert-triangle"></i> ${esc(_lwMail.err)}</span>`;
+  if(!_lwMail.at) return `<span class="lw-mailstat">Payment confirmed ticks itself when LADWP's confirmation email arrives</span>`;
+  return `<span class="lw-mailstat">Email checked ${new Date(_lwMail.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})} \u00b7 counting emails since ${new Date(lwRoundAt()).toLocaleDateString('en-US',{month:'numeric',day:'numeric'})}</span>`;
+}
+function lwUnmatchedHtml(){
+  const u=_lwMail.unmatched||[]; if(!u.length) return '';
+  return `<div class="lw-unmatched">${u.map(m=>`<div><i class="ti ti-mail-question"></i> LADWP confirmed <b>${lwMoney(m.cents)}</b> on account <b>${esc(m.acct)}</b> (confirmation #${esc(m.conf)}, ${new Date(m.date).toLocaleDateString('en-US',{month:'numeric',day:'numeric'})}), but no row matches. Type that account number under the right account and it will tick.</div>`).join('')}</div>`;
+}
+function lwPaintMail(){
+  const a=document.getElementById('lw-mailstat'); if(a) a.innerHTML=lwMailStatHtml();
+  const b=document.getElementById('lw-unmatched'); if(b) b.innerHTML=lwUnmatchedHtml();
+}
+function lwConfInfoHtml(r){
+  const c=r.confirmed&&r.confirmInfo; if(!c) return '';
+  const diff=Number(c.cents)!==lwSchedCents(r);
+  return `<div class="lw-confinfo" title="From LADWP's confirmation email">#${esc(c.conf)} \u00b7 ${new Date(Number(c.at)||0).toLocaleDateString('en-US',{month:'numeric',day:'numeric'})}${diff?`<br><span class="diff">paid ${lwMoney(Number(c.cents)||0)}</span>`:''}</div>`;
+}
+
+
 // ── Export ───────────────────────────────────────────────────────────────────
 // ── Backup & restore ─────────────────────────────────────────────────────────
 // Captures every apar/* node into one JSON file you keep off Firebase.
-const BACKUP_NODES=['entries','accounts','recurring','depositBuckets','vendorAccounts','vendorPriority','customerDelay','vendorAliases','vendorAliasNames','apSplit','audit','userNames'];
+const BACKUP_NODES=['entries','accounts','recurring','depositBuckets','vendorAccounts','vendorPriority','customerDelay','vendorAliases','vendorAliasNames','apSplit','audit','userNames','ladwp'];
 function buildBackup(){
   return {
     _meta:{ app:'bsmp-apar', version:'1', exportedAt:new Date().toISOString(),
@@ -4569,7 +4917,7 @@ function buildBackup(){
       depositBuckets:depositBuckets||{}, vendorAccounts:vendorAccounts||{},
       vendorPriority:vendorPriority||{}, customerDelay:customerDelay||{},
       vendorAliases:vendorAliases||{}, vendorAliasNames:vendorAliasNames||{},
-      apSplit:apSplit||{},
+      apSplit:apSplit||{}, ladwp:ladwp||{},
       audit:auditLog||{}, userNames:userNames||{}
     }
   };
@@ -5286,6 +5634,10 @@ onAuthStateChanged(auth,(user)=>{
     onValue(ref(db,'apar/audit'),snap=>{ auditLog=snap.val()||{}; if(page==='activity')render(); });
     onValue(ref(db,'apar/userNames'),snap=>{ userNames=snap.val()||{}; });
     onValue(ref(db,'apar/settings'),snap=>{ aparSettings=snap.val()||{}; });
+    onValue(ref(db,'mail/settings'),snap=>{ mailSettings=snap.val()||{}; });
+    setInterval(()=>{ if(page==='ladwp'&&document.visibilityState==='visible') lwCheckMail(false); },120000);
+    // LADWP plan: while a field on the page has focus, refresh only the computed numbers so typing isn't interrupted
+    onValue(ref(db,'apar/ladwp'),snap=>{ ladwp=snap.val()||{}; if(page==='ladwp'){ const a=document.activeElement; if(a&&a.closest&&a.closest('#lw-page')){ updateBadges(allEntries()); lwRecalc(); } else render(); } else updateBadges(allEntries()); });
   }else{
     currentUser=null;
     hideMgrLock();
