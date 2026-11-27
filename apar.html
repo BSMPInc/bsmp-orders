@@ -502,6 +502,14 @@ body{margin:0;font-family:'Hanken Grotesk',-apple-system,Segoe UI,Arial,sans-ser
 .lw-mailstat.err{color:var(--red)}
 .lw-unmatched{margin-top:12px;background:#BA75170d;border:1px solid #BA751733;color:var(--amber);padding:10px 14px;font-size:12.5px}
 .lw-unmatched div+div{margin-top:4px}
+.lw-hist{width:100%;border-collapse:collapse;font-size:12px;color:var(--text2,var(--text))}
+.lw-hist td{padding:4px 8px 4px 0;border-top:1px solid var(--border);vertical-align:top}
+.lw-hist td.r{text-align:right;white-space:nowrap}
+.lw-hist td.amt{text-align:right;font-weight:800;color:var(--text);white-space:nowrap;padding-right:0}
+.lw-hist .mut{color:var(--text3)}
+.lw-hist .ntc{color:var(--red);font-weight:700}
+.lw-histfoot{font-size:11.5px;color:var(--text3);margin-top:6px;padding-top:6px;border-top:1px solid var(--border)}
+.lw-recorded{margin-top:12px;background:var(--accent-soft);border:1px solid var(--border);color:var(--accent);padding:10px 14px;font-size:12.5px}
 .lw-sum{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:12px 16px;background:#fafbfd;font-size:13px}
 .lw-sum .k{font-weight:700;color:var(--text)}
 .lw-sum .k small{display:block;font-weight:500;font-size:11px;color:var(--text3)}
@@ -1642,6 +1650,7 @@ const PAGE_HELP={
     <li><b>Available balance</b> follows the <b>Utilities</b> account's balance from Cash Flow &mdash; update it there and it changes here. Use the dropdown under it to follow a different account or to type an amount instead.</li>
     <li><b>Remaining balance</b> = Available balance &minus; Scheduled payments. It turns red when the plan is more than you have.</li>
     <li><b>Send to Cash Flow</b> turns each Scheduled payment into an LADWP bill on the linked bank account, already marked <b>Scheduled</b> with today as the withdrawal date &mdash; so it counts against that account's Projected balance and shows in the Forecast. Each row then shows "In Cash Flow" (click it to open the bill). Change a charge or multiplier afterwards and press the button again to update the bill's amount. Mark the bills Withdrawn in Cash Flow when the money actually leaves the bank.</li>
+    <li><b>Payment history</b> at the bottom fills itself in: once every bill you sent is marked <b>Withdrawn</b> in Cash Flow, that round is recorded there &mdash; each account's charge, multiplier, amount, confirmation number and withdrawal date, plus the balance you had when you sent it. Nothing to press. If you start the next round before the money has left the bank, the earlier round is still recorded when its bills are withdrawn.</li>
     <li><b>Start next round</b> unticks every Confirmed box and starts watching for new confirmation emails from that moment; the bills already sent stay in Cash Flow and the next Send makes new ones; charges, multipliers and notices stay so you only change what moved.</li></ul>`},
   archive:{title:'Archive',body:`<p>Invoices that are fully paid (or, for payables, withdrawn) file themselves here automatically, keeping your active Receivables and Payables lists to just what's still open.</p>
     <ul><li>Holds both receivables and payables, grouped by customer / vendor.</li>
@@ -4701,6 +4710,8 @@ function renderLadwp(){
       <span id="lw-mailstat">${lwMailStatHtml()}</span>
     </div>
     <div id="lw-unmatched">${lwUnmatchedHtml()}</div>
+    ${lwRecordedHtml()}
+    ${lwLogHtml()}
   </div>`;
 }
 function lwRow(id){ return ladwp&&ladwp.accounts&&ladwp.accounts[id]; }
@@ -4731,6 +4742,7 @@ window.lwSendToCash=()=>{
   if(add.length) msg+='Schedule '+add.length+' LADWP payment'+(add.length===1?'':'s')+' in Cash Flow on '+accounts[acct].name+' ('+sum(add)+' total), withdrawal date today?\n\n'+add.map(line).join('\n');
   if(upd.length) msg+=(msg?'\n\n':'')+'Update the amount on '+upd.length+' bill'+(upd.length===1?'':'s')+' already in Cash Flow:\n\n'+upd.map(line).join('\n');
   if(!confirm(msg)) return;
+  if(add.length&&ladwp.sentAvailCents==null){ ladwp.sentAvailCents=lwAvailCents(); dbSet('apar/ladwp/sentAvailCents',ladwp.sentAvailCents,'LADWP to Cash Flow'); }   // for the history record
   add.forEach((r,i)=>{
     const id='m_'+Date.now().toString(36)+i+Math.floor(Math.random()*1000);
     const amt=lwSchedCents(r)/100;
@@ -4795,14 +4807,100 @@ window.lwBalSrc=id=>{
 };
 window.lwNextRound=()=>{
   const done=lwRows().filter(r=>r.confirmed);
-  if(!done.length){ alert('Nothing is ticked Confirmed yet, so there is nothing to clear.'); return; }
-  if(!confirm('Start the next round?\n\nThis unticks Payment confirmed on '+done.length+' account'+(done.length===1?'':'s')+'. Charges, multipliers and disconnect notices stay as they are.'))return;
+  const sent=lwSnapLines();
+  if(!done.length&&!sent.length){ alert('Nothing is ticked Confirmed or sent to Cash Flow yet, so there is nothing to clear.'); return; }
+  if(!confirm('Start the next round?\n\nThis unticks Payment confirmed'+(sent.length?' and unlinks the bills in Cash Flow (they stay there, and the round is still recorded in Payment history once they are withdrawn)':'')+'. Charges, multipliers and disconnect notices stay as they are.'))return;
+  if(sent.length){   // bills not withdrawn yet: park the round so it is still recorded later
+    const rid=lwRoundId(sent);
+    if(!(ladwp.log&&ladwp.log[rid])&&!(ladwp.logGone&&ladwp.logGone[rid])){
+      const pend={lines:sent,roundAt:ladwp.roundAt||0}; if(ladwp.sentAvailCents!=null) pend.availCents=ladwp.sentAvailCents;
+      ladwp.pending=ladwp.pending||{}; ladwp.pending[rid]=pend; dbSet('apar/ladwp/pending/'+rid,pend,'LADWP next round');
+    }
+  }
   const up={}; lwRows().forEach(r=>{ if(r.billId){ up[r.id+'/billId']=null; ladwp.accounts[r.id].billId=null; } });
   done.forEach(r=>{ up[r.id+'/confirmed']=false; up[r.id+'/confirmInfo']=null; ladwp.accounts[r.id].confirmed=false; ladwp.accounts[r.id].confirmInfo=null; });
   dbUpdate('apar/ladwp/accounts',up,'LADWP next round');
   // only confirmation emails that arrive after this moment count toward the new round
-  ladwp.roundAt=Date.now(); ladwp.seenConf=null; _lwMail.unmatched=[];
-  dbUpdate('apar/ladwp',{roundAt:ladwp.roundAt,seenConf:null},'LADWP next round'); render();
+  ladwp.roundAt=Date.now(); ladwp.seenConf=null; ladwp.sentAvailCents=null; _lwMail.unmatched=[];
+  dbUpdate('apar/ladwp',{roundAt:ladwp.roundAt,seenConf:null,sentAvailCents:null},'LADWP next round'); render();
+};
+
+// ── LADWP payment history ───────────────────────────────────────────────────
+// A round is recorded by itself once every bill it sent to Cash Flow is Withdrawn.
+// The record id comes from the round's bills, so two open windows write the same record.
+let _lwLoaded=false;
+const lwArr=v=>Array.isArray(v)?v.filter(Boolean):Object.values(v||{}).filter(Boolean);   // RTDB may hand a list back as an object
+function lwSnapLines(){
+  return lwRows().filter(r=>r.billId).map(r=>({label:r.label||'',acctNo:r.acctNo||'',charge:Number(r.charge)||0,mult:Number(r.mult)||0,notice:!!r.notice,
+    conf:(r.confirmInfo&&r.confirmInfo.conf)||'',confAt:(r.confirmInfo&&Number(r.confirmInfo.at))||0,billId:r.billId}));
+}
+function lwRoundId(lines){ return 'r_'+lines.map(l=>l.billId).sort()[0]; }
+// -> finished lines when every bill is withdrawn, 'drop' when none of the bills exist any more, else null
+function lwSettle(lines){
+  const live=lwArr(lines).map(l=>({l,e:allEntries().find(x=>x.id===l.billId)})).filter(x=>x.e);
+  if(!live.length) return 'drop';
+  if(!live.every(x=>(x.e.payStatus||'open')==='withdrawn')) return null;
+  return live.map(x=>({...x.l,cents:lwCents(x.e.amount),withdrawn:x.e.withdrawnDate||''}));
+}
+const lwLineSig=lines=>lwArr(lines).map(l=>[l.billId,l.cents,l.withdrawn,l.conf].join('|')).join(';');
+function lwAutoLog(){
+  if(!_lwLoaded||!_entriesLoaded||!currentUser) return;
+  const todo=[];
+  const cur=lwSnapLines();
+  if(cur.length) todo.push({id:lwRoundId(cur),lines:cur,availCents:ladwp.sentAvailCents,roundAt:ladwp.roundAt||0,pending:false});
+  Object.entries(ladwp.pending||{}).forEach(([id,q])=>{ if(q) todo.push({id,lines:lwArr(q.lines),availCents:q.availCents,roundAt:q.roundAt||0,pending:true}); });
+  todo.forEach(t=>{
+    const unpark=()=>{ if(t.pending){ delete ladwp.pending[t.id]; dbRemove('apar/ladwp/pending/'+t.id,'LADWP history'); } };
+    if(ladwp.logGone&&ladwp.logGone[t.id]){ unpark(); return; }   // the owner deleted this record - don't bring it back
+    const res=lwSettle(t.lines);
+    if(res==='drop'){ unpark(); return; }
+    if(!res) return;
+    const old=ladwp.log&&ladwp.log[t.id];
+    if(!old||lwLineSig(old.lines)!==lwLineSig(res)){
+      const rec={id:t.id,at:(old&&old.at)||Date.now(),roundAt:t.roundAt||0,totalCents:res.reduce((n,l)=>n+l.cents,0),lines:res,by:(old&&old.by)||whoami()};
+      if(t.availCents!=null) rec.availCents=Number(t.availCents)||0;
+      ladwp.log=ladwp.log||{}; ladwp.log[t.id]=rec;
+      dbSet('apar/ladwp/log/'+t.id,rec,'LADWP history');
+    }
+    unpark();
+  });
+}
+function lwRecordedHtml(){
+  const cur=lwSnapLines(); if(!cur.length) return '';
+  const rec=ladwp.log&&ladwp.log[lwRoundId(cur)]; if(!rec) return '';
+  return `<div class="lw-recorded"><i class="ti ti-circle-check"></i> This round's payments have all been withdrawn and are recorded in Payment history below. Press <b>Start next round</b> when the next bills arrive.</div>`;
+}
+function lwLogHtml(){
+  const logs=Object.values(ladwp.log||{}).filter(x=>x&&x.id).sort((a,b)=>(b.at||0)-(a.at||0));
+  const waiting=Object.keys(ladwp.pending||{}).length;
+  const md=ms=>new Date(Number(ms)||0).toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'});
+  const rows=logs.map(e=>{
+    const lines=lwArr(e.lines);
+    const wds=[...new Set(lines.map(l=>l.withdrawn).filter(Boolean))].sort();
+    const when=wds.length?(wds.length===1?fmtDate(wds[0]):fmtDate(wds[0])+' \u2013 '+fmtDate(wds[wds.length-1])):md(e.at);
+    const trs=lines.map(l=>`<tr>
+        <td><b>${esc(l.label||'(unnamed)')}</b>${l.acctNo?` <span class="mut">acct ${esc(l.acctNo)}</span>`:''}${l.notice?` <span class="ntc">disconnect notice</span>`:''}</td>
+        <td class="r mut">${fmtMoney(Number(l.charge)||0)} \u00d7 ${Number(l.mult)||0}</td>
+        <td class="r mut">${l.conf?`conf. #${esc(l.conf)}${l.confAt?' \u00b7 '+md(l.confAt):''}`:'no confirmation email'}</td>
+        <td class="r mut">${l.withdrawn?'withdrawn '+fmtDate(l.withdrawn):''}</td>
+        <td class="amt">${lwMoney(Number(l.cents)||0)}</td></tr>`).join('');
+    const foot=e.availCents!=null?`<div class="lw-histfoot">Available when sent ${lwMoney(e.availCents)} \u2212 paid ${lwMoney(e.totalCents)} = ${lwMoney(e.availCents-e.totalCents)} remaining</div>`:'';
+    return `<div class="dlog-entry">
+      <div class="dlog-top"><span class="dlog-when">Withdrawn ${when}</span><span class="dlog-note">${lines.length} account${lines.length===1?'':'s'}${e.by?' \u00b7 recorded by '+esc(e.by):''}</span><span class="dlog-amt" style="color:var(--text)">${lwMoney(Number(e.totalCents)||0)}</span><span class="dlog-del" title="Delete this record" onclick="lwDelLog('${e.id}')"><i class="ti ti-trash"></i></span></div>
+      <table class="lw-hist">${trs}</table>${foot}
+    </div>`;
+  }).join('');
+  return `<div class="dlog-section" id="lw-log">
+    <div class="dlog-head"><span>Payment history</span>${logs.length?`<span class="dlog-count">${logs.length}</span>`:''}</div>
+    ${waiting?`<div class="dlog-empty">${waiting} earlier round${waiting===1?' is':'s are'} waiting on Cash Flow \u2014 recorded here once those bills are marked Withdrawn.</div>`:''}
+    ${logs.length?rows:'<div class="dlog-empty">Nothing recorded yet. Send a plan to Cash Flow; once every one of its bills is marked <b>Withdrawn</b> there, the round is recorded here by itself.</div>'}
+  </div>`;
+}
+window.lwDelLog=id=>{
+  if(!(ladwp.log&&ladwp.log[id])) return;
+  if(!confirm('Delete this payment-history record?\n\nThe bills themselves stay in Cash Flow / Archive. This cannot be undone.')) return;
+  delete ladwp.log[id]; ladwp.logGone=ladwp.logGone||{}; ladwp.logGone[id]=true;
+  dbRemove('apar/ladwp/log/'+id,'LADWP history'); dbSet('apar/ladwp/logGone/'+id,true,'LADWP history'); render();
 };
 
 // ── LADWP confirmation emails -> Payment confirmed ──────────────────────────
@@ -5619,7 +5717,7 @@ onAuthStateChanged(auth,(user)=>{
     watchConnection();
     onValue(ref(db,'orders'),snap=>{ orders=snap.val()||{}; render(); });
     onValue(ref(db,'pos'),snap=>{ poRecs=snap.val()||{}; render(); });   // PO records: where the vendor-invoice totals live
-    onValue(ref(db,'apar/entries'),snap=>{ overlay=snap.val()||{}; _entriesLoaded=true; autoGenerateDue(); autoArchiveOld(); render(); maybeAutoBackupOnce(); tryOpenDeepEntry(); });
+    onValue(ref(db,'apar/entries'),snap=>{ overlay=snap.val()||{}; _entriesLoaded=true; autoGenerateDue(); autoArchiveOld(); lwAutoLog(); render(); maybeAutoBackupOnce(); tryOpenDeepEntry(); });
     handleMailParams();
     onValue(ref(db,'apar/accounts'),snap=>{ accounts=snap.val()||{}; render(); });
     onValue(ref(db,'apar/recurring'),snap=>{ recurring=snap.val()||{}; _recurLoaded=true; autoGenerateDue(); render(); });
@@ -5637,7 +5735,7 @@ onAuthStateChanged(auth,(user)=>{
     onValue(ref(db,'mail/settings'),snap=>{ mailSettings=snap.val()||{}; });
     setInterval(()=>{ if(page==='ladwp'&&document.visibilityState==='visible') lwCheckMail(false); },120000);
     // LADWP plan: while a field on the page has focus, refresh only the computed numbers so typing isn't interrupted
-    onValue(ref(db,'apar/ladwp'),snap=>{ ladwp=snap.val()||{}; if(page==='ladwp'){ const a=document.activeElement; if(a&&a.closest&&a.closest('#lw-page')){ updateBadges(allEntries()); lwRecalc(); } else render(); } else updateBadges(allEntries()); });
+    onValue(ref(db,'apar/ladwp'),snap=>{ ladwp=snap.val()||{}; _lwLoaded=true; lwAutoLog(); if(page==='ladwp'){ const a=document.activeElement; if(a&&a.closest&&a.closest('#lw-page')){ updateBadges(allEntries()); lwRecalc(); } else render(); } else updateBadges(allEntries()); });
   }else{
     currentUser=null;
     hideMgrLock();
