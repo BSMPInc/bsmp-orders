@@ -932,6 +932,12 @@ select.ss-vin{width:170px;flex-shrink:0}
 .sel-count{font-size:14px;font-weight:700;color:var(--text)}
 .sel-count b{font-family:'DM Mono',monospace;font-size:18px;font-weight:500;color:var(--accent);margin-right:2px}
 .sel-lines{font-size:12px;color:var(--text2)}
+.pm-opt{display:flex;align-items:flex-start;gap:9px;border:1px solid var(--border);padding:9px 11px;cursor:pointer;background:#fff;margin-bottom:6px}
+.pm-opt:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--inset-bg)}
+.pm-opt input[type=radio]{width:15px;height:15px;flex-shrink:0;margin:2px 0 0}
+.pm-opt b{font-size:13.5px}
+.pm-opt small{display:block;font-size:11.5px;color:var(--text2);margin-top:2px;line-height:1.35}
+.pm-opt.src-only{cursor:default;background:var(--inset-bg)}
 .sel-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .sel-check{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;margin-right:4px;background:none;border:0;cursor:pointer;vertical-align:middle;flex-shrink:0}
 .sel-box{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;background:#fff;border:2px solid #8a93a5;color:#fff;font-size:13px}
@@ -2735,6 +2741,19 @@ body.sb-hidden .topbar{padding-left:24px}
 </div>
 
 <!-- Split order: turn in a partial delivery now, keep the balance on the same PO -->
+<div class="modal-bg" id="pomerge-modal" style="display:none;align-items:center;justify-content:center;z-index:72" onclick="if(event.target===this)window.closeModal('pomerge-modal')">
+  <div class="modal" style="max-width:520px;padding:22px;max-height:88vh;display:flex;flex-direction:column">
+    <div style="font-size:17px;font-weight:800;margin-bottom:3px"><i class="ti ti-arrows-join"></i> Merge into one PO</div>
+    <div style="font-size:12.5px;color:var(--text2);margin-bottom:12px" id="pm-sub"></div>
+    <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px">Which PO number should the merged order carry?</div>
+    <div id="pm-list" style="overflow:auto;flex:1;min-height:80px"></div>
+    <div id="pm-hint" style="font-size:12px;color:var(--text2);margin-top:6px;min-height:16px"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button class="btn" onclick="window.closeModal('pomerge-modal')">Cancel</button>
+      <button class="btn green" id="pm-go" onclick="window._pmGo()">Merge</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="split-modal" style="display:none;align-items:center;justify-content:center;z-index:72">
   <div class="modal" style="max-width:470px;padding:22px">
     <div style="font-size:17px;font-weight:800;margin-bottom:3px"><i class="ti ti-scissors"></i> Split order — partial delivery</div>
@@ -4046,6 +4065,7 @@ function renderSelBar(){
     <span class="sel-lines">${lines} line item${lines!==1?'s':''}</span>
     <span class="sel-actions">
       <button class="btn sm" onclick="window._selAll()"><i class="ti ti-checks"></i> Select all shown</button>
+      <button class="btn sm" onclick="window._pmOpen()"${pos>=2?'':' disabled'} title="Put the ticked POs for one customer onto a single PO card - handy for several verbal POs"><i class="ti ti-arrows-join"></i> Merge into one PO</button>
       <button class="btn sm" onclick="window._selClear()"${lines?'':' disabled'}><i class="ti ti-eraser"></i> Clear</button>
       <button class="btn sm" onclick="toggleSelectMode()"><i class="ti ti-x"></i> Done</button>
     </span>`;
@@ -4071,6 +4091,102 @@ window._selAll=()=>{
   selRefresh();
 };
 window._selClear=()=>{ selIds.clear(); selRefresh(); };
+
+// ── Merge POs: put several PO cards for one customer onto a single PO ────────
+// Works from Select mode. Only the PO number on each line changes (jobs, due dates,
+// prices and steps stay as they are); the team notes follow the lines.
+const pmGk=r=>(r.customer||'')+'||'+(r.po||'verbal');
+const pmIsPlainVerbal=po=>!String(po||'').trim()||/^verbal$/i.test(String(po).trim());   // blank or just "verbal"
+const pmIsVerbal=po=>pmIsPlainVerbal(po)||/^verbal\b/i.test(String(po).trim());            // also "Verbal - Fred", "verbal 11/20"
+let _pmPlan=null;
+function pmBuildPlan(){
+  const live=orders.filter(r=>!r.archived);
+  const groups=new Map();
+  live.filter(r=>selIds.has(String(r.id))).forEach(r=>{ const k=pmGk(r); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(r); });
+  const src=[...groups.entries()].map(([gk,rows])=>{
+    const all=live.filter(r=>pmGk(r)===gk);
+    // every open line ticked -> the whole PO moves, finished lines included; otherwise just the ticked lines
+    const whole=all.filter(isOpenRow).every(r=>selIds.has(String(r.id)));
+    return {gk,customer:rows[0].customer||'',po:String(rows[0].po||'').trim(),whole,move:whole?all:rows,total:all.length};
+  });
+  return {src,customers:[...new Set(src.map(x=>x.customer))]};
+}
+function pmTarget(){
+  const v=(document.querySelector('input[name="pm-target"]:checked')||{}).value||'';
+  if(v==='verbal') return '';
+  if(v==='new') return (document.getElementById('pm-new').value||'').trim();
+  if(v.startsWith('src:')) return _pmPlan.src[Number(v.slice(4))].po;
+  return null;
+}
+window._pmOpen=()=>{
+  const plan=pmBuildPlan();
+  if(plan.src.length<2){ alert('Tick at least two POs to merge.'); return; }
+  if(plan.customers.length>1){ alert('Those POs belong to different customers ('+plan.customers.join(', ')+').\n\nA PO card is one customer + one PO number, so only POs for the same customer can be merged.'); return; }
+  _pmPlan=plan;
+  const lines=plan.src.reduce((n,x)=>n+x.move.length,0);
+  document.getElementById('pm-sub').textContent=plan.customers[0]+' · '+plan.src.length+' POs · '+lines+' line item'+(lines!==1?'s':'')+' will sit on one PO card';
+  const parts=x=>{ const ps=[...new Set(x.move.map(r=>(r.part||r.desc||'').trim()).filter(Boolean))]; return ps.slice(0,4).join(', ')+(ps.length>4?' +'+(ps.length-4)+' more':''); };
+  const count=x=>x.whole?(x.move.length+' line'+(x.move.length!==1?'s':'')):(x.move.length+' of '+x.total+' lines (the rest stay where they are)');
+  let firstReal=plan.src.findIndex(x=>!pmIsVerbal(x.po));
+  if(firstReal<0) firstReal=plan.src.findIndex(x=>!pmIsPlainVerbal(x.po));   // all verbal: keep the first one that has a name
+  const rows=plan.src.map((x,i)=>pmIsPlainVerbal(x.po)
+    ? `<div class="pm-opt src-only"><span style="width:15px;flex-shrink:0"></span><span><b>Verbal PO</b><small>${count(x)}${parts(x)?' · '+esc2(parts(x)):''}</small></span></div>`
+    : `<label class="pm-opt"><input type="radio" name="pm-target" value="src:${i}" ${i===firstReal?'checked':''} onchange="window._pmHint()"><span><b>${pmIsVerbal(x.po)?'':'PO '}${esc2(x.po)}</b><small>${count(x)}${parts(x)?' · '+esc2(parts(x)):''}</small></span></label>`).join('');
+  document.getElementById('pm-list').innerHTML=rows+
+    `<label class="pm-opt"><input type="radio" name="pm-target" value="new" onchange="window._pmHint()"><span style="flex:1"><b>A different PO number</b><small>e.g. the written PO that covers these verbal orders</small>
+      <input id="pm-new" type="text" placeholder="PO #" oninput="document.querySelector('input[name=pm-target][value=new]').checked=true;window._pmHint()" onkeydown="if(event.key==='Enter')window._pmGo()" style="display:block;width:100%;box-sizing:border-box;font-size:14px;padding:8px 10px;border:1px solid var(--border);margin-top:6px;font-family:inherit"></span></label>
+     <label class="pm-opt"><input type="radio" name="pm-target" value="verbal" ${firstReal<0?'checked':''} onchange="window._pmHint()"><span><b>Verbal — no PO number</b><small>one verbal PO card for this customer</small></span></label>`;
+  window._pmHint();
+  document.getElementById('pomerge-modal').style.display='flex';
+};
+window._pmHint=()=>{
+  if(!_pmPlan) return;
+  const t=pmTarget(); const el=document.getElementById('pm-hint'); const go=document.getElementById('pm-go');
+  const v=(document.querySelector('input[name="pm-target"]:checked')||{}).value||'';
+  if(v==='new'&&!t){ el.textContent='Type the PO number to use.'; go.disabled=true; return; }
+  go.disabled=false;
+  const cust=_pmPlan.customers[0], moving=new Set(_pmPlan.src.flatMap(x=>x.move.map(r=>String(r.id))));
+  const there=orders.filter(r=>!r.archived&&(r.customer||'')===cust&&(r.po||'verbal')===(t||'verbal')&&!moving.has(String(r.id))).length;
+  el.textContent=there?((t?(pmIsVerbal(t)?t:('PO '+t)):'The verbal PO card')+' already has '+there+' other line'+(there!==1?'s':'')+' for '+cust+' — these will join it.'):'';
+};
+window._pmGo=()=>{
+  const plan=_pmPlan; if(!plan) return;
+  const t=pmTarget(); if(t===null) return;
+  const v=(document.querySelector('input[name="pm-target"]:checked')||{}).value||'';
+  if(v==='new'&&!t){ window._pmHint(); return; }
+  const cust=plan.customers[0];
+  const newKey=chatKey(cust,t), newGk=cust+'||'+(t||'verbal');
+  const chatUp={}; const from=[]; let moved=0;
+  plan.src.forEach(x=>{
+    const oldKey=chatKey(cust,x.po);
+    const changing=x.move.filter(r=>(r.po||'')!==t);
+    if(!changing.length) return;
+    from.push((pmIsPlainVerbal(x.po)?'verbal':(pmIsVerbal(x.po)?x.po:('PO '+x.po)))+' ('+changing.length+' line'+(changing.length!==1?'s':'')+')');
+    changing.forEach(r=>{ if(!r.poFrom) r.poFrom=r.po||'verbal'; r.po=t; moved++; });
+    if(oldKey===newKey) return;
+    // team notes follow the lines: each line's task threads always, the whole-job thread only if the old PO is now empty
+    const mv=(ok,nk)=>{ const th=chats[ok]; if(!th) return; Object.entries(th).forEach(([id,e])=>{ if(e){ chatUp[nk+'/'+id]=e; (chats[nk]=chats[nk]||{})[id]=e; } }); chatUp[ok]=null; delete chats[ok]; };
+    changing.forEach(r=>{ const pre=oldKey+'~'+r.id+'~'; Object.keys(chats).filter(k=>k.startsWith(pre)).forEach(k=>mv(k,newKey+'~'+r.id+'~'+k.slice(pre.length))); });
+    if(x.whole) mv(oldKey,newKey);
+    // Orders Board cards that pointed at the old PO
+    if(x.whole&&typeof BOARD==='object'&&BOARD){
+      Object.values(BOARD).filter(it=>it&&it.type==='order'&&it.gk===x.gk).forEach(it=>{
+        if(Object.values(BOARD).some(o=>o&&o!==it&&o.type==='order'&&o.gk===newGk)){ delete BOARD[it.id]; remove(ref(db,'board/items/'+it.id)).catch(()=>{}); }
+        else { it.gk=newGk; set(ref(db,'board/items/'+it.id),it).catch(()=>{}); }
+      });
+    }
+  });
+  if(!moved){ window.closeModal('pomerge-modal'); alert('Those lines are already on that PO.'); return; }
+  const u=auth.currentUser;
+  if(u){ const e={id:uid(),uid:u.uid,by:u.email||'',at:Date.now(),text:'Merged into '+(t?(pmIsVerbal(t)?t:('PO '+t)):'one verbal PO')+': '+from.join(', ')+'.'};
+    chatUp[newKey+'/'+e.id]=e; (chats[newKey]=chats[newKey]||{})[e.id]=e; }
+  if(Object.keys(chatUp).length) update(chatRef,chatUp).catch(()=>{});
+  saveDB();
+  selIds.clear(); selectedPO=newGk; _pmPlan=null;
+  window.closeModal('pomerge-modal');
+  selRefresh();
+};
+
 
 
 function lineRow(r,ind){
