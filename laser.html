@@ -310,6 +310,7 @@ function isOperatorEmail(email){
 }
 
 const $=id=>document.getElementById(id);
+function drawerTyping(){ const a=document.activeElement; return !!a && a.tagName==='INPUT' && $('lz-drawer').contains(a); }
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const vals=o=>Object.values(o||{}).filter(Boolean);
 const newId=()=>'lz_'+Date.now().toString(36)+Math.floor(Math.random()*1e5).toString(36);
@@ -353,13 +354,13 @@ window.lzOnData=(name,val)=>{
   }
   if(name==='orders'){
     ORDERS=val||[]; ORD={}; ORDERS.forEach(o=>{ ORD[o.id]=o; });
-    if(_loaded){ render(); orderAutoMatch(); if(sel && !$('lz-drawer').contains(document.activeElement)) renderDrawer(); }
+    if(_loaded){ render(); orderAutoMatch(); if(sel && !drawerTyping()) renderDrawer(); }
     return;
   }
   if(name==='cutlog'){
     CUTLOG=vals(val).filter(e=>e && e.id).sort((a,b)=>(b.at||0)-(a.at||0));
     if(page==='log') render();
-    if(sel && FILES[sel] && !$('lz-drawer').contains(document.activeElement)) renderDrawer();
+    if(sel && FILES[sel] && !drawerTyping()) renderDrawer();
     return;
   }
   if(name!=='files') return;
@@ -368,7 +369,7 @@ window.lzOnData=(name,val)=>{
   fillLists(); render();
   if(page==='upload'){ const r=$('up-root'); if(!r || !r.contains(document.activeElement)) renderUpload(); }
   pvBackfill();
-  if(sel){ if(!FILES[sel]) lzClose(); else if(!$('lz-drawer').contains(document.activeElement)) renderDrawer(); }
+  if(sel){ if(!FILES[sel]) lzClose(); else if(!drawerTyping()) renderDrawer(); }
 };
 window.lzOnDenied=()=>{ _denied=true; _loaded=true; render(); };
 window.lzOnAuth=(user)=>{
@@ -687,7 +688,7 @@ window.lzDownloadGroup=async (i)=>{
 };
 
 /* ---------- drawer ---------- */
-window.lzOpen=(id)=>{ sel=id; document.body.classList.add('lz-open'); renderDrawer(); };
+window.lzOpen=(id)=>{ sel=id; $('lz-drawer').dataset.fid=''; document.body.classList.add('lz-open'); renderDrawer(); };
 window.lzClose=()=>{ sel=null; document.body.classList.remove('lz-open'); };
 function pvSvg(p){ return '<svg viewBox="'+esc(p.vb)+'" preserveAspectRatio="xMidYMid meet"><path d="'+esc(p.d)+'" fill="none" stroke="#23262b" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>'; }
 const _pv={};
@@ -700,9 +701,12 @@ async function loadPreview(id){
 }
 function renderDrawer(){
   const f=FILES[sel], d=$('lz-drawer'); if(!f){ return; }
+  // details typed but not saved yet survive a redraw of the same file
+  const typed={}; if(d.dataset.fid===f.id) d.querySelectorAll('input[data-o]').forEach(i=>{ if(i.value!==i.dataset.o) typed[i.id]=i.value; });
+  d.dataset.fid=f.id;
   const older=live().filter(o=>o.replacedBy===f.id).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   const kv=(k,v)=>v?'<div class="k">'+k+'</div><div class="v">'+esc(v)+'</div>':'';
-  const inp=(id,lbl,v,list,cls)=>'<div class="'+(cls||'')+'"><label class="fl">'+lbl+'</label><input class="in" id="'+id+'" value="'+esc(v||'')+'"'+(list?' list="'+list+'"':'')+'></div>';
+  const inp=(id,lbl,v,list,cls)=>'<div class="'+(cls||'')+'"><label class="fl">'+lbl+'</label><input class="in" id="'+id+'" value="'+esc(v||'')+'" data-o="'+esc(v||'')+'"'+(list?' list="'+list+'"':'')+'></div>';
   let act='<button class="btn primary" onclick="lzDownload(\''+f.id+'\','+(f.status==='queue'?'false':'true')+')"><i class="ti ti-download"></i> Download</button>';
   if(f.replacedBy) act+='';
   else if(f.status==='queue') act+='<button class="btn good" onclick="lzCut(\''+f.id+'\')"><i class="ti ti-check"></i> Mark cut</button><button class="btn mgr-only" onclick="lzUnqueue(\''+f.id+'\')">Take off list</button>';
@@ -724,14 +728,22 @@ function renderDrawer(){
       +'<div style="display:flex;gap:8px"><button class="btn" onclick="lzSaveEdit()"><i class="ti ti-device-floppy"></i> Save details</button><span style="flex:1"></span><button class="btn danger" onclick="lzDelete(\''+f.id+'\')"><i class="ti ti-trash"></i> Delete</button></div></div>'
     +(older.length?'<div class="sec-h">Older versions</div>'+older.map(o=>'<div class="hist"><span><b>'+(o.rev?'Rev '+esc(o.rev):esc(o.name||''))+'</b> · '+esc(fmtWhen(o.createdAt))+'</span><span class="sp"></span><button class="btn sm" onclick="lzOpen(\''+o.id+'\')">Open</button></div>').join(''):'')
     +'</div>';
+  Object.keys(typed).forEach(k=>{ const i=$(k); if(i) i.value=typed[k]; });
   loadPreview(f.id);
 }
 window.lzSaveEdit=async ()=>{
   const f=FILES[sel]; if(!f) return;
-  const g=id=>$(id).value.trim();
-  const part=g('e-part'); if(!part){ toast('Part number cannot be blank','err'); return; }
-  await dbUpdate('laser/files/'+f.id,{customer:g('e-customer'),part:part,rev:g('e-rev'),material:g('e-material'),thick:g('e-thick'),qty:g('e-qty'),job:g('e-job'),note:g('e-note')});
+  // only the boxes that were changed are written, so a box that still shows an old value
+  // cannot wipe something filled in since (the job number from a linked order, for one)
+  const map={'e-customer':'customer','e-part':'part','e-rev':'rev','e-material':'material','e-thick':'thick','e-qty':'qty','e-job':'job','e-note':'note'};
+  const patch={};
+  Object.keys(map).forEach(k=>{ const i=$(k); if(i && i.value.trim()!==String(i.dataset.o||'').trim()) patch[map[k]]=i.value.trim(); });
+  if('part' in patch && !patch.part){ toast('Part number cannot be blank','err'); return; }
+  if(!Object.keys(patch).length){ toast('Nothing was changed','ok'); return; }
+  await dbUpdate('laser/files/'+f.id,patch);
+  $('lz-drawer').querySelectorAll('input[data-o]').forEach(i=>{ i.dataset.o=i.value; });
   toast('Saved','ok');
+  if(sel===f.id && FILES[sel]) renderDrawer();
 };
 window.lzDelete=async (id)=>{
   const f=FILES[id]; if(!f) return;
