@@ -10,7 +10,10 @@ The office uploads DXF files; the computer at the laser downloads them.
 - **To Cut** — what the laser operator works from. Files waiting to be cut, grouped by
   **material + thickness** (one group = one sheet setup). Each row: Download, Cut, and a
   small outline of the part (`thumbHtml`; fetched once per file from `laser/previews`).
-  "Download all" per group. Files cut in the last 24 hours sit underneath with "Put back".
+  "Download all" per group. "Sort by" (`qSort`, `lzSort`) regroups the list: Material (default),
+  Customer, or Age (one list, waiting longest first). Files cut in the last 48 hours sit
+  underneath with "Put back"; that heading folds shut (`cutShut`). Both choices are remembered
+  per computer in localStorage (`lz-qsort`, `lz-cutshut`).
 - **Library** — every current file, filed **Customer → Part number**. Opens as a grid of
   customer folders (`libFolder`, `lzFolder`), like the QC drawing library; click a folder for
   its parts (with outlines), "All folders" or the Library tab to go back. A search lists

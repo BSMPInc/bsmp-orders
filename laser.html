@@ -141,6 +141,14 @@ body.role-operator .mgr-only{display:none !important}
 .row .th{flex:none;width:84px;height:60px;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:18px}
 .row .th svg{width:100%;height:100%;padding:4px;box-sizing:border-box}
 .sec-h{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin:22px 0 8px}
+.sec-h.fold{cursor:pointer;user-select:none}
+.sec-h.fold:hover{color:var(--text)}
+.seg-bar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.seg-l{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text2)}
+.seg{display:inline-flex;border:1px solid var(--border2);background:#fff}
+.seg-b{height:32px;padding:0 12px;border:none;border-right:1px solid var(--border2);background:none;font-size:12.5px;font-weight:700;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.seg-b:last-child{border-right:none}
+.seg-b.on{background:var(--accent);color:#fff}
 @media(max-width:620px){ .row{grid-template-columns:minmax(0,1fr) 54px} .row .act{grid-column:1 / -1} .topbar{padding-left:22px} .logo-flag{display:none} .topbar .sub{display:none} }
 
 /* ===== Library ===== */
@@ -300,7 +308,9 @@ let STAGE=[];            // files picked but not uploaded yet
 let ALL={customer:'',job:'',material:'',thick:''};
 let sendNow=true;
 let sel=null;            // file open in the drawer
-let libFolder=null;      // library: null = folder view, else the open customer's key
+let qSort='mat', cutShut=false;   // To Cut: sort choice (mat | cust | age) and whether the recently-cut list is folded; both remembered on this computer
+try{ const s=localStorage.getItem('lz-qsort'); if(s==='cust'||s==='age') qSort=s; cutShut=localStorage.getItem('lz-cutshut')==='1'; }catch(e){}
+let libFolder=null;     // library: null = folder view, else the open customer's key
 let CUSTOMERS=[];
 let ORDERS=[], ORD={};   // open orders from the Orders app (read only), and the same by id
 let CUTLOG=[];           // laser/cutLog, newest first: one entry each time a file is marked cut
@@ -476,7 +486,7 @@ function rowHtml(f,mode){
   const due=dueOf(f), late=due && mode==='queue' && due<todayStr();
   const pick=(mode==='queue' && !f.orderId && !f.job)?orderMatches(f).length:0;
   const DUE='\u0001';   // placeholder, swapped for the (possibly red) due date after everything is escaped
-  const bits=[f.customer, f.job?'Job '+f.job:'', f.po?'PO '+f.po:'', due?DUE:'', mode==='lib'?[f.material,f.thick].filter(Boolean).join(' '):'', dims(f), f.note].filter(Boolean).map(x=>x===DUE?(late?'<b style="color:var(--red)">Due '+esc(fmtDue(due))+'</b>':'Due '+esc(fmtDue(due))):esc(String(x).replace(/\u0001/g,''))).join(' · ');
+  const bits=[f.customer, f.job?'Job '+f.job:'', f.po?'PO '+f.po:'', due?DUE:'', (mode==='lib' || (mode==='queue' && qSort!=='mat'))?[f.material,f.thick].filter(Boolean).join(' '):'', dims(f), f.note].filter(Boolean).map(x=>x===DUE?(late?'<b style="color:var(--red)">Due '+esc(fmtDue(due))+'</b>':'Due '+esc(fmtDue(due))):esc(String(x).replace(/\u0001/g,''))).join(' · ');
   let act='';
   if(mode==='queue') act='<button class="btn sm" onclick="event.stopPropagation();lzDownload(\''+f.id+'\')"><i class="ti ti-download"></i> Download</button><button class="btn sm good" onclick="event.stopPropagation();lzCut(\''+f.id+'\')"><i class="ti ti-check"></i> Cut</button>';
   else if(mode==='cut') act='<button class="btn sm" onclick="event.stopPropagation();lzUncut(\''+f.id+'\')"><i class="ti ti-arrow-back-up"></i> Put back</button>';
@@ -492,22 +502,31 @@ function rowHtml(f,mode){
 function queueHtml(){
   const q=live().filter(f=>f.status==='queue' && isCurrent(f) && match(f));
   const map={};
-  q.forEach(f=>{ const k=key(f.material)+'|'+key(f.thick); (map[k]=map[k]||{label:[f.material||'No material',f.thick||'no thickness'].join(' · '),items:[]}).items.push(f); });
+  const age=f=>f.queuedAt||f.createdAt||0;
+  if(qSort==='age'){ if(q.length) map.all={label:'Waiting longest first',items:q}; }
+  else if(qSort==='cust') q.forEach(f=>{ const k=key(f.customer)||'~'; (map[k]=map[k]||{label:f.customer||'No customer',items:[]}).items.push(f); });
+  else q.forEach(f=>{ const k=key(f.material)+'|'+key(f.thick); (map[k]=map[k]||{label:[f.material||'No material',f.thick||'no thickness'].join(' · '),items:[]}).items.push(f); });
   _groups=Object.values(map).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
-  let h='';
+  const sb=(k,t,ic)=>'<button class="seg-b'+(qSort===k?' on':'')+'" onclick="lzSort(\''+k+'\')"><i class="ti '+ic+'"></i> '+t+'</button>';
+  let h='<div class="seg-bar"><span class="seg-l">Sort by</span><div class="seg">'+sb('mat','Material','ti-stack-2')+sb('cust','Customer','ti-building')+sb('age','Age','ti-clock')+'</div></div>';
   if(!_groups.length) h+='<div class="card"><div class="empty"><i class="ti ti-bolt"></i>'+(query?'Nothing waiting matches “'+esc(query)+'”.':'Nothing is waiting to be cut.')+'</div></div>';
   _groups.forEach((g,i)=>{
-    g.items.sort((a,b)=>(dueOf(a)||'9999').localeCompare(dueOf(b)||'9999') || (a.queuedAt||0)-(b.queuedAt||0));   // what is due first, then oldest
+    if(qSort==='age') g.items.sort((a,b)=>age(a)-age(b));   // oldest first
+    else g.items.sort((a,b)=>(dueOf(a)||'9999').localeCompare(dueOf(b)||'9999') || age(a)-age(b));   // what is due first, then oldest
     const newN=g.items.filter(f=>!f.dlAt).length;
     h+='<div class="card"><div class="grp-h"><span class="mat">'+esc(g.label)+'</span><span class="cnt">'+g.items.length+' file'+(g.items.length===1?'':'s')+(newN?' · '+newN+' new':'')+'</span><span class="sp"></span>'
       +'<button class="btn sm primary" onclick="lzDownloadGroup('+i+')"><i class="ti ti-download"></i> Download all</button></div>'
       +g.items.map(f=>rowHtml(f,'queue')).join('')+'</div>';
   });
-  const dayAgo=Date.now()-24*3600*1000;
-  const cut=live().filter(f=>f.status==='done' && f.cutAt>dayAgo && isCurrent(f) && match(f)).sort((a,b)=>b.cutAt-a.cutAt);
-  if(cut.length) h+='<div class="sec-h">Cut in the last 24 hours</div><div class="card">'+cut.map(f=>rowHtml(f,'cut')).join('')+'</div>';
+  const since=Date.now()-48*3600*1000;
+  const cut=live().filter(f=>f.status==='done' && f.cutAt>since && isCurrent(f) && match(f)).sort((a,b)=>b.cutAt-a.cutAt);
+  if(cut.length) h+='<div class="sec-h fold" onclick="lzCutFold()"><i class="ti ti-chevron-'+(cutShut?'right':'down')+'"></i> Cut in the last 48 hours · '+cut.length+' file'+(cut.length===1?'':'s')+'</div>'
+    +(cutShut?'':'<div class="card">'+cut.map(f=>rowHtml(f,'cut')).join('')+'</div>');
   return h;
 }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+window.lzSort=(k)=>{ qSort=k; lsSet('lz-qsort',k); render(); };
+window.lzCutFold=()=>{ cutShut=!cutShut; lsSet('lz-cutshut',cutShut?'1':'0'); render(); };
 
 /* ---------- Library ---------- */
 function libraryHtml(){
