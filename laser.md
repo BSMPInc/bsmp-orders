@@ -129,7 +129,25 @@ archived) trimmed to `{id, customer, po, job, part, rev, desc, qty, due, status}
 - The file's `job` field is the job number and `po` the PO number (a hand upload's "PO / job"
   box goes into `job`).
 
+## Cut Log (added 2026-11-30)
+
+Pressing Cut (To Cut row or the drawer's Mark cut) opens a box asking how many parts were cut
+(`lzCut` → `lzCutGo`). It starts at the ordered quantity, takes a whole number (0 allowed) and an
+optional note. Nothing is saved until the number is valid.
+
+- **RTDB `laser/cutLog/<id>`**: `{id, fileId, name, part, rev, customer, material, thick, job, po,
+  orderId, qtyOrdered, qtyCut, note, at, by}`. Part details are copied in, so a line still reads
+  right after the file is edited or deleted. Covered by the existing `laser` rule.
+- The log line is written first, then the file gets `status:'done', cutAt, cutBy, cutQty, cutLogId`.
+- **Put back** means the Cut press was a mistake: it removes that log line (`cutLogId`).
+- **Cut Log page**: newest first, grouped by day with files and parts totals, searchable from the
+  top bar, shows the newest 300. "Save as spreadsheet" writes a CSV of everything that matches.
+  A quantity below the ordered one shows amber. The file's drawer lists its own "Cut history".
+- Deleting a file leaves its log lines.
+
 ## Not built yet
+
+- Cutting short does not keep the file on To Cut for the remainder.
 
 - Link to an order line in `orders.html`.
 - `orders.html` has no app switcher, so there is no link to this app from Orders.

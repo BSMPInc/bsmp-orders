@@ -221,6 +221,7 @@ body.lz-open #lz-drawer{display:flex}
       <div class="nav-item active" id="nav-queue" onclick="lzPage('queue')"><i class="ti ti-bolt"></i><span class="nav-label">To Cut</span></div>
       <div class="nav-item" id="nav-library" onclick="lzPage('library')"><i class="ti ti-folders"></i><span class="nav-label">Library</span></div>
       <div class="nav-item" id="nav-upload" onclick="lzPage('upload')"><i class="ti ti-upload"></i><span class="nav-label">Upload</span></div>
+      <div class="nav-item" id="nav-log" onclick="lzPage('log')"><i class="ti ti-list-check"></i><span class="nav-label">Cut Log</span></div>
       <div class="nav-sec">This computer</div>
       <div class="nav-item" onclick="lzPickFolder()"><i class="ti ti-folder-down"></i><span class="nav-label" id="nav-folder">Save folder…</span></div>
     </div>
@@ -246,6 +247,7 @@ body.lz-open #lz-drawer{display:flex}
   <button class="dock-tab active" id="dock-queue" onclick="lzPage('queue')"><i class="ti ti-bolt"></i><span id="dock-queue-lbl">To Cut</span></button>
   <button class="dock-tab" id="dock-library" onclick="lzPage('library')"><i class="ti ti-folders"></i><span>Library</span></button>
   <button class="dock-tab" id="dock-upload" onclick="lzPage('upload')"><i class="ti ti-upload"></i><span id="dock-upload-lbl">Upload</span></button>
+  <button class="dock-tab" id="dock-log" onclick="lzPage('log')"><i class="ti ti-list-check"></i><span>Cut Log</span></button>
   <div class="dock-switch">
     <span class="lbl">Switch app</span>
     <div class="dock-chips">
@@ -291,6 +293,7 @@ let sel=null;            // file open in the drawer
 let closed={};           // library customers folded shut
 let CUSTOMERS=[];
 let ORDERS=[], ORD={};   // open orders from the Orders app (read only), and the same by id
+let CUTLOG=[];           // laser/cutLog, newest first: one entry each time a file is marked cut
 let _groups=[];
 let _busy=false;
 let INBOX_EDIT={};       // details typed on From SolidWorks rows, kept until they are saved
@@ -353,6 +356,12 @@ window.lzOnData=(name,val)=>{
     if(_loaded){ render(); orderAutoMatch(); if(sel && !$('lz-drawer').contains(document.activeElement)) renderDrawer(); }
     return;
   }
+  if(name==='cutlog'){
+    CUTLOG=vals(val).filter(e=>e && e.id).sort((a,b)=>(b.at||0)-(a.at||0));
+    if(page==='log') render();
+    if(sel && FILES[sel] && !$('lz-drawer').contains(document.activeElement)) renderDrawer();
+    return;
+  }
   if(name!=='files') return;
   FILES=val||{}; _loaded=true; _denied=false;
   orderAutoMatch();
@@ -381,10 +390,10 @@ function fillLists(){
 }
 
 /* ---------- pages ---------- */
-const TITLES={queue:['To Cut','Files waiting for the laser'],library:['Library','Every file, by customer and part'],upload:['Upload','Add DXF files']};
+const TITLES={queue:['To Cut','Files waiting for the laser'],library:['Library','Every file, by customer and part'],upload:['Upload','Add DXF files'],log:['Cut Log','Every file marked cut, and how many parts']};
 window.lzPage=(p)=>{
   page=p;
-  ['queue','library','upload'].forEach(k=>{ $('nav-'+k).classList.toggle('active',k===p); $('dock-'+k).classList.toggle('active',k===p); });
+  ['queue','library','upload','log'].forEach(k=>{ $('nav-'+k).classList.toggle('active',k===p); $('dock-'+k).classList.toggle('active',k===p); });
   $('tb-title').textContent=TITLES[p][0]; $('tb-sub').textContent=TITLES[p][1];
   render(true); window.scrollTo(0,0);
 };
@@ -400,8 +409,50 @@ function render(force){
   let h='';
   if(_denied) h+='<div class="banner"><i class="ti ti-alert-triangle"></i> This app cannot read its data yet. The Firebase rule for “laser” has not been published.</div>';
   if(!_loaded){ c.innerHTML=h+'<div class="empty"><i class="ti ti-loader-2 spin"></i>Loading…</div>'; return; }
-  c.innerHTML=h+(page==='queue'?queueHtml():libraryHtml());
+  c.innerHTML=h+(page==='queue'?queueHtml():page==='log'?logHtml():libraryHtml());
 }
+
+/* ---------- Cut Log: one line each time a file is marked cut ----------
+   laser/cutLog/<id> = {id, fileId, name, part, rev, customer, material, thick, job, po, orderId, qtyOrdered, qtyCut, note, at, by}.
+   The part details are copied in, so a line still reads right after the file is edited or deleted. */
+const LOG_SHOW=300;
+function logMatches(){
+  if(!query) return CUTLOG;
+  const ws=query.toLowerCase().split(/\s+/).filter(Boolean);
+  return CUTLOG.filter(e=>{ const h=[e.part,e.name,e.customer,e.job,e.po,e.material,e.thick,e.by,e.note].join(' ').toLowerCase(); return ws.every(w=>h.includes(w)); });
+}
+function logDay(t){ const d=new Date(t), n=new Date(); if(d.toDateString()===n.toDateString()) return 'Today'; return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+(d.getFullYear()!==n.getFullYear()?' '+d.getFullYear():''); }
+function cutQtyHtml(e){
+  const short=+e.qtyOrdered>0 && +e.qtyCut<+e.qtyOrdered;
+  return '<span'+(short?' style="color:var(--amber)"':'')+'>'+esc(e.qtyCut)+'</span><small>'+(+e.qtyOrdered>0?'of '+esc(e.qtyOrdered):'cut')+'</small>';
+}
+function logHtml(){
+  const all=logMatches();
+  if(!all.length) return '<div class="card"><div class="empty"><i class="ti ti-list-check"></i>'+(query?'No cut matches “'+esc(query)+'”.':'Nothing has been logged yet. A line is added each time a file is marked cut.')+'</div></div>';
+  const es=all.slice(0,LOG_SHOW);
+  let h='<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span class="muted" style="font-size:12.5px">'+all.length+' cut'+(all.length===1?'':'s')+(all.length>es.length?', showing the newest '+es.length:'')+'</span><span style="flex:1"></span>'
+    +'<button class="btn sm" onclick="lzLogCsv()"><i class="ti ti-table-export"></i> Save as spreadsheet</button></div>';
+  let day='', open=false;
+  es.forEach(e=>{
+    const d=logDay(e.at);
+    if(d!==day){ if(open) h+='</div>'; day=d; open=true; const n=es.filter(x=>logDay(x.at)===d), parts=n.reduce((s,x)=>s+(+x.qtyCut||0),0); h+='<div class="sec-h">'+esc(d)+' · '+n.length+' file'+(n.length===1?'':'s')+' · '+parts+' part'+(parts===1?'':'s')+'</div><div class="card">'; }
+    const bits=[e.customer, e.job?'Job '+e.job:'', e.po?'PO '+e.po:'', [e.material,e.thick].filter(Boolean).join(' '), e.note].filter(Boolean).map(esc).join(' · ');
+    h+='<div class="row"'+(FILES[e.fileId]?' onclick="lzOpen(\''+e.fileId+'\')"':' style="cursor:default"')+'>'
+      +'<div style="min-width:0"><div class="pn">'+esc(e.part||e.name)+(e.rev?'<span class="rev">Rev '+esc(e.rev)+'</span>':'')+'</div><div class="meta">'+bits+'</div></div>'
+      +'<div class="qty">'+cutQtyHtml(e)+'</div>'
+      +'<div class="act" style="font-size:12px;color:var(--text2);white-space:nowrap">'+esc(e.by||'')+' · '+esc(new Date(e.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}))+'</div></div>';
+  });
+  return h+(open?'</div>':'');
+}
+window.lzLogCsv=()=>{
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const p2=n=>String(n).padStart(2,'0');
+  const rows=[['Date','Time','Part','Rev','Customer','Job','PO','Material','Thickness','Qty ordered','Qty cut','Cut by','Note','File']];
+  logMatches().forEach(e=>{ const d=new Date(e.at); rows.push([d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()), p2(d.getHours())+':'+p2(d.getMinutes()), e.part, e.rev, e.customer, e.job, e.po, e.material, e.thick, e.qtyOrdered, e.qtyCut, e.by, e.note, e.name]); });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
+  a.download='Laser cut log '+todayStr()+'.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
 
 /* ---------- To Cut ---------- */
 function statusChip(f){
@@ -423,7 +474,7 @@ function rowHtml(f,mode){
   return '<div class="row" onclick="lzOpen(\''+f.id+'\')">'
     +'<div style="min-width:0"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
     +'<div class="meta">'+chip+bits+'</div></div>'
-    +'<div class="qty">'+(mode==='lib'?'':(esc(f.qty||'–')+'<small>qty</small>'))+'</div>'
+    +'<div class="qty">'+(mode==='lib'?'':(mode==='cut' && f.cutQty!=null)?cutQtyHtml({qtyCut:f.cutQty,qtyOrdered:parseInt(f.qty,10)||''}):(esc(f.qty||'–')+'<small>qty</small>'))+'</div>'
     +'<div class="act">'+act+'</div></div>';
 }
 function queueHtml(){
@@ -524,14 +575,36 @@ function orderSectionHtml(f){
 }
 
 /* ---------- actions ---------- */
-window.lzCut=async (id)=>{
+// Cut asks how many parts came off the laser, then writes the log line first and the file second.
+window.lzCut=(id)=>{
   const f=FILES[id]; if(!f) return;
-  await dbUpdate('laser/files/'+id,{status:'done',cutAt:Date.now(),cutBy:me(),cuts:(+f.cuts||0)+1});
-  toast((f.part||f.name)+' marked cut','ok');
+  const want=parseInt(f.qty,10)>0?parseInt(f.qty,10):'';
+  $('lz-modal-box').innerHTML='<h3>Mark cut</h3><div class="sub">'+esc(f.part||f.name)+(f.rev?' Rev '+esc(f.rev):'')+(want?' · '+want+' ordered':'')+'</div>'
+    +'<div><label class="fl">How many parts were cut?</label><input class="in" id="m-cutqty" inputmode="numeric" autocomplete="off" style="font-family:var(--mono);font-size:22px;padding:10px 12px" value="'+esc(want)+'" onkeydown="if(event.key===\'Enter\') lzCutGo(\''+id+'\')"></div>'
+    +'<div style="margin-top:10px"><label class="fl">Note (optional)</label><input class="in" id="m-cutnote" autocomplete="off" placeholder="Scrap, short sheet, remnant used…" onkeydown="if(event.key===\'Enter\') lzCutGo(\''+id+'\')"></div>'
+    +'<div id="m-cuterr" style="color:var(--red);font-size:12.5px;min-height:16px;margin-top:8px"></div>'
+    +'<div class="ft" style="margin-top:6px"><button class="btn" onclick="lzModalClose()">Cancel</button><button class="btn good" id="m-cutgo" onclick="lzCutGo(\''+id+'\')"><i class="ti ti-check"></i> Mark cut</button></div>';
+  $('lz-modal').style.display='flex'; setTimeout(()=>{ const q=$('m-cutqty'); if(q){ q.focus(); q.select(); } },30);
 };
+window.lzCutGo=async (id)=>{
+  const f=FILES[id]; if(!f){ lzModalClose(); return; }
+  const raw=$('m-cutqty').value.trim(), n=Number(raw);
+  if(raw==='' || !Number.isInteger(n) || n<0){ $('m-cuterr').textContent='Type how many parts were cut (a whole number).'; $('m-cutqty').focus(); return; }
+  const btn=$('m-cutgo'); if(btn.disabled) return; btn.disabled=true;
+  const note=$('m-cutnote').value.trim(), at=Date.now(), lid='c_'+at.toString(36)+Math.floor(Math.random()*1e5).toString(36);
+  try{
+    await dbSet('laser/cutLog/'+lid,{id:lid,fileId:id,name:f.name||'',part:f.part||'',rev:f.rev||'',customer:f.customer||'',material:f.material||'',thick:f.thick||'',
+      job:f.job||'',po:f.po||'',orderId:(f.orderId && f.orderId!=='none')?f.orderId:'',qtyOrdered:parseInt(f.qty,10)>0?parseInt(f.qty,10):'',qtyCut:n,note:note,at:at,by:me()});
+    await dbUpdate('laser/files/'+id,{status:'done',cutAt:at,cutBy:me(),cutQty:n,cutLogId:lid,cuts:(+f.cuts||0)+1});
+  }catch(e){ btn.disabled=false; return; }
+  lzModalClose();
+  toast((f.part||f.name)+': '+n+' cut, logged','ok');
+};
+// Put back = the Cut press was a mistake, so its log line goes too.
 window.lzUncut=async (id)=>{
   const f=FILES[id]; if(!f) return;
-  await dbUpdate('laser/files/'+id,{status:'queue',cutAt:null,cutBy:null,cuts:Math.max(0,(+f.cuts||1)-1)});
+  if(f.cutLogId){ try{ await window.lzRemove('laser/cutLog/'+f.cutLogId); }catch(e){ console.error('cut log remove failed',e); } }
+  await dbUpdate('laser/files/'+id,{status:'queue',cutAt:null,cutBy:null,cutQty:null,cutLogId:null,cuts:Math.max(0,(+f.cuts||1)-1)});
 };
 window.lzUnqueue=async (id)=>{ await dbUpdate('laser/files/'+id,{status:'done'}); toast('Taken off the To Cut list','ok'); };
 window.lzSend=(id)=>{
@@ -639,10 +712,11 @@ function renderDrawer(){
     +(f.replacedBy?'<div class="banner" style="color:var(--amber);background:var(--amber-soft);border-color:#e6d6ad">This is an older version. A newer file replaced it.</div>':'')
     +'<div class="pv" id="dw-pv"><i class="ti ti-loader-2 spin"></i></div><div class="pv-size">'+esc(dims(f)||'')+'</div>'
     +'<div class="dw-act">'+act+'</div>'
-    +'<div class="kv">'+kv('Status',f.replacedBy?'Replaced':f.status==='inbox'?'Came from SolidWorks, waiting for details':f.status==='queue'?(f.dlAt?'Downloaded by '+(f.dlBy||'')+' '+fmtWhen(f.dlAt):'Waiting to be cut'):(f.cutAt?'Cut by '+(f.cutBy||'')+' '+fmtWhen(f.cutAt):'In the library'))
+    +'<div class="kv">'+kv('Status',f.replacedBy?'Replaced':f.status==='inbox'?'Came from SolidWorks, waiting for details':f.status==='queue'?(f.dlAt?'Downloaded by '+(f.dlBy||'')+' '+fmtWhen(f.dlAt):'Waiting to be cut'):(f.cutAt?(f.cutQty!=null?f.cutQty+' cut by ':'Cut by ')+(f.cutBy||'')+' '+fmtWhen(f.cutAt):'In the library'))
       +kv('Customer',f.customer)+kv('Material',[f.material,f.thick].filter(Boolean).join(' · '))+kv('Quantity',f.qty)+kv('Job',f.job)+kv('PO',f.po)+kv('Due',dueOf(f)?fmtDue(dueOf(f)):'')+kv('Note',f.note)
       +kv('File',(f.name||'')+' ('+fmtSize(f.size)+')')+kv('Uploaded',(f.by||'')+' '+fmtWhen(f.createdAt))+kv('Times cut',f.cuts?String(f.cuts):'')+'</div>'
     +orderSectionHtml(f)
+    +(()=>{ const cl=CUTLOG.filter(e=>e.fileId===f.id); return cl.length?'<div class="sec-h" style="margin-top:0">Cut history</div>'+cl.slice(0,20).map(e=>'<div class="hist"><span><b>'+esc(e.qtyCut)+(+e.qtyOrdered>0?' of '+esc(e.qtyOrdered):'')+' cut</b> · '+esc(e.by||'')+' · '+esc(fmtWhen(e.at))+(e.job?' · Job '+esc(e.job):'')+(e.note?' · '+esc(e.note):'')+'</span></div>').join('')+'<div style="height:14px"></div>':''; })()
     +'<div class="mgr-only"><div class="sec-h" style="margin-top:0">Edit details</div><div class="ed">'
       +inp('e-customer','Customer',f.customer,'dl-cust','w2')+inp('e-part','Part number',f.part)+inp('e-rev','Rev',f.rev)
       +inp('e-material','Material',f.material,'dl-mat')+inp('e-thick','Thickness',f.thick,'dl-thk')+inp('e-qty','Quantity',f.qty)+inp('e-job','PO / job',f.job)
@@ -973,6 +1047,7 @@ onAuthStateChanged(auth, (user)=>{
     if(fd) fd.style.background='#4ade80'; if(ft) ft.textContent=(user.email||'').split('@')[0]||'Signed in';
     window.lzOnAuth(user);
     _unsub.push(onValue(ref(db,'laser/files'), s=> window.lzOnData('files', s.val()||{}), err=>{ console.error('laser/files:',err); window.lzOnDenied(); }));
+    _unsub.push(onValue(ref(db,'laser/cutLog'), s=> window.lzOnData('cutlog', s.val()||{}), ()=>{}));
     _unsub.push(onValue(ref(db,'customers'), s=> window.lzOnData('customers', s.val()||{}), ()=>{}));
     // open orders only, trimmed to what the laser list needs (read only; this app never writes to orders)
     _unsub.push(onValue(ref(db,'orders'), s=>{
