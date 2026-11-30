@@ -15,6 +15,7 @@ The suite is five self-contained apps plus supporting files:
 | `apar.html` | AP / AR Tracker | Accounts payable/receivable, bills, pay runs, aging |
 | `qc.html` | Inspection / QC | Self-checks, First Articles, NCRs, material certs |
 | `notes.html` | Notes | Private per-user notes, iOS-Notes style: one rich-text page per note (titles, headings, lists, checklists, photos) |
+| `laser.html` | Laser Files | Office uploads DXFs, the laser computer downloads them. To Cut list by material + thickness, Library by customer + part. Guide: `laser.md`. Owns RTDB `laser/*` and Storage `laser/<id>/…`. Accent electric blue `#0066ff` |
 
 All five are deployed as static files on **GitHub Pages** from this repo. There is no build step and no server — see "Architecture" below.
 
