@@ -290,6 +290,7 @@ let sendNow=true;
 let sel=null;            // file open in the drawer
 let closed={};           // library customers folded shut
 let CUSTOMERS=[];
+let ORDERS=[], ORD={};   // open orders from the Orders app (read only), and the same by id
 let _groups=[];
 let _busy=false;
 let INBOX_EDIT={};       // details typed on From SolidWorks rows, kept until they are saved
@@ -347,8 +348,14 @@ window.lzOnData=(name,val)=>{
     CUSTOMERS=vals(val).map(c=>typeof c==='string'?c:(c&&(c.name||c.customer))||'').filter(Boolean);
     fillLists(); return;
   }
+  if(name==='orders'){
+    ORDERS=val||[]; ORD={}; ORDERS.forEach(o=>{ ORD[o.id]=o; });
+    if(_loaded){ render(); orderAutoMatch(); if(sel && !$('lz-drawer').contains(document.activeElement)) renderDrawer(); }
+    return;
+  }
   if(name!=='files') return;
   FILES=val||{}; _loaded=true; _denied=false;
+  orderAutoMatch();
   fillLists(); render();
   if(page==='upload'){ const r=$('up-root'); if(!r || !r.contains(document.activeElement)) renderUpload(); }
   pvBackfill();
@@ -403,13 +410,16 @@ function statusChip(f){
   return '<span class="chip new">New</span>';
 }
 function rowHtml(f,mode){
-  const bits=[f.customer, f.job?'PO '+f.job:'', mode==='lib'?[f.material,f.thick].filter(Boolean).join(' '):'', dims(f), f.note].filter(Boolean).map(esc).join(' · ');
+  const due=dueOf(f), late=due && mode==='queue' && due<todayStr();
+  const pick=(mode==='queue' && !f.orderId && !f.job)?orderMatches(f).length:0;
+  const DUE='\u0001';   // placeholder, swapped for the (possibly red) due date after everything is escaped
+  const bits=[f.customer, f.job?'Job '+f.job:'', f.po?'PO '+f.po:'', due?DUE:'', mode==='lib'?[f.material,f.thick].filter(Boolean).join(' '):'', dims(f), f.note].filter(Boolean).map(x=>x===DUE?(late?'<b style="color:var(--red)">Due '+esc(fmtDue(due))+'</b>':'Due '+esc(fmtDue(due))):esc(String(x).replace(/\u0001/g,''))).join(' · ');
   let act='';
   if(mode==='queue') act='<button class="btn sm" onclick="event.stopPropagation();lzDownload(\''+f.id+'\')"><i class="ti ti-download"></i> Download</button><button class="btn sm good" onclick="event.stopPropagation();lzCut(\''+f.id+'\')"><i class="ti ti-check"></i> Cut</button>';
   else if(mode==='cut') act='<button class="btn sm" onclick="event.stopPropagation();lzUncut(\''+f.id+'\')"><i class="ti ti-arrow-back-up"></i> Put back</button>';
   else act=(f.status==='queue'?'':'<button class="btn sm primary" onclick="event.stopPropagation();lzSend(\''+f.id+'\')"><i class="ti ti-bolt"></i> Send to laser</button>')+'<button class="btn sm" onclick="event.stopPropagation();lzDownload(\''+f.id+'\',true)"><i class="ti ti-download"></i></button>';
   const need=(mode==='queue' && (!f.customer || !f.material || !f.thick))?'<span class="chip dl" title="Customer, material or thickness is missing. Click the row to fill it in."><i class="ti ti-alert-circle"></i> Needs details</span>':'';
-  const chip=need+(mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f));
+  const chip=need+(pick>1?'<span class="chip new" title="More than one open order has this part. Click the row to choose."><i class="ti ti-list-search"></i> Pick order ('+pick+')</span>':'')+(mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f));
   return '<div class="row" onclick="lzOpen(\''+f.id+'\')">'
     +'<div style="min-width:0"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
     +'<div class="meta">'+chip+bits+'</div></div>'
@@ -424,7 +434,7 @@ function queueHtml(){
   let h='';
   if(!_groups.length) h+='<div class="card"><div class="empty"><i class="ti ti-bolt"></i>'+(query?'Nothing waiting matches “'+esc(query)+'”.':'Nothing is waiting to be cut.')+'</div></div>';
   _groups.forEach((g,i)=>{
-    g.items.sort((a,b)=>(a.queuedAt||0)-(b.queuedAt||0));
+    g.items.sort((a,b)=>(dueOf(a)||'9999').localeCompare(dueOf(b)||'9999') || (a.queuedAt||0)-(b.queuedAt||0));   // what is due first, then oldest
     const newN=g.items.filter(f=>!f.dlAt).length;
     h+='<div class="card"><div class="grp-h"><span class="mat">'+esc(g.label)+'</span><span class="cnt">'+g.items.length+' file'+(g.items.length===1?'':'s')+(newN?' · '+newN+' new':'')+'</span><span class="sp"></span>'
       +'<button class="btn sm primary" onclick="lzDownloadGroup('+i+')"><i class="ti ti-download"></i> Download all</button></div>'
@@ -450,6 +460,68 @@ function libraryHtml(){
   }).join('');
 }
 window.lzFold=(k)=>{ closed[k]=!closed[k]; render(); };
+
+/* ---------- open orders (read from the Orders app): job number, PO, quantity, due date ----------
+   One order record = one part on a PO: {id, customer, po, job, part, rev, desc, qty, due, status}.
+   A file is tied to an order by orderId. job / po / due are copied onto the file so they still show
+   after the order is invoiced; qty is only filled when the file has none (cut qty can differ). */
+const sq=s=>String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const todayStr=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+function fmtDue(s){ const m=String(s||'').match(/^(\d{4})-(\d\d)-(\d\d)/); if(!m) return String(s||''); return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function dueOf(f){ const o=f.orderId && ORD[f.orderId]; return String((o&&o.due)||f.due||''); }
+function orderMatches(f){
+  const names=[sq(f.part), sq(String(f.name||'').replace(/\.dxf$/i,''))].filter(n=>n.length>=3);
+  if(!names.length) return [];
+  const fc=sq(f.customer);
+  return ORDERS.filter(o=>{
+    const oc=sq(o.customer);
+    if(fc && oc && !(fc===oc || fc.includes(oc) || oc.includes(fc))) return false;
+    const op=sq(o.part), od=sq(o.desc);
+    return names.some(n=> n===op || n===od || (op.length>=4 && n.includes(op)) || (od.length>=6 && n.includes(od)) || (n.length>=5 && (op.includes(n) || od.includes(n))));
+  });
+}
+function orderLabel(o){ return [o.job&&('Job '+o.job), o.po&&('PO '+o.po), o.customer, o.part||o.desc, o.qty?('qty '+o.qty):'', o.due?('due '+fmtDue(o.due)):''].filter(Boolean).join(' · '); }
+function orderPatch(f,o){ return {orderId:o.id, job:String(o.job||''), po:String(o.po||''), due:String(o.due||''), qty:String(f.qty||'')||String(o.qty==null?'':o.qty), customer:f.customer||String(o.customer||'')}; }
+// a waiting file with no job number and exactly one matching open order is filled in by itself
+const _autoTried={};
+async function orderAutoMatch(){
+  if(!ORDERS.length || !LZ_USER) return;
+  for(const f of live()){
+    if(f.status!=='queue' || f.replacedBy || f.orderId || f.job) continue;
+    const m=orderMatches(f); if(m.length!==1) continue;
+    const k=f.id+'|'+m[0].id; if(_autoTried[k]) continue; _autoTried[k]=1;
+    try{ await window.lzUpdate('laser/files/'+f.id, clean(orderPatch(f,m[0]))); }catch(e){ console.warn('order auto-match failed',f.name,e); }
+  }
+}
+window.lzUseOrder=async (id,oid)=>{
+  const f=FILES[id], o=ORD[oid]; if(!f || !o) return;
+  await dbUpdate('laser/files/'+id, orderPatch(f,o));
+  toast('Linked to '+(o.job?'job '+o.job:'PO '+(o.po||'')),'ok');
+};
+// 'none' stops the automatic match from putting the same order straight back
+window.lzUnlinkOrder=async (id)=>{ await dbUpdate('laser/files/'+id,{orderId:'none',job:'',po:'',due:''}); };
+let _oq='';
+window.lzOrderSearch=(v)=>{ _oq=v; const el=$('dw-ofound'); if(el) el.innerHTML=orderFoundHtml(); };
+function orderRowHtml(o,id){ return '<div class="hist"><span>'+esc(orderLabel(o))+'</span><span class="sp"></span><button class="btn sm" onclick="lzUseOrder(\''+id+'\',\''+esc(o.id)+'\')">Use</button></div>'; }
+function orderFoundHtml(){
+  const words=_oq.toLowerCase().split(/\s+/).filter(Boolean); if(!words.length || !sel) return '';
+  const hits=ORDERS.filter(o=>{ const h=[o.job,o.po,o.customer,o.part,o.desc].join(' ').toLowerCase(); return words.every(w=>h.includes(w)); }).slice(0,8);
+  return hits.length?hits.map(o=>orderRowHtml(o,sel)).join(''):'<div class="hist muted">No open order matches.</div>';
+}
+function orderSectionHtml(f){
+  if(f.replacedBy) return '';
+  const o=f.orderId && ORD[f.orderId];
+  let h='<div class="sec-h" style="margin-top:0">Order</div>';
+  if(f.orderId && f.orderId!=='none'){
+    h+='<div class="hist"><span>'+(o?esc(orderLabel(o))+' · '+esc(o.status||''):'Job '+esc(f.job||'')+(f.po?' · PO '+esc(f.po):'')+' · no longer an open order')+'</span><span class="sp"></span><button class="btn sm" onclick="lzUnlinkOrder(\''+f.id+'\')">Unlink</button></div>';
+    return h+'<div style="height:14px"></div>';
+  }
+  const m=orderMatches(f);
+  if(m.length) h+='<div class="muted" style="font-size:12.5px;margin-bottom:2px">'+(m.length===1?'One open order has this part:':m.length+' open orders have this part. Choose one:')+'</div>'+m.slice(0,8).map(x=>orderRowHtml(x,f.id)).join('');
+  else h+='<div class="muted" style="font-size:12.5px;margin-bottom:6px">'+(ORDERS.length?'No open order matches this part.':'Open orders have not loaded.')+'</div>';
+  h+='<input class="in" style="margin-top:8px" placeholder="Find an open order: job, PO, customer or part" value="'+esc(_oq)+'" oninput="lzOrderSearch(this.value)"><div id="dw-ofound">'+orderFoundHtml()+'</div>';
+  return h+'<div style="height:14px"></div>';
+}
 
 /* ---------- actions ---------- */
 window.lzCut=async (id)=>{
@@ -568,8 +640,9 @@ function renderDrawer(){
     +'<div class="pv" id="dw-pv"><i class="ti ti-loader-2 spin"></i></div><div class="pv-size">'+esc(dims(f)||'')+'</div>'
     +'<div class="dw-act">'+act+'</div>'
     +'<div class="kv">'+kv('Status',f.replacedBy?'Replaced':f.status==='inbox'?'Came from SolidWorks, waiting for details':f.status==='queue'?(f.dlAt?'Downloaded by '+(f.dlBy||'')+' '+fmtWhen(f.dlAt):'Waiting to be cut'):(f.cutAt?'Cut by '+(f.cutBy||'')+' '+fmtWhen(f.cutAt):'In the library'))
-      +kv('Customer',f.customer)+kv('Material',[f.material,f.thick].filter(Boolean).join(' · '))+kv('Quantity',f.qty)+kv('PO / job',f.job)+kv('Note',f.note)
+      +kv('Customer',f.customer)+kv('Material',[f.material,f.thick].filter(Boolean).join(' · '))+kv('Quantity',f.qty)+kv('Job',f.job)+kv('PO',f.po)+kv('Due',dueOf(f)?fmtDue(dueOf(f)):'')+kv('Note',f.note)
       +kv('File',(f.name||'')+' ('+fmtSize(f.size)+')')+kv('Uploaded',(f.by||'')+' '+fmtWhen(f.createdAt))+kv('Times cut',f.cuts?String(f.cuts):'')+'</div>'
+    +orderSectionHtml(f)
     +'<div class="mgr-only"><div class="sec-h" style="margin-top:0">Edit details</div><div class="ed">'
       +inp('e-customer','Customer',f.customer,'dl-cust','w2')+inp('e-part','Part number',f.part)+inp('e-rev','Rev',f.rev)
       +inp('e-material','Material',f.material,'dl-mat')+inp('e-thick','Thickness',f.thick,'dl-thk')+inp('e-qty','Quantity',f.qty)+inp('e-job','PO / job',f.job)
@@ -901,6 +974,15 @@ onAuthStateChanged(auth, (user)=>{
     window.lzOnAuth(user);
     _unsub.push(onValue(ref(db,'laser/files'), s=> window.lzOnData('files', s.val()||{}), err=>{ console.error('laser/files:',err); window.lzOnDenied(); }));
     _unsub.push(onValue(ref(db,'customers'), s=> window.lzOnData('customers', s.val()||{}), ()=>{}));
+    // open orders only, trimmed to what the laser list needs (read only; this app never writes to orders)
+    _unsub.push(onValue(ref(db,'orders'), s=>{
+      const out=[];
+      Object.entries(s.val()||{}).forEach(([k,o])=>{
+        if(!o || typeof o!=='object' || o.archived || o.status==='Invoiced') return;
+        out.push({id:String(o.id||k), customer:o.customer||'', po:o.po||'', job:o.job||'', part:o.part||'', rev:o.rev||'', desc:o.desc||'', qty:o.qty==null?'':o.qty, due:o.due||'', status:o.status||''});
+      });
+      window.lzOnData('orders', out);
+    }, ()=>{}));
   } else {
     if(ov) ov.style.display='flex';
     if(fd) fd.style.background='#8a93a0'; if(ft) ft.textContent='Signed out';

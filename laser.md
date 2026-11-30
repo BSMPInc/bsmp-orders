@@ -110,6 +110,25 @@ Three pieces, each useful without the next:
 Not confirmed on a real export yet: whether right-click flat pattern > "Export to DXF / DWG" raises
 the save event (File > Save As > DXF should). The add-in logs `Laser DXF: saw ...` when it does.
 
+## Open orders lookup (added 2026-11-30)
+
+The app reads `orders` (never writes it) and keeps the open ones (`status !== 'Invoiced'`, not
+archived) trimmed to `{id, customer, po, job, part, rev, desc, qty, due, status}` (`ORDERS`, `ORD`).
+
+- `orderMatches(f)`: customer must agree when the file has one; part matches when the file's part
+  number or file name equals, contains, or is contained in the order's `part` or `desc`, compared
+  with everything but letters and digits stripped (`sq`).
+- `orderAutoMatch()`: a waiting file with no job number and **exactly one** match gets
+  `orderId, job, po, due`, plus `qty` and `customer` only where the file has none. Runs in any
+  signed-in browser whenever files or orders change.
+- Several matches: the To Cut row shows "Pick order (n)"; the drawer's Order section lists them
+  with Use buttons, plus a search box over all open orders.
+- Unlink writes `orderId:'none'` so the automatic match does not put the same order back.
+- `dueOf(f)` reads the live due date from the linked order, else the copied one. To Cut sorts each
+  group by due date, then age; a past due date shows red.
+- The file's `job` field is the job number and `po` the PO number (a hand upload's "PO / job"
+  box goes into `job`).
+
 ## Not built yet
 
 - Link to an order line in `orders.html`.
