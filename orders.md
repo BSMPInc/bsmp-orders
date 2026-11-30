@@ -97,6 +97,9 @@ tabs + table, unchanged.
 - **Data:** placement lives on the order itself as `r.qb = {col, seq, by, at, since}`,
   saved through `saveDB()` like any other order edit, so **no new RTDB path or rule**.
   `qbPlace` renumbers `seq` (10, 20, …) in the target column; `_qbRemove` deletes `r.qb`.
+  `_qbTop(id, col)` jumps a card to the top of a column (its own when `col` is blank): the
+  hover buttons on each card (`.qb-quick`, managers only: top of column, and "P1" = top of
+  Priority 1 from the other two columns) and the dialog's Top button (added 2026-11-30).
   Archived orders drop off automatically (`qbOnBoard`).
 - **Who does what:** managers add parts (`_qbAddOpen` picker, hides Invoiced /
   Completed / Ready for Invoice), drag cards between/within columns (HTML5 DnD, mouse

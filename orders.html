@@ -249,6 +249,12 @@ select:focus{border-color:var(--green)}
 .qb-card{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;background:#fff;border:1px solid var(--border2);padding:8px;cursor:pointer;position:relative;transition:border-color .12s,box-shadow .12s}
 .qb-card:hover{border-color:var(--navy3);box-shadow:0 2px 10px rgba(0,0,0,.08)}
 .qb-card.dragging{opacity:.4}
+.qb-quick{position:absolute;right:6px;bottom:6px;display:flex;gap:4px;opacity:0;transition:opacity .12s}
+.qb-card:hover .qb-quick,.qb-card:focus-within .qb-quick{opacity:1}
+@media (hover:none){ .qb-quick{opacity:1} }
+.qb-quick button{height:26px;min-width:26px;padding:0 6px;border:1px solid var(--border2);background:#fff;color:var(--navy);font:700 11px/1 inherit;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
+.qb-quick button:hover{background:var(--navy);border-color:var(--navy);color:#fff}
+.qb-quick button i{font-size:14px}
 .qb-card.row-flash{animation:rowflash 1.6s ease-out}
 .qb-card.all-done{background:#f1f8f3;border-color:#bfe0cb}
 .qb-thumb{width:104px;height:80px;border:1px solid var(--border);background:#f6f5f1;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
@@ -7967,8 +7973,11 @@ function qbWhoHtml(cur){
   if(isExternal(cur.name) && !cur.name.startsWith('Purchasing-') && cur.vendor) return `<div class="qb-who"><i class="ti ti-truck-delivery"></i><span class="pc-name">${esc2(cur.vendor)}</span></div>`;
   return `<div class="qb-who none"><i class="ti ti-user-question"></i>Unassigned</div>`;
 }
-function qbCardHtml(r, mgr){
+function qbCardHtml(r, mgr, first){
   const cur=qbCurStep(r), pg=qbProgress(r);
+  // one-click jumps (managers): top of this column, and top of Priority 1 from the other two
+  const col=r.qb&&r.qb.col;
+  const quick = mgr ? `<div class="qb-quick">${col!=='now'?`<button title="Move to the top of Priority 1" onclick="window._qbTop('${r.id}','now',event)"><i class="ti ti-arrow-bar-to-up"></i>P1</button>`:''}${first?'':`<button title="Move to the top of this column" aria-label="Move to top" onclick="window._qbTop('${r.id}','',event)"><i class="ti ti-arrow-bar-to-up"></i></button>`}</div>` : '';
   const allDone = pg.total>0 && pg.done===pg.total;
   const over = qbIsOver(r) && !allDone;
   const step = allDone
@@ -7989,6 +7998,7 @@ function qbCardHtml(r, mgr){
       ${pg.total?`<div class="qb-prog" title="${pg.done} of ${pg.total} operations done"><span style="width:${Math.round(pg.done/pg.total*100)}%"></span></div>`:''}
     </div>
     ${r.priority===0?'<span class="qb-hot">HOT</span>':''}
+    ${quick}
   </div>`;
 }
 
@@ -8011,7 +8021,7 @@ function renderQueueBoard(){
   const cols = QB_COLS.map(c=>{
     const list = onBoard.filter(r=>r.qb.col===c.k).sort(qbSort);
     const vis = list.filter(show);
-    const body = vis.length ? vis.map(r=>qbCardHtml(r, mgr)).join('')
+    const body = vis.length ? vis.map(r=>qbCardHtml(r, mgr, r===list[0])).join('')
       : `<div class="qb-empty">${list.length ? 'No cards here match the filter above.' : (mgr ? 'Drag a card here, or use <b>Add jobs to board</b>.' : 'Nothing here yet.')}</div>`;
     return `<div class="qb-col" data-col="${c.k}" style="--qbc:${c.color}">
       <div class="qb-col-h"><b>${c.label}</b><span class="queue-count-pill">${list.length}</span><span class="qb-col-hint">${c.hint}</span></div>
@@ -8081,6 +8091,15 @@ function qbNudge(id, dir){
 }
 window._qbMove = (id, col) => { if(userRole==='operator') return; qbPlace(id, col, null); };
 window._qbNudge = (id, dir) => { if(userRole==='operator') return; qbNudge(id, dir); };
+// Jump a part to the top of a column (its own when col is blank).
+window._qbTop = (id, col, ev) => {
+  if(ev) ev.stopPropagation();
+  if(userRole==='operator') return;
+  const r=orders.find(o=>o.id===id); if(!qbOnBoard(r)) return;
+  col = col || r.qb.col;
+  const first=orders.filter(o=>qbOnBoard(o) && o.qb.col===col && o.id!==id).sort(qbSort)[0];
+  qbPlace(id, col, first ? first.id : null);
+};
 window._qbRemove = (id) => {
   if(userRole==='operator') return;
   const r=orders.find(o=>o.id===id); if(!r || !r.qb) return;
@@ -8178,7 +8197,8 @@ function renderQbDialog(){
     const on=qbOnBoard(r);
     place = `<div class="qbd-place"><span class="q-pb-label">${on?'On the board':'Add to board'}</span>
       ${QB_COLS.map(c=>`<button class="btn sm${on&&r.qb.col===c.k?' on':''}" onclick="window._qbMove('${r.id}','${c.k}')">${c.label}</button>`).join('')}
-      ${on?`<button class="btn sm" title="Move up in this column" aria-label="Move up" onclick="window._qbNudge('${r.id}',-1)"><i class="ti ti-arrow-up"></i></button>
+      ${on?`<button class="btn sm" title="Move to the top of this column" onclick="window._qbTop('${r.id}','')"><i class="ti ti-arrow-bar-to-up"></i> Top</button>
+      <button class="btn sm" title="Move up in this column" aria-label="Move up" onclick="window._qbNudge('${r.id}',-1)"><i class="ti ti-arrow-up"></i></button>
       <button class="btn sm" title="Move down in this column" aria-label="Move down" onclick="window._qbNudge('${r.id}',1)"><i class="ti ti-arrow-down"></i></button>
       <button class="btn sm" style="margin-left:auto" onclick="window._qbRemove('${r.id}');window._qbClose()"><i class="ti ti-x"></i> Take off board</button>`:''}
     </div>`;
