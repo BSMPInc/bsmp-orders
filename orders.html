@@ -4071,7 +4071,7 @@ function renderSelBar(){
     <span class="sel-lines">${lines} line item${lines!==1?'s':''}</span>
     <span class="sel-actions">
       <button class="btn sm" onclick="window._selAll()"><i class="ti ti-checks"></i> Select all shown</button>
-      <button class="btn sm" onclick="window._pmOpen()"${pos>=2?'':' disabled'} title="Put the ticked POs for one customer onto a single PO card - handy for several verbal POs"><i class="ti ti-arrows-join"></i> Merge into one PO</button>
+      <button class="btn sm" onclick="window._pmOpen()"${pos>=2?'':' disabled'} title="Put the ticked POs onto a single PO card - handy for several verbal POs, or one customer entered under two names"><i class="ti ti-arrows-join"></i> Merge into one PO</button>
       <button class="btn sm" onclick="window._selClear()"${lines?'':' disabled'}><i class="ti ti-eraser"></i> Clear</button>
       <button class="btn sm" onclick="toggleSelectMode()"><i class="ti ti-x"></i> Done</button>
     </span>`;
@@ -4117,6 +4117,7 @@ function pmBuildPlan(){
   });
   return {src,customers:[...new Set(src.map(x=>x.customer))]};
 }
+function pmCust(){ const el=document.querySelector('input[name="pm-cust"]:checked'); return _pmPlan.customers[el?Number(el.value):0]||''; }
 function pmTarget(){
   const v=(document.querySelector('input[name="pm-target"]:checked')||{}).value||'';
   if(v==='verbal') return '';
@@ -4127,21 +4128,26 @@ function pmTarget(){
 window._pmOpen=()=>{
   const plan=pmBuildPlan();
   if(plan.src.length<2){ alert('Tick at least two POs to merge.'); return; }
-  if(plan.customers.length>1){ alert('Those POs belong to different customers ('+plan.customers.join(', ')+').\n\nA PO card is one customer + one PO number, so only POs for the same customer can be merged.'); return; }
+  // POs under different customer names (Ace / Ace Plating) can be merged too: the dialog asks which name to keep
+  const multi=plan.customers.length>1;
+  const custLines=c=>plan.src.filter(x=>x.customer===c).reduce((n,x)=>n+x.move.length,0);
+  if(multi) plan.customers.sort((a,b)=>custLines(b)-custLines(a));   // the name with the most lines is offered first
   _pmPlan=plan;
   const lines=plan.src.reduce((n,x)=>n+x.move.length,0);
-  document.getElementById('pm-sub').textContent=plan.customers[0]+' · '+plan.src.length+' POs · '+lines+' line item'+(lines!==1?'s':'')+' will sit on one PO card';
+  document.getElementById('pm-sub').textContent=(multi?plan.customers.join(' + '):plan.customers[0])+' · '+plan.src.length+' POs · '+lines+' line item'+(lines!==1?'s':'')+' will sit on one PO card';
   const parts=x=>{ const ps=[...new Set(x.move.map(r=>(r.part||r.desc||'').trim()).filter(Boolean))]; return ps.slice(0,4).join(', ')+(ps.length>4?' +'+(ps.length-4)+' more':''); };
   const count=x=>x.whole?(x.move.length+' line'+(x.move.length!==1?'s':'')):(x.move.length+' of '+x.total+' lines (the rest stay where they are)');
   let firstReal=plan.src.findIndex(x=>!pmIsVerbal(x.po));
   if(firstReal<0) firstReal=plan.src.findIndex(x=>!pmIsPlainVerbal(x.po));   // all verbal: keep the first one that has a name
   const rows=plan.src.map((x,i)=>pmIsPlainVerbal(x.po)
-    ? `<div class="pm-opt src-only"><span style="width:15px;flex-shrink:0"></span><span><b>Verbal PO</b><small>${count(x)}${parts(x)?' · '+esc2(parts(x)):''}</small></span></div>`
-    : `<label class="pm-opt"><input type="radio" name="pm-target" value="src:${i}" ${i===firstReal?'checked':''} onchange="window._pmHint()"><span><b>${pmIsVerbal(x.po)?'':'PO '}${esc2(x.po)}</b><small>${count(x)}${parts(x)?' · '+esc2(parts(x)):''}</small></span></label>`).join('');
+    ? `<div class="pm-opt src-only"><span style="width:15px;flex-shrink:0"></span><span><b>Verbal PO</b><small>${multi?esc2(x.customer||'No customer')+' · ':''}${count(x)}${parts(x)?' · '+esc2(parts(x)):''}</small></span></div>`
+    : `<label class="pm-opt"><input type="radio" name="pm-target" value="src:${i}" ${i===firstReal?'checked':''} onchange="window._pmHint()"><span><b>${pmIsVerbal(x.po)?'':'PO '}${esc2(x.po)}</b><small>${multi?esc2(x.customer||'No customer')+' · ':''}${count(x)}${parts(x)?' · '+esc2(parts(x)):''}</small></span></label>`).join('');
   document.getElementById('pm-list').innerHTML=rows+
     `<label class="pm-opt"><input type="radio" name="pm-target" value="new" onchange="window._pmHint()"><span style="flex:1"><b>A different PO number</b><small>e.g. the written PO that covers these verbal orders</small>
       <input id="pm-new" type="text" placeholder="PO #" oninput="document.querySelector('input[name=pm-target][value=new]').checked=true;window._pmHint()" onkeydown="if(event.key==='Enter')window._pmGo()" style="display:block;width:100%;box-sizing:border-box;font-size:14px;padding:8px 10px;border:1px solid var(--border);margin-top:6px;font-family:inherit"></span></label>
-     <label class="pm-opt"><input type="radio" name="pm-target" value="verbal" ${firstReal<0?'checked':''} onchange="window._pmHint()"><span><b>Verbal — no PO number</b><small>one verbal PO card for this customer</small></span></label>`;
+     <label class="pm-opt"><input type="radio" name="pm-target" value="verbal" ${firstReal<0?'checked':''} onchange="window._pmHint()"><span><b>Verbal — no PO number</b><small>one verbal PO card for this customer</small></span></label>`
+    +(multi?`<div style="font-size:11px;font-weight:600;color:var(--text2);margin:14px 0 6px">These POs are under different customer names. Which name should the merged order carry?</div>`
+      +plan.customers.map((c,i)=>`<label class="pm-opt"><input type="radio" name="pm-cust" value="${i}" ${i===0?'checked':''} onchange="window._pmHint()"><span><b>${esc2(c||'No customer')}</b><small>${custLines(c)} line${custLines(c)!==1?'s':''} now</small></span></label>`).join(''):'');
   window._pmHint();
   document.getElementById('pomerge-modal').style.display='flex';
 };
@@ -4151,7 +4157,7 @@ window._pmHint=()=>{
   const v=(document.querySelector('input[name="pm-target"]:checked')||{}).value||'';
   if(v==='new'&&!t){ el.textContent='Type the PO number to use.'; go.disabled=true; return; }
   go.disabled=false;
-  const cust=_pmPlan.customers[0], moving=new Set(_pmPlan.src.flatMap(x=>x.move.map(r=>String(r.id))));
+  const cust=pmCust(), moving=new Set(_pmPlan.src.flatMap(x=>x.move.map(r=>String(r.id))));
   const there=orders.filter(r=>!r.archived&&(r.customer||'')===cust&&(r.po||'verbal')===(t||'verbal')&&!moving.has(String(r.id))).length;
   el.textContent=there?((t?(pmIsVerbal(t)?t:('PO '+t)):'The verbal PO card')+' already has '+there+' other line'+(there!==1?'s':'')+' for '+cust+' — these will join it.'):'';
 };
@@ -4160,15 +4166,15 @@ window._pmGo=()=>{
   const t=pmTarget(); if(t===null) return;
   const v=(document.querySelector('input[name="pm-target"]:checked')||{}).value||'';
   if(v==='new'&&!t){ window._pmHint(); return; }
-  const cust=plan.customers[0];
+  const cust=pmCust(), multi=plan.customers.length>1;
   const newKey=chatKey(cust,t), newGk=cust+'||'+(t||'verbal');
   const chatUp={}; const from=[]; let moved=0;
   plan.src.forEach(x=>{
-    const oldKey=chatKey(cust,x.po);
-    const changing=x.move.filter(r=>(r.po||'')!==t);
+    const oldKey=chatKey(x.customer,x.po);
+    const changing=x.move.filter(r=>(r.po||'')!==t || (r.customer||'')!==cust);
     if(!changing.length) return;
-    from.push((pmIsPlainVerbal(x.po)?'verbal':(pmIsVerbal(x.po)?x.po:('PO '+x.po)))+' ('+changing.length+' line'+(changing.length!==1?'s':'')+')');
-    changing.forEach(r=>{ if(!r.poFrom) r.poFrom=r.po||'verbal'; r.po=t; moved++; });
+    from.push((pmIsPlainVerbal(x.po)?'verbal':(pmIsVerbal(x.po)?x.po:('PO '+x.po)))+(multi?' · '+(x.customer||'no customer'):'')+' ('+changing.length+' line'+(changing.length!==1?'s':'')+')');
+    changing.forEach(r=>{ if(!r.poFrom) r.poFrom=r.po||'verbal'; r.po=t; if((r.customer||'')!==cust){ if(!r.customerFrom) r.customerFrom=r.customer||''; r.customer=cust; } moved++; });
     if(oldKey===newKey) return;
     // team notes follow the lines: each line's task threads always, the whole-job thread only if the old PO is now empty
     const mv=(ok,nk)=>{ const th=chats[ok]; if(!th) return; Object.entries(th).forEach(([id,e])=>{ if(e){ chatUp[nk+'/'+id]=e; (chats[nk]=chats[nk]||{})[id]=e; } }); chatUp[ok]=null; delete chats[ok]; };
