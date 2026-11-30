@@ -144,9 +144,15 @@ body.role-operator .mgr-only{display:none !important}
 @media(max-width:620px){ .row{grid-template-columns:minmax(0,1fr) 54px} .row .act{grid-column:1 / -1} .topbar{padding-left:22px} .logo-flag{display:none} .topbar .sub{display:none} }
 
 /* ===== Library ===== */
-.cust-h{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--border);background:#fbfaf6;font-size:15px;font-weight:800;cursor:pointer}
-.cust-h .cnt{font-size:12px;font-weight:500;color:var(--text2)}
-.cust-h i{color:var(--text3)}
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.folder{background:var(--card,#fff);border:1px solid var(--border);padding:14px;cursor:pointer;display:flex;gap:11px;align-items:center;min-width:0}
+.folder:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.07)}
+.folder>i{font-size:28px;color:#d99a2b;flex:none}
+.folder .fn{font-weight:700;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder .fc{font-size:11.5px;color:var(--text2)}
+.fold-bar{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.fold-name{font-size:15px;font-weight:800}
+.fold-name i{color:#d99a2b}
 
 /* ===== Upload ===== */
 .drop{border:2px dashed var(--border2);background:#fff;padding:30px 16px;text-align:center;color:var(--text2);cursor:pointer;margin-bottom:16px}
@@ -294,7 +300,7 @@ let STAGE=[];            // files picked but not uploaded yet
 let ALL={customer:'',job:'',material:'',thick:''};
 let sendNow=true;
 let sel=null;            // file open in the drawer
-let closed={};           // library customers folded shut
+let libFolder=null;      // library: null = folder view, else the open customer's key
 let CUSTOMERS=[];
 let ORDERS=[], ORD={};   // open orders from the Orders app (read only), and the same by id
 let CUTLOG=[];           // laser/cutLog, newest first: one entry each time a file is marked cut
@@ -397,6 +403,7 @@ function fillLists(){
 /* ---------- pages ---------- */
 const TITLES={queue:['To Cut','Files waiting for the laser'],library:['Library','Every file, by customer and part'],upload:['Upload','Add DXF files'],log:['Cut Log','Every file marked cut, and how many parts']};
 window.lzPage=(p)=>{
+  if(p==='library' && page==='library') libFolder=null;   // pressing Library again goes back to all folders
   page=p;
   ['queue','library','upload','log'].forEach(k=>{ $('nav-'+k).classList.toggle('active',k===p); $('dock-'+k).classList.toggle('active',k===p); });
   $('tb-title').textContent=TITLES[p][0]; $('tb-sub').textContent=TITLES[p][1];
@@ -477,7 +484,7 @@ function rowHtml(f,mode){
   const need=(mode==='queue' && (!f.customer || !f.material || !f.thick))?'<span class="chip dl" title="Customer, material or thickness is missing. Click the row to fill it in."><i class="ti ti-alert-circle"></i> Needs details</span>':'';
   const chip=need+(pick>1?'<span class="chip new" title="More than one open order has this part. Click the row to choose."><i class="ti ti-list-search"></i> Pick order ('+pick+')</span>':'')+(mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f));
   return '<div class="row" onclick="lzOpen(\''+f.id+'\')">'
-    +'<div style="min-width:0;display:flex;gap:12px;align-items:center">'+(mode==='lib'?'':thumbHtml(f))+'<div style="min-width:0;flex:1"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
+    +'<div style="min-width:0;display:flex;gap:12px;align-items:center">'+thumbHtml(f)+'<div style="min-width:0;flex:1"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
     +'<div class="meta">'+chip+bits+'</div></div></div>'
     +'<div class="qty">'+(mode==='lib'?'':(mode==='cut' && f.cutQty!=null)?cutQtyHtml({qtyCut:f.cutQty,qtyOrdered:parseInt(f.qty,10)||''}):(esc(f.qty||'–')+'<small>qty</small>'))+'</div>'
     +'<div class="act">'+act+'</div></div>';
@@ -506,16 +513,28 @@ function queueHtml(){
 function libraryHtml(){
   const fs=live().filter(f=>f.status!=='inbox' && isCurrent(f) && match(f));
   if(!fs.length) return '<div class="card"><div class="empty"><i class="ti ti-folders"></i>'+(query?'No files match “'+esc(query)+'”.':'No files yet. Add some on the Upload page.')+'</div></div>';
+  const byPart=(a,b)=>String(a.part||a.name||'').localeCompare(String(b.part||b.name||''),undefined,{numeric:true});
+  const n=(x,w)=>x+' '+w+(x===1?'':'s');
+  // a search cuts across every folder
+  if(query) return '<div class="muted" style="font-size:12.5px;margin-bottom:10px">'+n(fs.length,'file')+' match “'+esc(query)+'”</div><div class="card">'+fs.sort(byPart).map(f=>rowHtml(f,'lib')).join('')+'</div>';
   const map={};
   fs.forEach(f=>{ const k=key(f.customer)||'~'; (map[k]=map[k]||{name:f.customer||'No customer',items:[]}).items.push(f); });
-  return Object.keys(map).sort().map(k=>{
-    const c=map[k], shut=closed[k] && !query;
-    c.items.sort((a,b)=>String(a.part||'').localeCompare(String(b.part||''),undefined,{numeric:true}));
-    return '<div class="card"><div class="cust-h" data-k="'+esc(k)+'" onclick="lzFold(this.dataset.k)"><i class="ti ti-chevron-'+(shut?'right':'down')+'"></i>'+esc(c.name)+'<span class="cnt">'+c.items.length+' part'+(c.items.length===1?'':'s')+'</span></div>'
-      +(shut?'':c.items.map(f=>rowHtml(f,'lib')).join(''))+'</div>';
-  }).join('');
+  // inside one customer's folder
+  if(libFolder!==null && map[libFolder]){
+    const c=map[libFolder];
+    return '<div class="fold-bar"><button class="btn sm" onclick="lzFolder(null)"><i class="ti ti-arrow-left"></i> All folders</button>'
+      +'<span class="fold-name"><i class="ti ti-folder-open"></i> '+esc(c.name)+'</span><span class="muted" style="font-size:12.5px">'+n(c.items.length,'part')+'</span></div>'
+      +'<div class="card">'+c.items.sort(byPart).map(f=>rowHtml(f,'lib')).join('')+'</div>';
+  }
+  libFolder=null;
+  // folder view: one folder per customer
+  return '<div class="folders">'+Object.keys(map).sort().map(k=>{
+    const c=map[k], q=c.items.filter(f=>f.status==='queue').length;
+    return '<div class="folder" data-k="'+esc(k)+'" onclick="lzFolder(this.dataset.k)"><i class="ti ti-folder-filled"></i>'
+      +'<div style="min-width:0"><div class="fn">'+esc(c.name)+'</div><div class="fc">'+n(c.items.length,'part')+(q?' · '+q+' in To Cut':'')+'</div></div></div>';
+  }).join('')+'</div>';
 }
-window.lzFold=(k)=>{ closed[k]=!closed[k]; render(); };
+window.lzFolder=(k)=>{ libFolder=k; render(); window.scrollTo(0,0); };
 
 /* ---------- open orders (read from the Orders app): job number, PO, quantity, due date ----------
    One order record = one part on a PO: {id, customer, po, job, part, rev, desc, qty, due, status}.

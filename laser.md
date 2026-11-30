@@ -11,8 +11,11 @@ The office uploads DXF files; the computer at the laser downloads them.
   **material + thickness** (one group = one sheet setup). Each row: Download, Cut, and a
   small outline of the part (`thumbHtml`; fetched once per file from `laser/previews`).
   "Download all" per group. Files cut in the last 24 hours sit underneath with "Put back".
-- **Library** — every current file, filed **Customer → Part number**. "Send to laser" puts a
-  file back on To Cut for a repeat order (asks quantity and PO).
+- **Library** — every current file, filed **Customer → Part number**. Opens as a grid of
+  customer folders (`libFolder`, `lzFolder`), like the QC drawing library; click a folder for
+  its parts (with outlines), "All folders" or the Library tab to go back. A search lists
+  matches from every folder. "Send to laser" puts a file back on To Cut for a repeat order
+  (asks quantity and PO).
 - **Upload** — drop DXFs (anywhere in the app). Customer / PO / material / thickness are set
   once for the batch; part number and rev are read from the file name (`PART_RevB.dxf`),
   and material / thickness can be changed per file.
