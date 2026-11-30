@@ -8,7 +8,8 @@
 The office uploads DXF files; the computer at the laser downloads them.
 
 - **To Cut** — what the laser operator works from. Files waiting to be cut, grouped by
-  **material + thickness** (one group = one sheet setup). Each row: Download, Cut.
+  **material + thickness** (one group = one sheet setup). Each row: Download, Cut, and a
+  small outline of the part (`thumbHtml`; fetched once per file from `laser/previews`).
   "Download all" per group. Files cut in the last 24 hours sit underneath with "Put back".
 - **Library** — every current file, filed **Customer → Part number**. "Send to laser" puts a
   file back on To Cut for a repeat order (asks quantity and PO).

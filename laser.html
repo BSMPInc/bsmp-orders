@@ -136,6 +136,8 @@ body.role-operator .mgr-only{display:none !important}
 .row .qty{font-family:var(--mono);font-size:17px;text-align:right}
 .row .qty small{display:block;font-family:'Hanken Grotesk',sans-serif;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
 .row .act{display:flex;gap:6px}
+.row .th{flex:none;width:84px;height:60px;border:1px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:18px}
+.row .th svg{width:100%;height:100%;padding:4px;box-sizing:border-box}
 .sec-h{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin:22px 0 8px}
 @media(max-width:620px){ .row{grid-template-columns:minmax(0,1fr) 54px} .row .act{grid-column:1 / -1} .topbar{padding-left:22px} .logo-flag{display:none} .topbar .sub{display:none} }
 
@@ -473,8 +475,8 @@ function rowHtml(f,mode){
   const need=(mode==='queue' && (!f.customer || !f.material || !f.thick))?'<span class="chip dl" title="Customer, material or thickness is missing. Click the row to fill it in."><i class="ti ti-alert-circle"></i> Needs details</span>':'';
   const chip=need+(pick>1?'<span class="chip new" title="More than one open order has this part. Click the row to choose."><i class="ti ti-list-search"></i> Pick order ('+pick+')</span>':'')+(mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f));
   return '<div class="row" onclick="lzOpen(\''+f.id+'\')">'
-    +'<div style="min-width:0"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
-    +'<div class="meta">'+chip+bits+'</div></div>'
+    +'<div style="min-width:0;display:flex;gap:12px;align-items:center">'+(mode==='lib'?'':thumbHtml(f))+'<div style="min-width:0;flex:1"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
+    +'<div class="meta">'+chip+bits+'</div></div></div>'
     +'<div class="qty">'+(mode==='lib'?'':(mode==='cut' && f.cutQty!=null)?cutQtyHtml({qtyCut:f.cutQty,qtyOrdered:parseInt(f.qty,10)||''}):(esc(f.qty||'–')+'<small>qty</small>'))+'</div>'
     +'<div class="act">'+act+'</div></div>';
 }
@@ -692,6 +694,17 @@ window.lzOpen=(id)=>{ sel=id; $('lz-drawer').dataset.fid=''; document.body.class
 window.lzClose=()=>{ sel=null; document.body.classList.remove('lz-open'); };
 function pvSvg(p){ return '<svg viewBox="'+esc(p.vb)+'" preserveAspectRatio="xMidYMid meet"><path d="'+esc(p.d)+'" fill="none" stroke="#23262b" stroke-width="1.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>'; }
 const _pv={};
+// Small outline on To Cut rows. The outline is fetched once per file and dropped into the row when it arrives.
+const _pvAsk={};
+function thumbInner(f){ const p=_pv[f.id]; return p&&p.d?pvSvg(p):'<i class="ti ti-'+(f.pv && !p?'loader-2 spin':'vector-off')+'"></i>'; }
+function thumbHtml(f){
+  if(f.pv && !_pv[f.id] && !_pvAsk[f.id]){
+    _pvAsk[f.id]=1;
+    window.lzGet('laser/previews/'+f.id).then(v=>{ _pv[f.id]=v||{}; }).catch(()=>{ _pv[f.id]={}; })
+      .then(()=>{ document.querySelectorAll('.th[data-th="'+f.id+'"]').forEach(el=>{ el.innerHTML=thumbInner(FILES[f.id]||f); }); });
+  }
+  return '<div class="th" data-th="'+f.id+'"'+(f.pv?'':' title="No outline for this file"')+'>'+thumbInner(f)+'</div>';
+}
 async function loadPreview(id){
   const f=FILES[id]; const box=$('dw-pv'); if(!f || !box) return;
   if(!f.pv){ box.innerHTML='No preview for this file'; return; }
