@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0066ff">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%230066ff%22/%3E%3Cg%20transform%3D%22translate%2832%2027%29%20scale%281.5%29%20translate%28-12%20-12%29%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M13%203v7h6l-8%2011v-7h-6l8-11%22/%3E%3C/g%3E%3Crect%20x%3D%2211.5%22%20y%3D%2249%22%20width%3D%2241%22%20height%3D%224.5%22%20rx%3D%222.25%22%20fill%3D%22%23d42b2b%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
 <style>
 :root{
@@ -19,11 +19,11 @@
   --amber:#9a6212; --amber-soft:#f6efdf; --blue:#2c5d86; --blue-soft:#e9eff5;
   --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
   --rail:64px; --sb:224px; --dock-h:64px; --radius:0;
-  --mono:'DM Mono',ui-monospace,Consolas,monospace;
+  --mono:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:'Hanken Grotesk',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%}
+body{font-family:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.45;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
 a{color:inherit;text-decoration:none}
 h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.01em}
@@ -105,6 +105,8 @@ body.sb-pinned .dock{left:var(--sb)}
 .card{background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);margin-bottom:16px}
 .muted{color:var(--text3)}
 .mono{font-family:var(--mono)}
+.mono,.row .pn,.row .qty,.dw-h .pn,.pv-size{font-variant-numeric:tabular-nums}
+.row .pn,.dw-h .pn{font-weight:700}
 .empty{padding:40px 16px;text-align:center;color:var(--text3);font-size:13px}
 .empty i{font-size:34px;display:block;margin-bottom:8px;color:var(--border2)}
 label.fl{display:block;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text2);margin:0 0 4px}
