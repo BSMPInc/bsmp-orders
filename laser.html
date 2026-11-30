@@ -408,7 +408,8 @@ function rowHtml(f,mode){
   if(mode==='queue') act='<button class="btn sm" onclick="event.stopPropagation();lzDownload(\''+f.id+'\')"><i class="ti ti-download"></i> Download</button><button class="btn sm good" onclick="event.stopPropagation();lzCut(\''+f.id+'\')"><i class="ti ti-check"></i> Cut</button>';
   else if(mode==='cut') act='<button class="btn sm" onclick="event.stopPropagation();lzUncut(\''+f.id+'\')"><i class="ti ti-arrow-back-up"></i> Put back</button>';
   else act=(f.status==='queue'?'':'<button class="btn sm primary" onclick="event.stopPropagation();lzSend(\''+f.id+'\')"><i class="ti ti-bolt"></i> Send to laser</button>')+'<button class="btn sm" onclick="event.stopPropagation();lzDownload(\''+f.id+'\',true)"><i class="ti ti-download"></i></button>';
-  const chip=mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f);
+  const need=(mode==='queue' && (!f.customer || !f.material || !f.thick))?'<span class="chip dl" title="Customer, material or thickness is missing. Click the row to fill it in."><i class="ti ti-alert-circle"></i> Needs details</span>':'';
+  const chip=need+(mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f));
   return '<div class="row" onclick="lzOpen(\''+f.id+'\')">'
     +'<div style="min-width:0"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
     +'<div class="meta">'+chip+bits+'</div></div>'

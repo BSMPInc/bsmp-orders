@@ -6,8 +6,8 @@ Runs quietly in the background on the SolidWorks computer (started at sign-in by
   after upload   "Laser DXF/Uploaded"                 the file is moved here (kept 30 days)
   log            %LOCALAPPDATA%\\BSMP\\LaserUploader\\uploader.log
 
-Each file becomes a record at laser/files/<id> with status "inbox", which the app lists on its Upload
-page under "From SolidWorks" until someone fills in the details and sends it to the laser.
+Each file becomes a record at laser/files/<id> with status "queue", so it shows on the To Cut list right away;
+rows missing customer, material or thickness are marked "Needs details" there.
 
 Details can ride along in a sidecar file "<name>.dxf.json" written by the SolidWorks add-in:
   {"part": "...", "rev": "...", "customer": "...", "material": "...", "gauge": "16 ga (.060)", "thickness": 0.06}
@@ -285,14 +285,15 @@ def upload_file(session, path):
             log("  could not read %s: %s" % (os.path.basename(side_path), e))
     token = session.token()
 
-    # a file of the same name still waiting in the app's inbox is updated in place, not added twice
+    # a file of the same name that is still waiting (not cut yet) is updated in place, not added twice
     existing = http_json("GET", db_url("laser/files", token)) or {}
-    rec_id, created = None, None
+    old = {}
     for r in existing.values():
-        if isinstance(r, dict) and r.get("status") == "inbox" and str(r.get("name", "")).lower() == name.lower():
-            rec_id, created = r.get("id"), r.get("createdAt")
+        if (isinstance(r, dict) and r.get("id") and r.get("status") in ("inbox", "queue") and not r.get("replacedBy")
+                and str(r.get("name", "")).lower() == name.lower()):
+            old = r
             break
-    rec_id = rec_id or new_id()
+    rec_id = old.get("id") or new_id()
 
     safe = re.sub(r"[^A-Za-z0-9._ -]", "_", name)
     storage_path = "laser/%s/%s" % (rec_id, safe)
@@ -300,20 +301,33 @@ def upload_file(session, path):
 
     part, rev = split_name(name)
     now = int(time.time() * 1000)
+    # goes straight onto the To Cut list. Details the office already typed on a waiting file are kept
+    # when the same file is saved again and SolidWorks sent nothing for that box.
+    def pick(field, fresh):
+        return str(fresh or old.get(field) or "").strip()
     rec = {
         "id": rec_id, "name": name,
-        "customer": str(side.get("customer") or "").strip(),
-        "part": str(side.get("part") or part).strip(),
-        "rev": str(side.get("rev") or rev).strip(),
-        "material": str(side.get("material") or "").strip(),
-        "thick": clean_thickness(side),
-        "qty": "", "job": "", "note": "",
+        "customer": pick("customer", side.get("customer")),
+        "part": pick("part", side.get("part")) or part,
+        "rev": pick("rev", side.get("rev") or rev),
+        "material": pick("material", side.get("material")),
+        "thick": pick("thick", clean_thickness(side)),
+        "qty": pick("qty", ""), "job": pick("job", ""), "note": pick("note", ""),
         "path": storage_path, "url": url, "size": len(data),
-        "pv": False, "pvTodo": True, "status": "inbox", "cuts": 0,
-        "createdAt": created or now, "by": who(session.email),
+        "pv": False, "pvTodo": True, "status": "queue", "cuts": int(old.get("cuts") or 0),
+        "queuedAt": now, "queuedBy": who(session.email),
+        "createdAt": old.get("createdAt") or now, "by": who(session.email),
         "src": "solidworks" if side else "folder",
     }
     token = session.token()
+    # one current file per customer + part: older ones step aside (same rule as the app)
+    def key(s):
+        return re.sub(r"\s+", " ", str(s or "").strip().lower())
+    if key(rec["customer"]) and key(rec["part"]):
+        for r in existing.values():
+            if (isinstance(r, dict) and r.get("id") and r["id"] != rec_id and not r.get("replacedBy") and r.get("status") != "inbox"
+                    and key(r.get("customer")) == key(rec["customer"]) and key(r.get("part")) == key(rec["part"])):
+                http_json("PATCH", db_url("laser/files/" + r["id"], token), {"replacedBy": rec_id, "status": "done"})
     try:
         http("DELETE", db_url("laser/previews/" + rec_id, token))       # an old outline would no longer match
     except HttpError:
