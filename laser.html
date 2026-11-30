@@ -245,7 +245,7 @@ body.lz-open #lz-drawer{display:flex}
 <div class="dock" id="lz-dock" style="display:none">
   <button class="dock-tab active" id="dock-queue" onclick="lzPage('queue')"><i class="ti ti-bolt"></i><span id="dock-queue-lbl">To Cut</span></button>
   <button class="dock-tab" id="dock-library" onclick="lzPage('library')"><i class="ti ti-folders"></i><span>Library</span></button>
-  <button class="dock-tab" id="dock-upload" onclick="lzPage('upload')"><i class="ti ti-upload"></i><span>Upload</span></button>
+  <button class="dock-tab" id="dock-upload" onclick="lzPage('upload')"><i class="ti ti-upload"></i><span id="dock-upload-lbl">Upload</span></button>
   <div class="dock-switch">
     <span class="lbl">Switch app</span>
     <div class="dock-chips">
@@ -273,7 +273,7 @@ body.lz-open #lz-drawer{display:flex}
 /* Laser Files: the office uploads DXFs, the laser computer downloads them.
    Data (RTDB):
      laser/files/<id>    = {id, name, customer, part, rev, material, thick, qty, job, note,
-                            path, url, size, w, h, units, pv, status:'queue'|'done',
+                            path, url, size, w, h, units, pv, status:'inbox'|'queue'|'done', pvTodo, src,
                             queuedAt, queuedBy, dlAt, dlBy, cutAt, cutBy, cuts, replacedBy,
                             createdAt, by}
      laser/previews/<id> = {d, vb}   outline drawn from the DXF, loaded only when a file is opened
@@ -292,6 +292,7 @@ let closed={};           // library customers folded shut
 let CUSTOMERS=[];
 let _groups=[];
 let _busy=false;
+let INBOX_EDIT={};       // details typed on From SolidWorks rows, kept until they are saved
 
 const MATERIALS=['CRS','HRS','A36','Galvanized','Galvanneal','304 SS','316 SS','5052 AL','6061 AL','3003 AL'];
 const THICKS=['24 ga','22 ga','20 ga','18 ga','16 ga','14 ga','12 ga','11 ga','10 ga','7 ga','.125','.190','.250','.375','.500'];
@@ -311,6 +312,7 @@ const newId=()=>'lz_'+Date.now().toString(36)+Math.floor(Math.random()*1e5).toSt
 const key=s=>String(s==null?'':s).trim().toLowerCase().replace(/\s+/g,' ');
 const live=()=>vals(FILES).filter(f=>f && f.id);
 const isCurrent=f=>!f.replacedBy;
+const inbox=()=>live().filter(f=>f.status==='inbox').sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
 function who(email){ let n=String(email||'').split('@')[0].replace(/^(ops|ofc)[._-]/i,''); return n?n.charAt(0).toUpperCase()+n.slice(1):'Someone'; }
 const me=()=>who(LZ_USER&&LZ_USER.email);
 function fmtSize(b){ b=+b||0; return b>=1048576?(b/1048576).toFixed(1)+' MB':b>=1024?Math.round(b/1024)+' KB':b+' B'; }
@@ -348,6 +350,8 @@ window.lzOnData=(name,val)=>{
   if(name!=='files') return;
   FILES=val||{}; _loaded=true; _denied=false;
   fillLists(); render();
+  if(page==='upload'){ const r=$('up-root'); if(!r || !r.contains(document.activeElement)) renderUpload(); }
+  pvBackfill();
   if(sel){ if(!FILES[sel]) lzClose(); else if(!$('lz-drawer').contains(document.activeElement)) renderDrawer(); }
 };
 window.lzOnDenied=()=>{ _denied=true; _loaded=true; render(); };
@@ -383,6 +387,7 @@ function render(force){
   if(!LZ_USER) return;
   const nq=live().filter(f=>f.status==='queue' && isCurrent(f)).length;
   $('dock-queue-lbl').textContent='To Cut'+(nq?' ('+nq+')':'');
+  const ni=inbox().length; $('dock-upload-lbl').textContent='Upload'+(ni?' ('+ni+')':'');
   if(page==='upload'){ if(force || !$('up-root')) renderUpload(); return; }
   const c=$('content');
   let h='';
@@ -432,7 +437,7 @@ function queueHtml(){
 
 /* ---------- Library ---------- */
 function libraryHtml(){
-  const fs=live().filter(f=>isCurrent(f) && match(f));
+  const fs=live().filter(f=>f.status!=='inbox' && isCurrent(f) && match(f));
   if(!fs.length) return '<div class="card"><div class="empty"><i class="ti ti-folders"></i>'+(query?'No files match “'+esc(query)+'”.':'No files yet. Add some on the Upload page.')+'</div></div>';
   const map={};
   fs.forEach(f=>{ const k=key(f.customer)||'~'; (map[k]=map[k]||{name:f.customer||'No customer',items:[]}).items.push(f); });
@@ -555,13 +560,13 @@ function renderDrawer(){
   let act='<button class="btn primary" onclick="lzDownload(\''+f.id+'\','+(f.status==='queue'?'false':'true')+')"><i class="ti ti-download"></i> Download</button>';
   if(f.replacedBy) act+='';
   else if(f.status==='queue') act+='<button class="btn good" onclick="lzCut(\''+f.id+'\')"><i class="ti ti-check"></i> Mark cut</button><button class="btn mgr-only" onclick="lzUnqueue(\''+f.id+'\')">Take off list</button>';
-  else act+='<button class="btn" onclick="lzSend(\''+f.id+'\')"><i class="ti ti-bolt"></i> Send to laser</button>';
+  else if(f.status!=='inbox') act+='<button class="btn" onclick="lzSend(\''+f.id+'\')"><i class="ti ti-bolt"></i> Send to laser</button>';
   d.innerHTML='<div class="dw-h"><div class="pn">'+esc(f.part||f.name)+(f.rev?' <span class="muted" style="font-size:13px">Rev '+esc(f.rev)+'</span>':'')+'</div><button class="icon-btn" onclick="lzClose()" title="Close"><i class="ti ti-x"></i></button></div>'
     +'<div class="dw-b">'
     +(f.replacedBy?'<div class="banner" style="color:var(--amber);background:var(--amber-soft);border-color:#e6d6ad">This is an older version. A newer file replaced it.</div>':'')
     +'<div class="pv" id="dw-pv"><i class="ti ti-loader-2 spin"></i></div><div class="pv-size">'+esc(dims(f)||'')+'</div>'
     +'<div class="dw-act">'+act+'</div>'
-    +'<div class="kv">'+kv('Status',f.replacedBy?'Replaced':f.status==='queue'?(f.dlAt?'Downloaded by '+(f.dlBy||'')+' '+fmtWhen(f.dlAt):'Waiting to be cut'):(f.cutAt?'Cut by '+(f.cutBy||'')+' '+fmtWhen(f.cutAt):'In the library'))
+    +'<div class="kv">'+kv('Status',f.replacedBy?'Replaced':f.status==='inbox'?'Came from SolidWorks, waiting for details':f.status==='queue'?(f.dlAt?'Downloaded by '+(f.dlBy||'')+' '+fmtWhen(f.dlAt):'Waiting to be cut'):(f.cutAt?'Cut by '+(f.cutBy||'')+' '+fmtWhen(f.cutAt):'In the library'))
       +kv('Customer',f.customer)+kv('Material',[f.material,f.thick].filter(Boolean).join(' · '))+kv('Quantity',f.qty)+kv('PO / job',f.job)+kv('Note',f.note)
       +kv('File',(f.name||'')+' ('+fmtSize(f.size)+')')+kv('Uploaded',(f.by||'')+' '+fmtWhen(f.createdAt))+kv('Times cut',f.cuts?String(f.cuts):'')+'</div>'
     +'<div class="mgr-only"><div class="sec-h" style="margin-top:0">Edit details</div><div class="ed">'
@@ -694,7 +699,7 @@ function splitName(name){
   const m=base.match(/^(.*?)[\s_-]+rev[\s_.-]*([A-Za-z0-9]{1,3})$/i);
   return m?{part:m[1].trim(),rev:m[2].toUpperCase()}:{part:base.trim(),rev:''};
 }
-function currentFor(customer,part){ if(!key(customer)||!key(part)) return null; return live().find(f=>isCurrent(f) && key(f.customer)===key(customer) && key(f.part)===key(part))||null; }
+function currentFor(customer,part){ if(!key(customer)||!key(part)) return null; return live().find(f=>f.status!=='inbox' && isCurrent(f) && key(f.customer)===key(customer) && key(f.part)===key(part))||null; }
 async function addFiles(files){
   const dxf=files.filter(f=>/\.dxf$/i.test(f.name||'')), skipped=files.length-dxf.length;
   if(skipped) toast(skipped+' file'+(skipped===1?' was':'s were')+' skipped. Only .dxf files go to the laser.','err');
@@ -716,6 +721,7 @@ function renderUpload(){
   const c=$('content');
   let h='<div id="up-root">'
     +'<div class="drop" onclick="$(\'lz-pick\').click()"><i class="ti ti-upload"></i><b>Drop DXF files here</b> or click to choose them<div style="font-size:12px;margin-top:4px">You can drop files anywhere in this app.</div></div>';
+  h+=inboxHtml();
   if(STAGE.length){
     const a=(id,lbl,f,list,ph)=>'<div><label class="fl">'+lbl+'</label><input class="in" id="'+id+'" value="'+esc(ALL[f])+'"'+(list?' list="'+list+'"':'')+' placeholder="'+(ph||'')+'" oninput="lzAll(\''+f+'\',this.value)"></div>';
     h+='<div class="card"><div class="allbar">'+a('a-customer','Customer (all files)','customer','dl-cust')+a('a-job','PO / job','job','','optional')+a('a-material','Material (all files)','material','dl-mat')+a('a-thick','Thickness (all files)','thick','dl-thk')+'</div>';
@@ -731,6 +737,57 @@ function renderUpload(){
       +'<button class="btn" onclick="lzStgClear()">Clear</button><button class="btn primary" id="up-go" onclick="lzUploadAll()"><i class="ti ti-upload"></i> Upload '+STAGE.length+' file'+(STAGE.length===1?'':'s')+'</button></div></div>';
   }
   c.innerHTML=h+'</div>';
+}
+/* ---------- From SolidWorks: files the watched folder uploaded, waiting for their details ---------- */
+function inboxVal(f,fld){ const e=INBOX_EDIT[f.id]; return e && e[fld]!==undefined ? e[fld] : (f[fld]==null?'':f[fld]); }
+function inboxHtml(){
+  const list=inbox(); if(!list.length) return '';
+  let h='<div class="sec-h" style="margin-top:0">From SolidWorks ('+list.length+')</div><div class="card">';
+  h+=list.map(f=>{
+    const i=(fld,lbl,dl,extra)=>'<div><label class="fl">'+lbl+'</label><input class="in" data-ib="'+f.id+'" data-f="'+fld+'" value="'+esc(inboxVal(f,fld))+'"'+(dl?' list="'+dl+'"':'')+(extra||'')+' oninput="lzIb(this)"></div>';
+    if(f.pv && _pv[f.id]===undefined){ _pv[f.id]=null; window.lzGet('laser/previews/'+f.id).then(v=>{ _pv[f.id]=v||null; const r=$('up-root'); if(page==='upload' && r && !r.contains(document.activeElement)) renderUpload(); }).catch(()=>{}); }
+    const p=_pv[f.id];
+    return '<div class="stg"><div class="th">'+(p&&p.d?pvSvg(p):'<i class="ti ti-file-vector" style="font-size:30px"></i>')+'</div>'
+      +'<div style="min-width:0"><div class="fn"><b>'+esc(f.name)+'</b> · '+fmtSize(f.size)+(dims(f)?' · '+esc(dims(f)):'')+' · '+esc(fmtWhen(f.createdAt))+'</div>'
+      +'<div class="f5" style="margin-bottom:8px;grid-template-columns:1.5fr 1fr .6fr">'+i('customer','Customer','dl-cust')+i('job','PO / job')+i('qty','Qty','',' inputmode="numeric"')+'</div>'
+      +'<div class="f5" style="grid-template-columns:1.5fr .5fr 1fr 1fr">'+i('part','Part number')+i('rev','Rev')+i('material','Material','dl-mat')+i('thick','Thickness','dl-thk')+'</div>'
+      +'<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm primary" onclick="lzIbGo(\''+f.id+'\',true)"><i class="ti ti-bolt"></i> Send to laser</button><button class="btn sm" onclick="lzIbGo(\''+f.id+'\',false)">Library only</button></div></div>'
+      +'<button class="x" title="Delete" onclick="lzDelete(\''+f.id+'\')"><i class="ti ti-trash"></i></button></div>';
+  }).join('');
+  return h+'</div>';
+}
+window.lzIb=(inp)=>{ (INBOX_EDIT[inp.dataset.ib]=INBOX_EDIT[inp.dataset.ib]||{})[inp.dataset.f]=inp.value; inp.classList.remove('miss'); };
+window.lzIbGo=async (id,send)=>{
+  const f=FILES[id]; if(!f || _busy) return;
+  const v=fld=>String(inboxVal(f,fld)).trim();
+  const q=fld=>document.querySelector('input[data-ib="'+id+'"][data-f="'+fld+'"]');
+  let miss=false;
+  ['customer','part'].concat(send?['material','thick']:[]).forEach(fld=>{ if(!v(fld)){ const el=q(fld); if(el) el.classList.add('miss'); miss=true; } });
+  if(miss){ toast('Fill in the boxes marked red.','err'); return; }
+  _busy=true;
+  try{
+    const now=Date.now();
+    const before=live().filter(o=>o.id!==id && isCurrent(o) && o.status!=='inbox' && key(o.customer)===key(v('customer')) && key(o.part)===key(v('part')));
+    await dbUpdate('laser/files/'+id,{customer:v('customer'),part:v('part'),rev:v('rev'),material:v('material'),thick:v('thick'),qty:v('qty'),job:v('job'),
+      status:send?'queue':'done',queuedAt:send?now:null,queuedBy:send?me():null});
+    for(const o of before) await dbUpdate('laser/files/'+o.id,{replacedBy:id,status:'done'});
+    delete INBOX_EDIT[id];
+    toast((send?'Sent to the laser':'Saved to the library')+(before.length?', older file replaced':''),'ok');
+  }finally{ _busy=false; }
+};
+/* a file that arrived without a preview (watched folder) gets its outline and size from the first browser that sees it */
+const _pvTried={};
+async function pvBackfill(){
+  for(const f of live()){
+    if(!f.pvTodo || !f.url || _pvTried[f.id]) continue;
+    _pvTried[f.id]=1;
+    try{
+      const p=parseDxf(await (await fetchBlob(f)).text());
+      const ok=!!(p && p.d.length<=150000);
+      if(ok) await window.lzSet('laser/previews/'+f.id,{d:p.d,vb:p.vb});
+      await window.lzUpdate('laser/files/'+f.id,{pvTodo:null,pv:ok,w:p?p.w:null,h:p?p.h:null,units:p?p.units:null});
+    }catch(e){ console.warn('preview backfill failed',f.name,e); }
+  }
 }
 function refreshNotes(){ STAGE.forEach(s=>{ const el=document.querySelector('[data-note="'+s.k+'"]'); if(el) el.innerHTML=stageNote(s); }); }
 window.lzAll=(f,v)=>{
@@ -756,7 +813,7 @@ window.lzUploadAll=async ()=>{
   if(miss){ toast(sendNow?'Fill in the boxes marked red. The laser list is sorted by material and thickness.':'Fill in the boxes marked red.','err'); return; }
 
   _busy=true; const btn=$('up-go'); if(btn){ btn.disabled=true; }
-  const before=live().filter(isCurrent);     // only files that existed before this batch can be replaced
+  const before=live().filter(f=>isCurrent(f) && f.status!=='inbox');     // only files that existed before this batch can be replaced
   const total=STAGE.length; let done=0, replaced=0; const failed=[];
   for(const s of STAGE.slice()){
     if(btn) btn.innerHTML='<i class="ti ti-loader-2 spin"></i> Uploading '+(done+failed.length+1)+' of '+total+'…';

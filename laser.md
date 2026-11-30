@@ -82,8 +82,35 @@ are ignored, so a DXF built from blocks shows "no preview" but still uploads and
 unchanged. Size units come from `$INSUNITS` (1 = in, 4 = mm; anything else shows no unit).
 The preview is a picture only — the file itself is never modified.
 
+## From SolidWorks (watched folder, added 2026-11-30)
+
+Three pieces, each useful without the next:
+
+1. **Inbox in the app.** A record with `status:'inbox'` shows on the Upload page under
+   "From SolidWorks" (dock shows `Upload (n)`), not in To Cut or Library. Filling in the row and
+   pressing "Send to laser" / "Library only" (`lzIbGo`) makes it a normal file and applies the
+   replace rule. Typed values live in `INBOX_EDIT` until saved, so live updates do not wipe them.
+   Records arrive with `pvTodo:true` and no outline; the first signed-in browser that sees one
+   reads the DXF and writes the preview + size (`pvBackfill`).
+2. **Uploader** `tools/laser-uploader/laser_uploader.py` (Python, standard library only). Watches
+   the folder `Laser DXF` in the Windows user folder (not Documents: Documents is inside OneDrive
+   on the owner's PC). Each `.dxf` that stops changing is uploaded over Firebase REST (Storage with
+   `Content-Type: application/dxf`, then `laser/files/<id>`), then moved to `Laser DXF/Uploaded`
+   (kept 30 days). A file whose name is still in the inbox updates that record instead of adding
+   a second one. Sign-in is a small window on first run; only the refresh token is kept,
+   DPAPI-encrypted, in `%LOCALAPPDATA%/BSMP/LaserUploader/auth.bin`. Log: `uploader.log` beside it.
+   Install = double-click `Install Laser Uploader.bat` (Startup shortcut + start now).
+   `--signin` asks for the account again, `--once` uploads what is there and exits.
+3. **SolidWorks add-in** (`Documents/SolidWorks AutoPdf/src/LaserDxf.cs`, part of BSMP Auto PDF).
+   On `FileSavePostNotify` of a part or drawing whose file name ends in `.dxf`, it copies the file
+   into the watch folder with a sidecar `<name>.dxf.json` (`customer` = CompanyName, `material`,
+   `gauge`, `thickness` in inches, `source`). The uploader turns those into the inbox row's
+   starting values. The watch folder path is shared through `%LOCALAPPDATA%/BSMP/laser_watch_folder.txt`.
+
+Not confirmed on a real export yet: whether right-click flat pattern > "Export to DXF / DWG" raises
+the save event (File > Save As > DXF should). The add-in logs `Laser DXF: saw ...` when it does.
+
 ## Not built yet
 
-- Automatic upload from SolidWorks (watched folder + add-in button).
 - Link to an order line in `orders.html`.
 - `orders.html` has no app switcher, so there is no link to this app from Orders.
