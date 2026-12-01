@@ -361,6 +361,8 @@ body.sb-pinned .dock{left:var(--sb)}
 .att-dl:hover{opacity:1}
 /* gmail-style attachment cards in the conversation */
 .attcards{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;align-items:flex-start}
+.attbar{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:12px;font-weight:700;color:var(--text2)}
+.attbar + .attcards{margin-top:8px}
 .msg-tbls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .draftTag{color:#b02a2a;background:#fdf1f1;border:1px solid #e7c0c0;font-size:9px;font-weight:800;letter-spacing:.05em;padding:1px 5px;flex:none}
 .attcard{width:146px;max-width:100%;border:1px solid var(--border);background:#fff;cursor:pointer}
@@ -2727,6 +2729,87 @@ window.avDownload=()=>{
   const a=document.createElement('a'); a.href=_avUrl; a.download=_avName||'attachment';
   document.body.appendChild(a); a.click(); a.remove();
 };
+// ── download every attachment on one email as a single zip ───────────────────
+// No library: the files are stored as-is (PDFs / pictures are already packed, so
+// squeezing them again saves nothing) in a plain zip Windows Explorer opens.
+let _crcT=null;
+function crc32(u8){
+  if(!_crcT){ _crcT=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); _crcT[n]=c>>>0; } }
+  let c=0xFFFFFFFF;
+  for(let i=0;i<u8.length;i++) c=_crcT[(c^u8[i])&0xFF]^(c>>>8);
+  return (c^0xFFFFFFFF)>>>0;
+}
+// Windows won't take \ / : * ? " < > | in a file name, nor a trailing dot or space
+function zipSafeName(s){ return String(s||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').replace(/\s+/g,' ').replace(/[. ]+$/,'').trim()||'file'; }
+// files: [{name, bytes:Uint8Array, crc}] → Blob. `when` stamps every file's date.
+function zipStore(files,when){
+  const d=when instanceof Date&&!isNaN(when)?when:new Date();
+  const dosT=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1);
+  const dosD=((Math.max(1980,d.getFullYear())-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  const enc=new TextEncoder(), parts=[], central=[];
+  let off=0;
+  for(const f of files){
+    const nm=enc.encode(f.name), sz=f.bytes.length;
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true);   // 0x0800 = names are UTF-8
+    lh.setUint16(8,0,true); lh.setUint16(10,dosT,true); lh.setUint16(12,dosD,true);
+    lh.setUint32(14,f.crc,true); lh.setUint32(18,sz,true); lh.setUint32(22,sz,true);
+    lh.setUint16(26,nm.length,true); lh.setUint16(28,0,true);
+    parts.push(lh.buffer,nm,f.bytes);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true);
+    ch.setUint16(10,0,true); ch.setUint16(12,dosT,true); ch.setUint16(14,dosD,true);
+    ch.setUint32(16,f.crc,true); ch.setUint32(20,sz,true); ch.setUint32(24,sz,true);
+    ch.setUint16(28,nm.length,true); ch.setUint32(42,off,true);
+    central.push(ch.buffer,nm);
+    off+=30+nm.length+sz;
+  }
+  const cdSize=central.reduce((s,p)=>s+p.byteLength,0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true);
+  end.setUint32(12,cdSize,true); end.setUint32(16,off,true);
+  return new Blob([...parts,...central,end.buffer],{type:'application/zip'});
+}
+let _zipBusy=false;
+window.attZipAll=async (mi,btn)=>{
+  if(_zipBusy) return;
+  const t=CURRENT, m=t&&t.messages&&t.messages[mi]; if(!m) return;
+  const box=(t.mailboxes||[])[0];
+  const atts=(m.attachments||[]).filter(a=>a.id&&!sigJunk(m,a));
+  if(!atts.length){ toast('This email has no attachments to download.',true); return; }
+  _zipBusy=true;
+  // the message list can re-draw while we work — always talk to the button that is on screen now
+  const label=(h)=>{ const b=(btn&&document.body.contains(btn))?btn:document.querySelector(`#cv-msgs .attbar button[data-mi="${mi}"]`); if(b&&CURRENT===t){ b.disabled=(h!==null); b.innerHTML=h===null?'<i class="ti ti-file-zip"></i> Download all':h; } };
+  const files=[], failed=[];
+  try{
+    for(let i=0;i<atts.length;i++){
+      const a=atts[i];
+      label(`<i class="ti ti-loader-2 nt-spin"></i> Getting ${i+1} of ${atts.length}…`);
+      try{
+        const blob=await fetchAttBlob({box, msg:m.id, att:a.id, mime:a.mime||'', name:a.filename||'file'});
+        const bytes=new Uint8Array(await blob.arrayBuffer()), crc=crc32(bytes);
+        let name=zipSafeName(a.filename||'file');
+        // the very same file attached twice goes in once; a different file under the same name gets "(2)"
+        if(files.some(f=>f.name.toLowerCase()===name.toLowerCase()&&f.crc===crc&&f.bytes.length===bytes.length)) continue;
+        const dot=name.lastIndexOf('.'), stem=dot>0?name.slice(0,dot):name, ext=dot>0?name.slice(dot):'';
+        for(let n=2; files.some(f=>f.name.toLowerCase()===name.toLowerCase()); n++) name=`${stem} (${n})${ext}`;
+        files.push({name,bytes,crc});
+      }catch(e){ failed.push(a.filename||'file'); }
+    }
+    if(!files.length){ toast('Could not download the attachments — check the connection and try again.',true); return; }
+    // zip is named after the first file plus the date the email arrived
+    const d=new Date(Number(m.date)), ok=!isNaN(d), pad=(n)=>String(n).padStart(2,'0');
+    const first=zipSafeName(atts[0].filename||'attachments').replace(/\.[A-Za-z0-9]{1,6}$/,'')||'attachments';
+    const zipName=first+(ok?` ${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`:'')+'.zip';
+    const u=URL.createObjectURL(zipStore(files,ok?d:new Date()));
+    const el=document.createElement('a'); el.href=u; el.download=zipName;
+    document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(()=>URL.revokeObjectURL(u), 120000);
+    if(failed.length) toast(`Zip saved, but ${failed.length} file${failed.length!==1?'s':''} could not be downloaded: ${failed.join(', ')}`,true);
+    else toast(`Saved ${files.length} file${files.length!==1?'s':''} in “${zipName}”`);
+  }catch(e){ toast('Could not build the zip: '+e.message,true); }
+  finally{ _zipBusy=false; label(null); }
+};
 window.avPrint=()=>{
   if(!_avUrl){ toast('Nothing loaded yet.',true); return; }
   // DXF on screen → print the canvas as an image, not the raw text
@@ -3207,6 +3290,7 @@ function renderMsgs(){
         <div class="mbody"><div>
         ${msgBodyHtml(m,i)}
         ${tbls.length?`<div class="msg-tbls">${tbls.map((r,ti)=>`<button class="btn sm" title="Copy this table into the reply so you can fill it in and send it back" onclick="useMsgTable(${i},${ti})"><i class="ti ti-table"></i> Copy table to reply · ${r.length}×${r[0].length}</button>`).join('')}</div>`:''}
+        ${atts.some(a=>a.id)?`<div class="attbar"><span>${atts.length} attachment${atts.length!==1?'s':''}</span><button class="btn sm" data-mi="${i}" onclick="attZipAll(${i},this)" title="Save every attachment on this email as one zip file"><i class="ti ti-file-zip"></i> Download all</button></div>`:''}
         ${atts.length?`<div class="attcards">${atts.map(a=>attCard(box,m,a)).join('')}</div>`:''}
         </div></div>
       </div>`;
