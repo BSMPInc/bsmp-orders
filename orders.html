@@ -4284,7 +4284,7 @@ function detailInner(r){
       : `<span style="font-size:10px;color:var(--text3)">need by</span>
          ${sdate('needBy', step.needBy, 'Need this step finished by', false)}
          <input type="number" min="0" placeholder="0" value="${step.qtyDone??''}" title="Parts completed" style="width:52px" onchange="window._stepQty('${r.id}','${p}',this.value)" onclick="event.stopPropagation()">
-         <span style="font-size:10px;color:var(--text3)">of ${qtyNeeded||'—'}</span>`);
+         <span style="font-size:10px;color:var(--text3)">of ${qtyNeeded||'—'}</span>${step.laserAt?`<i class="ti ti-bolt" style="font-size:13px;color:#0066ff" title="Count came from the Laser app${step.laserBy?' ('+esc2(step.laserBy)+')':''}, ${new Date(step.laserAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}"></i>`:''}`);
     // outsourced steps get a vendor/details line so whoever enters the order can hand
     // purchasing everything it needs — the same fields the Need PO tab reads and pools on
     // One external step can cover several things to buy, each with its own
@@ -5709,7 +5709,7 @@ window.addPartToPO = (id) => {
   document.getElementById('f-job').value = suggestJobNumber(r.customer, r.po, null);
   // copy the same process steps as a starting point (operator can adjust later)
   if(r.schedule && Array.isArray(r.schedule.steps)){
-    _prefillSteps = JSON.parse(JSON.stringify(r.schedule.steps)).map(s=>({ ...s, done:false, doneAt:null, qtyDone:null }));
+    _prefillSteps = JSON.parse(JSON.stringify(r.schedule.steps)).map(s=>({ ...s, done:false, doneAt:null, qtyDone:null, laserAt:null, laserBy:null }));
   } else { _prefillSteps = null; }
   // leave part / desc / qty / cost blank for the user to fill
   document.getElementById('f-part').value='';
@@ -5732,7 +5732,7 @@ let _prefillDrawing = null, _prefillDupOf = null;
 function stepsForReorder(steps){
   return normList(steps).map(s=>{
     const c = JSON.parse(JSON.stringify(s));
-    c.done=false; c.doneAt=null; c.qtyDone=null;
+    c.done=false; c.doneAt=null; c.qtyDone=null; delete c.laserAt; delete c.laserBy;
     delete c.start; delete c.end; delete c.manual; delete c.conflict;   // dates belong to the old job
     // legacy single-line purchase fields
     if('vendorPO' in c) c.vendorPO=''; if('poAt' in c) c.poAt='';
@@ -11230,6 +11230,7 @@ window._stepQty = (id, name, val) => {
   const step = sch.steps.find(s=>s.name===name); if(!step) return;
   const n = val===''? null : Math.max(0, parseInt(val)||0);
   step.qtyDone = n;
+  delete step.laserAt; delete step.laserBy;   // typed by hand here, so it is no longer the Laser app's count
   autoAdvanceStatus(r);
   saveDB();
   const need = r.qty||0;

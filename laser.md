@@ -152,9 +152,26 @@ optional note. Nothing is saved until the number is valid.
   A quantity below the ordered one shows amber. The file's drawer lists its own "Cut history".
 - Deleting a file leaves its log lines.
 
+## Cut count goes to the order's Laser step (added 2026-12-01)
+
+The one thing this app writes into `orders`. When a file tied to an open order is marked cut,
+`orderStepApply(orderId, delta, markDone, undoDone)` reads the order fresh, finds its enabled
+`Laser` step and, in one multi-path `update` on `orders/<id>`:
+
+- adds the count to `schedule/steps/<i>/qtyDone` (it adds, it does not replace, so a number typed
+  in Orders is kept) and stamps `laserAt`, `laserBy` on the step;
+- when "Laser step finished for this order" is ticked (ticked by itself once the running total
+  reaches the order quantity): `done`, `doneAt`, `completedProcesses`, clears `currentProcess` and
+  the step's hold, the same as `applyStepDone` in `orders.html`;
+- moves `status` forward only (Received/Confirmed -> In Progress -> Completed), the same rule as
+  `autoAdvanceStatus`.
+
+The cut log line then gets `orderAdded` and `orderStepDone`, and **Put back** uses them to take
+the count off and un-finish the step. No linked open order, or no enabled Laser step: nothing is
+written and the Mark cut box says so. `orders.html` shows a small blue bolt beside a count that
+came from here; typing the count by hand there clears the bolt.
+
 ## Not built yet
 
 - Cutting short does not keep the file on To Cut for the remainder.
-
-- Link to an order line in `orders.html`.
 - `orders.html` has no app switcher, so there is no link to this app from Orders.

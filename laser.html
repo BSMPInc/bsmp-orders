@@ -617,16 +617,78 @@ function orderSectionHtml(f){
   return h+'<div style="height:14px"></div>';
 }
 
+/* ---------- the order's Laser step (the one thing this app writes into the Orders app) ----------
+   A cut on a file tied to an order adds its count to that order's Laser step "parts done"
+   (orders/<id>/schedule/steps/<i>/qtyDone), and can tick the step done, so nobody types it again
+   in Orders. The order is read fresh and only the changed fields are written, in one update.
+   Put back takes the same count off again (the log line remembers what was added). */
+async function orderStepApply(oid, delta, markDone, undoDone){
+  const key=(ORD[oid]&&ORD[oid].key)||oid;
+  const o=await window.lzGet('orders/'+key);
+  const steps=o && o.schedule && o.schedule.steps;
+  if(!steps || typeof steps!=='object') return null;
+  const hit=Object.entries(steps).find(([i,s])=>s && s.name==='Laser' && s.enabled);
+  if(!hit) return null;
+  const [i,s]=hit, base='schedule/steps/'+i+'/';
+  const next=Math.max(0,(parseFloat(s.qtyDone)||0)+delta);
+  const patch={}; let isDone=!!s.done, changedDone=false;
+  patch[base+'qtyDone']=next; patch[base+'laserAt']=Date.now(); patch[base+'laserBy']=me();
+  const cp=Object.values(o.completedProcesses||{}).filter(Boolean);
+  if(markDone && !s.done){
+    isDone=true; changedDone=true;
+    patch[base+'done']=true; patch[base+'doneAt']=new Date().toISOString();
+    if(!cp.includes('Laser')) patch.completedProcesses=cp.concat('Laser');
+    if(o.currentProcess==='Laser') patch.currentProcess='';
+    if(o.holds && o.holds.Laser) patch['holds/Laser']=null;
+  } else if(undoDone && s.done){
+    isDone=false; changedDone=true;
+    patch[base+'done']=false; patch[base+'doneAt']=null;
+    if(cp.includes('Laser')) patch.completedProcesses=cp.filter(p=>p!=='Laser');
+  }
+  // same forward-only status rule the Orders app uses when a count is typed there
+  const RANK={'Received':0,'Confirmed':1,'In Progress':2,'Completed':3};
+  if(o.status in RANK){
+    const en=Object.values(steps).filter(x=>x && x.enabled);
+    const allDone=en.every(x=>x.name==='Laser'?isDone:x.done);
+    const any=en.some(x=>x.name==='Laser'?(isDone||next>0):(x.done||(parseFloat(x.qtyDone)||0)>0));
+    const target=allDone?'Completed':any?'In Progress':null;
+    if(target && RANK[target]>RANK[o.status]) patch.status=target;
+  }
+  await window.lzUpdate('orders/'+key, clean(patch));
+  return {total:next, done:isDone, changedDone:changedDone};
+}
+// what the Mark cut box says about the order, and whether "Laser step finished" starts ticked
+function cutOrderInfo(f){
+  const o=(f.orderId && f.orderId!=='none')?ORD[f.orderId]:null;
+  if(!o) return {o:null, text:(f.orderId && f.orderId!=='none')?'The linked order is no longer open, so the Orders app is not updated.':'Not linked to an order, so the Orders app is not updated.'};
+  const lbl=o.job?'Job '+o.job:'PO '+(o.po||'');
+  if(!o.laser) return {o:null, text:lbl+' has no Laser step, so the Orders app is not updated.'};
+  return {o:o, lbl:lbl};
+}
+window.lzCutQtyTyped=(id)=>{
+  const f=FILES[id]; if(!f) return;
+  const info=cutOrderInfo(f), el=$('m-cutord'); if(!el || !info.o) return;
+  const n=parseInt($('m-cutqty').value,10)||0, tot=info.o.laser.qtyDone+n, need=parseInt(info.o.qty,10)||0;
+  el.textContent=info.lbl+' Laser step: '+info.o.laser.qtyDone+' + '+n+' = '+tot+(need?' of '+need:'')+' done';
+  const cb=$('m-cutdone'); if(cb && !cb.dataset.touched) cb.checked=need>0 && tot>=need;
+};
 /* ---------- actions ---------- */
 // Cut asks how many parts came off the laser, then writes the log line first and the file second.
 window.lzCut=(id)=>{
   const f=FILES[id]; if(!f) return;
   const want=parseInt(f.qty,10)>0?parseInt(f.qty,10):'';
+  const info=cutOrderInfo(f);
   $('lz-modal-box').innerHTML='<h3>Mark cut</h3><div class="sub">'+esc(f.part||f.name)+(f.rev?' Rev '+esc(f.rev):'')+(want?' · '+want+' ordered':'')+'</div>'
-    +'<div><label class="fl">How many parts were cut?</label><input class="in" id="m-cutqty" inputmode="numeric" autocomplete="off" style="font-family:var(--mono);font-size:22px;padding:10px 12px" value="'+esc(want)+'" onkeydown="if(event.key===\'Enter\') lzCutGo(\''+id+'\')"></div>'
+    +'<div><label class="fl">How many parts were cut?</label><input class="in" id="m-cutqty" inputmode="numeric" autocomplete="off" style="font-family:var(--mono);font-size:22px;padding:10px 12px" value="'+esc(want)+'" oninput="lzCutQtyTyped(\''+id+'\')" onkeydown="if(event.key===\'Enter\') lzCutGo(\''+id+'\')"></div>'
     +'<div style="margin-top:10px"><label class="fl">Note (optional)</label><input class="in" id="m-cutnote" autocomplete="off" placeholder="Scrap, short sheet, remnant used…" onkeydown="if(event.key===\'Enter\') lzCutGo(\''+id+'\')"></div>'
+    +(info.o
+      ? '<div style="margin-top:12px;font-size:12.5px"><div id="m-cutord" class="muted"></div>'
+        +(info.o.laser.done?'<div class="muted" style="margin-top:4px">The Laser step is already marked done.</div>'
+          :'<label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer"><input type="checkbox" id="m-cutdone" onchange="this.dataset.touched=1"> Laser step finished for this order</label>')+'</div>'
+      : '<div class="muted" style="margin-top:12px;font-size:12.5px">'+esc(info.text)+'</div>')
     +'<div id="m-cuterr" style="color:var(--red);font-size:12.5px;min-height:16px;margin-top:8px"></div>'
     +'<div class="ft" style="margin-top:6px"><button class="btn" onclick="lzModalClose()">Cancel</button><button class="btn good" id="m-cutgo" onclick="lzCutGo(\''+id+'\')"><i class="ti ti-check"></i> Mark cut</button></div>';
+  lzCutQtyTyped(id);
   $('lz-modal').style.display='flex'; setTimeout(()=>{ const q=$('m-cutqty'); if(q){ q.focus(); q.select(); } },30);
 };
 window.lzCutGo=async (id)=>{
@@ -640,12 +702,29 @@ window.lzCutGo=async (id)=>{
       job:f.job||'',po:f.po||'',orderId:(f.orderId && f.orderId!=='none')?f.orderId:'',qtyOrdered:parseInt(f.qty,10)>0?parseInt(f.qty,10):'',qtyCut:n,note:note,at:at,by:me()});
     await dbUpdate('laser/files/'+id,{status:'done',cutAt:at,cutBy:me(),cutQty:n,cutLogId:lid,cuts:(+f.cuts||0)+1});
   }catch(e){ btn.disabled=false; return; }
+  // then the order's Laser step; the log line keeps what was added so Put back can take it off again
+  const info=cutOrderInfo(f), cb=$('m-cutdone'), wantDone=!!(cb && cb.checked);
+  let ordMsg='';
+  if(info.o && (n>0 || wantDone)){
+    try{
+      const res=await orderStepApply(info.o.id, n, wantDone, false);
+      if(res){
+        await window.lzUpdate('laser/cutLog/'+lid,{orderAdded:n,orderStepDone:res.changedDone});
+        ordMsg=' · '+info.lbl+' Laser step now '+res.total+(res.done?', done':'');
+      }
+    }catch(e){ console.error('order step update failed',e); lzModalClose(); toast((f.part||f.name)+': '+n+' cut, logged. The order could not be updated; enter it in Orders.','err'); return; }
+  }
   lzModalClose();
-  toast((f.part||f.name)+': '+n+' cut, logged','ok');
+  toast((f.part||f.name)+': '+n+' cut, logged'+ordMsg,'ok');
 };
-// Put back = the Cut press was a mistake, so its log line goes too.
+// Put back = the Cut press was a mistake, so its log line goes too, and the order's Laser step gets the count taken off.
 window.lzUncut=async (id)=>{
   const f=FILES[id]; if(!f) return;
+  const le=f.cutLogId && CUTLOG.find(e=>e.id===f.cutLogId);
+  if(le && le.orderId && (le.orderAdded!=null || le.orderStepDone)){
+    try{ await orderStepApply(le.orderId, -(+le.orderAdded||0), false, !!le.orderStepDone); }
+    catch(e){ console.error('order step undo failed',e); toast('Put back, but the order could not be updated; fix the count in Orders.','err'); }
+  }
   if(f.cutLogId){ try{ await window.lzRemove('laser/cutLog/'+f.cutLogId); }catch(e){ console.error('cut log remove failed',e); } }
   await dbUpdate('laser/files/'+id,{status:'queue',cutAt:null,cutBy:null,cutQty:null,cutLogId:null,cuts:Math.max(0,(+f.cuts||1)-1)});
 };
@@ -1114,12 +1193,15 @@ onAuthStateChanged(auth, (user)=>{
     _unsub.push(onValue(ref(db,'laser/files'), s=> window.lzOnData('files', s.val()||{}), err=>{ console.error('laser/files:',err); window.lzOnDenied(); }));
     _unsub.push(onValue(ref(db,'laser/cutLog'), s=> window.lzOnData('cutlog', s.val()||{}), ()=>{}));
     _unsub.push(onValue(ref(db,'customers'), s=> window.lzOnData('customers', s.val()||{}), ()=>{}));
-    // open orders only, trimmed to what the laser list needs (read only; this app never writes to orders)
+    // open orders only, trimmed to what the laser list needs. The one thing this app writes to an order is its Laser step (orderStepApply).
     _unsub.push(onValue(ref(db,'orders'), s=>{
       const out=[];
       Object.entries(s.val()||{}).forEach(([k,o])=>{
         if(!o || typeof o!=='object' || o.archived || o.status==='Invoiced') return;
-        out.push({id:String(o.id||k), customer:o.customer||'', po:o.po||'', job:o.job||'', part:o.part||'', rev:o.rev||'', desc:o.desc||'', qty:o.qty==null?'':o.qty, due:o.due||'', status:o.status||''});
+        // the order's own Laser step, when it has one switched on: parts done so far and whether it is finished
+        const ls=Object.values((o.schedule&&o.schedule.steps)||{}).find(s=>s && s.name==='Laser' && s.enabled);
+        out.push({id:String(o.id||k), key:k, customer:o.customer||'', po:o.po||'', job:o.job||'', part:o.part||'', rev:o.rev||'', desc:o.desc||'', qty:o.qty==null?'':o.qty, due:o.due||'', status:o.status||'',
+          laser:ls?{qtyDone:parseFloat(ls.qtyDone)||0, done:!!ls.done}:null});
       });
       window.lzOnData('orders', out);
     }, ()=>{}));
