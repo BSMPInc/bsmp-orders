@@ -1823,7 +1823,7 @@ function colHtml(side,entries){
 let _aparBrief={text:'',at:'',loading:false,error:''};
 try{ const c=JSON.parse(localStorage.getItem('bsmp_apar_brief')||'null'); if(c && c.date===new Date().toDateString()){ _aparBrief.text=c.text; _aparBrief.at=c.at; } }catch{}
 async function aparNarrate(promptText){
-  const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:700,messages:[{role:'user',content:promptText}]})});
+  const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:700,messages:[{role:'user',content:promptText}]})});
   const data=await resp.json();
   if(data.error) throw new Error(data.error.message||'API error');
   return (data.content||[]).map(c=>c.text||'').join('').trim();
@@ -5314,7 +5314,7 @@ window.aiHandle=async(file)=>{
     const content = isImg
       ? [{type:'image',source:{type:'base64',media_type:file.type,data:b64}},{type:'text',text:prompt}]
       : [{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:prompt}];
-    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:12000,messages:[{role:'user',content}]})});
+    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:12000,messages:[{role:'user',content}]})});
     const data=await resp.json();
     if(data.error){ st.className='ai-status err'; st.textContent='API error: '+(data.error.message||JSON.stringify(data.error)); return; }
     const text=(data.content||[]).map(c=>c.text||'').join('').replace(/```json|```/g,'').trim();

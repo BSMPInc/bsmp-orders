@@ -6305,7 +6305,7 @@ async function readPOFile(files, text, seq, note){
     const layouts=(await Promise.all(files.map(aiPdfLayout))).map((l,k)=>l&&(files.length>1?'FILE '+files[k].name+':\n':'')+l).filter(Boolean);
     if(layouts.length) prompt+=' The PDF text is laid out below with each word at its real position on the page, so a number belongs to the column header directly above it. Trust this layout for which number is in which column.\n\nPAGE LAYOUT:\n'+layouts.join('\n\n')+'\n\n';
     content.push({type:'text',text:prompt+' Return ONLY valid JSON, no markdown.'});
-    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:3000,messages:[{role:'user',content}]})});
+    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:3000,messages:[{role:'user',content}]})});
     const data=await resp.json();
     if(seq!==_aiSrcSeq) return;
     if(data.error){aiStatus('API error:\n\n'+esc2(JSON.stringify(data.error,null,2)),true);return;}
@@ -6457,7 +6457,7 @@ async function aiDrawLoad(c, cfg, seq){
 async function aiDrawIdentify(c, parts){
   const b64=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=rej; fr.readAsDataURL(c.file); });
   const prompt='This PDF came with a purchase order to a sheet metal shop. If it is an engineering drawing, read its title block and return {"drawing":true,"part":"<the drawing / part number>","rev":"<revision or empty>"}. If it is not a drawing (a PO, quote, invoice, cert, letter), return {"drawing":false}. The PO lists these part numbers: '+parts.join(', ')+'. Return ONLY JSON.';
-  const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:200,messages:[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:prompt}]}]})});
+  const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:200,messages:[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:prompt}]}]})});
   const data=await resp.json();
   const out=((data.content||[]).map(x=>x.text||'').join('')).replace(/```json|```/g,'').trim();
   const j=JSON.parse(out);
@@ -8937,7 +8937,7 @@ function buildDispatchSnapshot(){
   };
 }
 async function aiNarrate(promptText){
-  const resp=await fetch(AI_WORKER,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:700,messages:[{role:'user',content:promptText}]})});
+  const resp=await fetch(AI_WORKER,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:700,messages:[{role:'user',content:promptText}]})});
   const data=await resp.json();
   if(data.error) throw new Error(data.error.message||'API error');
   const t=(data.content||[]).map(c=>c.text||'').join('').trim();
@@ -10740,7 +10740,7 @@ window._rcvFile=async (input)=>{
     const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});
     const block=file.type.startsWith('image/')?{type:'image',source:{type:'base64',media_type:file.type,data:b64}}:{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}};
     const prompt='This is a vendor invoice sent TO Bert\'s Sheet Metal Products for purchased material or outside processing (our PO '+p.po+', vendor '+(p.vendor||'unknown')+'). Return ONLY JSON: {"invoice_no":"","invoice_date":"YYYY-MM-DD","total":0,"po_ref":"","vendor":"","lines":[{"desc":"","qty":0,"amount":0,"po_ref":""}]}. total = the invoice grand total as a number. po_ref at the top level = the main PO number printed on the invoice. lines = EVERY billed line item on the invoice: desc = a short description as printed, qty = quantity billed, amount = that line\'s EXTENDED total as a number (not the unit price), po_ref = the PO number referenced by that specific line if the invoice shows one per line (empty string if not). Empty string / 0 when missing. No markdown.';
-    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:1500,messages:[{role:'user',content:[block,{type:'text',text:prompt}]}]})});
+    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1500,messages:[{role:'user',content:[block,{type:'text',text:prompt}]}]})});
     const data=await resp.json();
     const text=(data.content||[]).map(c=>c.text||'').join('').replace(/```json|```/g,'').trim();
     const j=JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}')+1));
@@ -11059,7 +11059,7 @@ async function clAiExtract(file){
     const content=isImg
       ? [{type:'image',source:{type:'base64',media_type:file.type,data:b64}},{type:'text',text:CL_PROMPT}]
       : [{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},{type:'text',text:CL_PROMPT}];
-    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5-20250929',max_tokens:2000,messages:[{role:'user',content}]})});
+    const resp=await fetch('https://bsmp-ai-extract.frosty-fog-1f12.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:2000,messages:[{role:'user',content}]})});
     const data=await resp.json();
     if(data.error){ clAiStatus('err','API error: '+(data.error.message||JSON.stringify(data.error))); return; }
     const text=(data.content||[]).map(c=>c.text||'').join('').trim().replace(/```json|```/g,'').trim();
