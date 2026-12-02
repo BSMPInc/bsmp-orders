@@ -220,3 +220,5 @@ Common fields: `customer`, `part`, `job`, `po`, `ordered`, `due`, `status`, `qty
 - Backward scheduling depends on working-time helpers and holidays; off-by-one bugs usually live in `addWorkingDays` / `nextBusinessDayStart`.
 - There's a known **scroll-reset** concern and **schedule column alignment** on the production view — both were fixed before; re-test them after layout edits.
 - Soft-delete/restore uses `trash/`; don't hard-delete without the undo path.
+
+- **Landing page + recent searches (2026-12-01):** managers now land on Open Orders after sign-in or reload (`applyRoleUI`; it was Dashboard). Operators still land on Work Queues. The Open Orders search box (`#search`, wrapped in `.rs-wrap`) has a Recent searches drop-down (`#search-recent`, same `.rs-*` look as the mail app). The box filters as you type, so a search is remembered on Enter or when you click away with 2+ characters. The list lives in this browser only (`localStorage` key `bsmp_orders_recent`, 12 newest); nothing is written to the database, so it does not follow the user to another device.
