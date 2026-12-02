@@ -4066,9 +4066,17 @@ function renderSelBar(){
   [...selIds].forEach(id=>{ if(!live.has(id)) selIds.delete(id); });
   const lines=selIds.size;
   const pos=new Set([...selIds].map(id=>{ const r=live.get(id); return r.customer+'||'+(r.po||'verbal'); })).size;
+  // dollar total of the ticked lines (owner asked 2026-12-01); a line with no price adds $0 and is counted beside it
+  let selTotal=0, selNoPrice=0;
+  selIds.forEach(id=>{ const t=rowTotal(live.get(id)); if(t) selTotal+=t; else selNoPrice++; });
+  // the PO cards show the whole PO value (closed lines too), so show that beside the open total when it differs
+  const selGks=new Set([...selIds].map(id=>{ const r=live.get(id); return r.customer+'||'+(r.po||'verbal'); }));
+  const selPoTotal=orders.filter(r=>!r.archived&&selGks.has(r.customer+'||'+(r.po||'verbal'))).reduce((s,r)=>s+rowTotal(r),0);
+  const selSame=Math.abs(selPoTotal-selTotal)<0.005;
   bar.style.display='flex';
   bar.innerHTML=`<span class="sel-count"><b>${pos}</b> open order${pos!==1?'s':''} selected</span>
     <span class="sel-lines">${lines} line item${lines!==1?'s':''}</span>
+    ${lines?`<span class="sel-count sel-total" title="Sum of the ticked line items (qty x unit price). Completed and Invoiced lines are not included."><b>${fmtMoney(selTotal)||'$0.00'}</b> ${selSame?'total':'still open'}</span>${selSame?'':`<span class="sel-lines" title="Whole value of the ticked POs, including lines already Completed or Invoiced">of ${fmtMoney(selPoTotal)||'$0.00'} PO total</span>`}${selNoPrice?`<span class="sel-lines">${selNoPrice} with no price</span>`:''}`:''}
     <span class="sel-actions">
       <button class="btn sm" onclick="window._selAll()"><i class="ti ti-checks"></i> Select all shown</button>
       <button class="btn sm" onclick="window._pmOpen()"${pos>=2?'':' disabled'} title="Put the ticked POs onto a single PO card - handy for several verbal POs, or one customer entered under two names"><i class="ti ti-arrows-join"></i> Merge into one PO</button>
