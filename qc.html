@@ -930,6 +930,10 @@ const I18N = {
     'Open — still working on it':'Abierto — todavía en proceso','Closed — parts corrected':'Cerrado — partes corregidas','Closing statement':'Declaración de cierre',
     'Customer and part number are required.':'El cliente y el número de parte son obligatorios.','Could not save the report.':'No se pudo guardar el reporte.',
     'If this says permission denied, the qc/cars database rule has not been published yet.':'Si dice permiso denegado, la regla qc/cars de la base de datos aún no se ha publicado.',
+    'Signed':'Firmado','Signed copy':'Copia firmada','Signed copy from the customer':'Copia firmada por el cliente','Upload signed copy':'Subir copia firmada','Open the signed copy':'Abrir la copia firmada','Replace':'Reemplazar',
+    'Save the report first, then come back here to attach the copy the customer signed.':'Guarda primero el reporte y luego vuelve aquí para adjuntar la copia que firmó el cliente.',
+    'PDF scan or photo of the report with the customer’s signature. Uploading it closes the report.':'PDF escaneado o foto del reporte con la firma del cliente. Al subirlo se cierra el reporte.',
+    'Uploading the signed copy…':'Subiendo la copia firmada…','Signed copy saved.':'Copia firmada guardada.','Remove the signed copy from':'Quitar la copia firmada de',
     'Report saved.':'Reporte guardado.','Delete report':'Eliminar reporte','Please allow pop-ups to open the printable report.':'Permite las ventanas emergentes para abrir el reporte imprimible.',
     // drawing check — pin view
     'On the drawings':'En los planos','Click to find it on both drawings':'Clic para ubicarlo en ambos planos',
@@ -5455,7 +5459,7 @@ async function pkgBuildPdf(spec, say){
   const pdf=await PDFDocument.create();
   const F=await pdf.embedFont(StandardFonts.Helvetica), B=await pdf.embedFont(StandardFonts.HelveticaBold);
   const W=612, H=792, M=46;
-  const ink=rgb(0.13,0.13,0.13), grey=rgb(0.4,0.4,0.4), soft=rgb(0.8,0.8,0.8), black=rgb(0,0,0);
+  const ink=rgb(0.13,0.13,0.13), grey=rgb(0.4,0.4,0.4), soft=rgb(0.8,0.8,0.8), black=rgb(0,0,0), shade=rgb(0.91,0.91,0.91), shade2=rgb(0.96,0.96,0.96);
   // the standard fonts only know WinAnsi — swap anything they can't draw instead of failing the whole PDF
   const clean=(font,s)=>{ let out=''; for(const ch of String(s==null?'':s).replace(/\r/g,'').replace(/\t/g,'  ')){ if(ch==='\n'){ out+=ch; continue; } try{ font.encodeText(ch); out+=ch; }catch(e){ out+='?'; } } return out; };
   const wrap=(font,size,text,maxW)=>{ const lines=[]; clean(font,text).split('\n').forEach(par=>{ let cur=''; par.split(/\s+/).filter(Boolean).forEach(wd=>{ const tryS=cur?cur+' '+wd:wd; if(font.widthOfTextAtSize(tryS,size)<=maxW) cur=tryS; else { if(cur) lines.push(cur); cur=wd; while(font.widthOfTextAtSize(cur,size)>maxW && cur.length>1){ let k=cur.length-1; while(k>1&&font.widthOfTextAtSize(cur.slice(0,k),size)>maxW) k--; lines.push(cur.slice(0,k)); cur=cur.slice(k); } } }); lines.push(cur); }); return lines; };
@@ -5472,29 +5476,44 @@ async function pkgBuildPdf(spec, say){
     if(logoImg){ const w=170, h=logoImg.height*w/logoImg.width; pg.drawImage(logoImg,{x:W-M-w,y:H-M-h+2,width:w,height:h}); }
     return H-M-86;
   };
-  // a band of LABEL / value columns between two heavy rules; columns sized to their content, values wrap to 2 lines
+  // Boxed-grid look, matching the HTML prints (PRINT_BOX_CSS): header fields in bordered boxes,
+  // sections under a shaded title bar, tables fully gridded.
+  // a block of LABEL / value boxes; more than 4 fields split over two rows; box widths follow their content, values wrap to 2 lines
   const band=(pg,y,cols)=>{
-    const need=cols.map(([lab,val])=>Math.max(B.widthOfTextAtSize(clean(B,lab),7), Math.min(F.widthOfTextAtSize(clean(F,val||'—'),9),150))+10);
-    const k=(W-2*M)/need.reduce((a,b)=>a+b,0);
-    const lines=cols.map(([,val],i)=>wrap(F,9,val||'—',need[i]*k-8).slice(0,2));
-    const hgt=lines.some(l=>l.length>1)?50:38;
-    pg.drawLine({start:{x:M,y},end:{x:W-M,y},thickness:1.5,color:black});
-    let x=M;
-    cols.forEach(([lab],i)=>{ pg.drawText(clean(B,lab),{x,y:y-15,size:7,font:B,color:ink}); lines[i].forEach((l,j)=>pg.drawText(fit(F,9,l,need[i]*k-8),{x,y:y-28-j*11.5,size:9,font:F,color:ink})); x+=need[i]*k; });
-    pg.drawLine({start:{x:M,y:y-hgt},end:{x:W-M,y:y-hgt},thickness:1.5,color:black});
-    return y-hgt;
+    const tw=W-2*M, half=Math.floor(cols.length/2);
+    (cols.length>4?[cols.slice(0,half),cols.slice(half)]:[cols]).forEach(rc=>{
+      const need=rc.map(([lab,val])=>Math.max(B.widthOfTextAtSize(clean(B,lab),6.5), Math.min(F.widthOfTextAtSize(clean(F,val||'—'),9),150))+16);
+      const k=tw/need.reduce((a,b)=>a+b,0);
+      const lines=rc.map(([,val],i)=>wrap(F,9,val||'—',need[i]*k-12).slice(0,2));
+      const hgt=lines.some(l=>l.length>1)?45:33;
+      pg.drawRectangle({x:M,y:y-hgt,width:tw,height:hgt,borderColor:ink,borderWidth:0.7});
+      let x=M;
+      rc.forEach(([lab],i)=>{
+        if(i) pg.drawLine({start:{x,y},end:{x,y:y-hgt},thickness:0.7,color:ink});
+        pg.drawText(clean(B,lab),{x:x+6,y:y-11.5,size:6.5,font:B,color:grey});
+        lines[i].forEach((l,j)=>pg.drawText(fit(F,9,l,need[i]*k-12),{x:x+6,y:y-24.5-j*11,size:9,font:F,color:ink}));
+        x+=need[i]*k;
+      });
+      y-=hgt;
+    });
+    return y;
   };
-  // a simple table with a header row; cols = [{h, w(fraction), bold?}], rows = [[cells]]; new pages repeat the header
+  // a shaded section title bar whose top edge is at `top`; returns its bottom edge
+  const bar=(pg,top,title)=>{ pg.drawRectangle({x:M,y:top-15,width:W-2*M,height:15,color:shade,borderColor:ink,borderWidth:0.7}); pg.drawText(clean(B,title),{x:M+6,y:top-10.5,size:7,font:B,color:ink}); return top-15; };
+  // a gridded table with a header row; cols = [{h, w(fraction), bold?}], rows = [[cells]]; new pages repeat the header.
+  // state.y is the first text baseline of the next row — that row's top edge sits 10pt above it.
   const table=(state,cols,rows,opt)=>{
     opt=opt||{}; const tw=W-2*M, xs=[]; let acc=M; cols.forEach(c=>{ xs.push(acc); acc+=c.w*tw; });
-    const head=()=>{ cols.forEach((c,i)=>state.pg.drawText(clean(B,c.h),{x:xs[i],y:state.y,size:7,font:B,color:ink})); state.pg.drawLine({start:{x:M,y:state.y-5},end:{x:W-M,y:state.y-5},thickness:0.8,color:black}); state.y-=18; };
+    const frame=(hgt,fill)=>{ const top=state.y+10; state.pg.drawRectangle(Object.assign({x:M,y:top-hgt,width:tw,height:hgt,borderColor:ink,borderWidth:0.7},fill?{color:fill}:{})); xs.slice(1).forEach(x=>state.pg.drawLine({start:{x,y:top},end:{x,y:top-hgt},thickness:0.7,color:ink})); };
+    const head=()=>{ frame(15,shade2); cols.forEach((c,i)=>state.pg.drawText(clean(B,c.h),{x:xs[i]+5,y:state.y-0.5,size:6.5,font:B,color:ink})); state.y-=15; };
     head();
     rows.forEach(rw=>{
-      const cells=rw.map((v,i)=>wrap(cols[i].bold?B:F,8.5,v==null||v===''?'—':String(v),cols[i].w*tw-6).slice(0,opt.maxLines||3));
+      const cells=rw.map((v,i)=>wrap(cols[i].bold?B:F,8.5,v==null||v===''?'—':String(v),cols[i].w*tw-10).slice(0,opt.maxLines||3));
       const hgt=Math.max(...cells.map(c=>c.length))*10.5+6;
       if(state.y-hgt<M+30){ state.pg=pdf.addPage([W,H]); state.y=letterhead(state.pg)-10; if(opt.contTitle) { state.pg.drawText(clean(B,opt.contTitle),{x:M,y:state.y,size:8,font:B,color:grey}); state.y-=18; } head(); }
-      cells.forEach((c,i)=>c.forEach((l,j)=>state.pg.drawText(l,{x:xs[i],y:state.y-j*10.5,size:8.5,font:cols[i].bold?B:F,color:(rw.color&&rw.color[i])||ink})));
-      state.y-=hgt; if(!opt.noRules) state.pg.drawLine({start:{x:M,y:state.y+6},end:{x:W-M,y:state.y+6},thickness:0.5,color:soft,dashArray:[2,2]});
+      frame(hgt);
+      cells.forEach((c,i)=>c.forEach((l,j)=>state.pg.drawText(l,{x:xs[i]+5,y:state.y-j*10.5,size:8.5,font:cols[i].bold?B:F,color:(rw.color&&rw.color[i])||ink})));
+      state.y-=hgt;
     });
   };
   const warnings=[], sections=[];
@@ -5534,14 +5553,19 @@ async function pkgBuildPdf(spec, say){
     st.pg.drawText('Certificate of Conformance',{x:M,y:st.y-18,size:22,font:F,color:rgb(0.23,0.23,0.23)});
     right(st.pg,'CERTIFICATE NO. '+(c.no||'—'),B,9,st.y-8); right(st.pg,'DATE '+longDate(c.date||todayISO()),F,9,st.y-21);
     st.y=band(st.pg,st.y-34,[['CUSTOMER',c.customer],['CUSTOMER PO',c.po],['JOB #',c.job],['PART NUMBER',c.part],['REVISION',c.rev],['QUANTITY',c.qty],['SHIP DATE',longDate(c.shipDate)]]);
+    if(c.desc) st.y=band(st.pg,st.y,[['DESCRIPTION',c.desc]]);
+    // from here st.y is the bottom edge of the last thing drawn
     const need=(h)=>{ if(st.y-h<M+40){ st.pg=pdf.addPage([W,H]); st.y=letterhead(st.pg); } };
-    const para=(title,text)=>{ if(!String(text||'').trim()) return; need(40); st.pg.drawText(title,{x:M,y:st.y-22,size:8,font:B,color:ink}); st.y-=30;
-      wrap(F,9.5,text,W-2*M).forEach(l=>{ need(14); st.pg.drawText(l,{x:M,y:st.y-4,size:9.5,font:F,color:ink}); st.y-=13.5; }); };
-    if(c.desc){ st.y-=6; st.pg.drawText(fit(F,9.5,'DESCRIPTION  '+c.desc,W-2*M),{x:M,y:st.y-12,size:9.5,font:F,color:ink}); st.y-=16; }
+    // a titled box of wrapped text; a long one closes its box at the page end and reopens on the next sheet
+    const para=(title,text)=>{ if(!String(text||'').trim()) return; need(60);
+      let top=bar(st.pg,st.y-12,title), cy=top-13;
+      const close=()=>st.pg.drawRectangle({x:M,y:cy+6.5,width:W-2*M,height:top-(cy+6.5),borderColor:ink,borderWidth:0.7});
+      wrap(F,9.5,text,W-2*M-14).forEach(l=>{ if(cy<M+40){ close(); st.pg=pdf.addPage([W,H]); top=letterhead(st.pg); cy=top-13; } st.pg.drawText(l,{x:M+7,y:cy,size:9.5,font:F,color:ink}); cy-=13.5; });
+      close(); st.y=cy+6.5; };
     const mats=(c.certIds||[]).map(x=>CERTS[x]).filter(Boolean);
     const rows=mats.length?mats.map(m=>[m.material,m.spec,m.heatLot,m.supplier,m.certNo]):((c.material||c.heatLot)?[[c.material,'',c.heatLot,'','']]:[]);
-    if(rows.length){ need(60); st.pg.drawText('MATERIAL',{x:M,y:st.y-22,size:8,font:B,color:ink}); st.y-=34;
-      table(st,[{h:'MATERIAL',w:.3,bold:true},{h:'SPECIFICATION',w:.22},{h:'HEAT / LOT',w:.18},{h:'SUPPLIER',w:.17},{h:'CERT #',w:.13}],rows,{maxLines:2}); }
+    if(rows.length){ need(70); st.y=bar(st.pg,st.y-12,'MATERIAL')-10;
+      table(st,[{h:'MATERIAL',w:.3,bold:true},{h:'SPECIFICATION',w:.22},{h:'HEAT / LOT',w:.18},{h:'SUPPLIER',w:.17},{h:'CERT #',w:.13}],rows,{maxLines:2}); st.y+=10; }
     para('WORK PERFORMED',c.work); para('OUTSIDE PROCESSES',c.processes); para('DRAWING / SPECIFICATIONS',c.specs);
     para('STATEMENT OF CONFORMANCE',c.statement||COC_STATEMENT_DEFAULT);
     need(80); st.y-=50;
@@ -5606,14 +5630,16 @@ async function pkgBuildPdf(spec, say){
   // parts shipped, with each line's first-article result
   const faFor=(part)=>{ const f=spec.fairs.find(x=>pkgLow(x.partNum)===pkgLow(part)); if(!f) return ''; return f.mode==='manual'?(f.manualResult==='accept'?'Accepted':f.manualResult==='reject'?'Rejected':'See report'):(f.fairStatus==='Approved'?'Accepted':f.fairStatus==='Rejected'?'Rejected':'See report'); };
   const lineRows=(spec.lines.length?spec.lines:spec.fairs.map(f=>({part:f.partNum,rev:f.rev,job:f.job,qty:f.manualQty||'',desc:''}))).slice(0,12).map(l=>{ const fa=faFor(l.part); const r=[l.part,l.rev,l.job,l.qty,l.desc,fa||'—']; r.color=[null,null,null,null,null,fa==='Accepted'?rgb(0.1,0.45,0.2):fa==='Rejected'?rgb(0.7,0.15,0.12):grey]; return r; });
-  const st={pg,y:y-26};
-  if(lineRows.length){ pg.drawText('PARTS SHIPPED',{x:M,y:st.y,size:8,font:B,color:ink}); st.y-=16;
-    table(st,[{h:'PART NUMBER',w:.22,bold:true},{h:'REV',w:.07},{h:'JOB #',w:.1},{h:'QTY',w:.08},{h:'DESCRIPTION',w:.35},{h:'FIRST ARTICLE',w:.18}],lineRows,{maxLines:2,noRules:true});   // the cover stays clean: no dashed row lines
-    if(spec.lines.length>12){ st.pg.drawText(clean(F,'+ '+(spec.lines.length-12)+' more lines — see the packing slip'),{x:M,y:st.y,size:8.5,font:F,color:grey}); st.y-=14; } }
-  st.y-=16; st.pg.drawText('CONTENTS',{x:M,y:st.y,size:8,font:B,color:ink}); st.y-=16;
+  const st={pg,y:y-14};   // st.y between blocks = the bottom edge of the last thing drawn
+  if(lineRows.length){ st.y=bar(pg,st.y,'PARTS SHIPPED')-10;
+    table(st,[{h:'PART NUMBER',w:.22,bold:true},{h:'REV',w:.07},{h:'JOB #',w:.1},{h:'QTY',w:.08},{h:'DESCRIPTION',w:.35},{h:'FIRST ARTICLE',w:.18}],lineRows,{maxLines:2}); st.y+=10;
+    if(spec.lines.length>12){ st.pg.drawText(clean(F,'+ '+(spec.lines.length-12)+' more lines — see the packing slip'),{x:M,y:st.y-12,size:8.5,font:F,color:grey}); st.y-=16; } }
+  st.y=bar(st.pg,st.y-12,'CONTENTS')-10;
   const contents=[{title:'This cover page',pr:'page 1'}].concat(sections.map(s=>{ const a=s.first+2, b=s.first+1+s.count; return {title:s.title, pr:s.count>1?('pages '+a+'–'+b):('page '+a), pages:s.count}; }));
-  table(st,[{h:'#',w:.06},{h:'DOCUMENT',w:.74},{h:'PAGES',w:.2}],contents.map((c,i)=>[i+1,c.title,c.pr]),{maxLines:1,noRules:true});
-  if(spec.notes){ st.y-=6; st.pg.drawText('NOTES',{x:M,y:st.y,size:8,font:B,color:ink}); wrap(F,9.5,spec.notes,W-2*M).slice(0,6).forEach((l,i)=>st.pg.drawText(l,{x:M,y:st.y-15-i*13,size:9.5,font:F,color:ink})); }
+  table(st,[{h:'#',w:.06},{h:'DOCUMENT',w:.74},{h:'PAGES',w:.2}],contents.map((c,i)=>[i+1,c.title,c.pr]),{maxLines:1}); st.y+=10;
+  if(spec.notes){ const nl=wrap(F,9.5,spec.notes,W-2*M-14).slice(0,6), top=bar(st.pg,st.y-12,'NOTES');
+    nl.forEach((l,i)=>st.pg.drawText(l,{x:M+7,y:top-13-i*13,size:9.5,font:F,color:ink}));
+    st.pg.drawRectangle({x:M,y:top-nl.length*13-7,width:W-2*M,height:nl.length*13+7,borderColor:ink,borderWidth:0.7}); }
   pg.drawText(clean(F,'This package accompanies the parts listed above.'+(spec.itar?'  Contains ITAR-restricted information — do not re-export.':'')),{x:M,y:30,size:8,font:F,color:grey});
   const total=pdf.getPageCount();
   pdf.getPages().forEach((p,i)=>{ const {width}=p.getSize(); const s='Page '+(i+1)+' of '+total; p.drawText(s,{x:width-M-F.widthOfTextAtSize(s,7.5),y:14,size:7.5,font:F,color:grey}); });
@@ -7658,8 +7684,8 @@ window.qcCoverSheetPrint=()=>{
   const anyItar=certs.some(c=>c.itar);
   // Layout mirrors the Order Tracker's customer confirmation ticket so all
   // customer-facing paperwork matches (no order/due dates on a cert package).
-  const th=(txt,extra)=>`<th style="padding:0 8px 8px${extra||''};text-align:left;font-size:10px;font-weight:700;color:#222;letter-spacing:.3px">${txt}</th>`;
-  const td=(html,extra)=>`<td style="padding:12px 8px;border-bottom:1px dashed #ccc;font-size:12px;vertical-align:top${extra||''}">${html}</td>`;
+  const th=(txt,extra)=>`<th style="${pbStyle(extra)}">${txt}</th>`;
+  const td=(html,extra)=>`<td style="${pbStyle(extra)}">${html}</td>`;
   // job # / part # per cert, from its linked orders — only the chosen customer's orders
   // (a cert can serve several customers' jobs; this copy goes to one of them)
   const jobCell=(c)=>{
@@ -7684,9 +7710,9 @@ window.qcCoverSheetPrint=()=>{
     ${td(jobCell(c))}
     ${td(`${esc(c.supplier||'—')}${c.mill&&c.mill!==c.supplier?`<div style="color:#888;font-size:10px;margin-top:1px">${esc(c.mill)}</div>`:''}`,';padding-right:0')}
   </tr>`).join('');
-  const partsTable=parts.length?`<div style="font-size:11px;font-weight:700;color:#222;letter-spacing:.3px;margin-bottom:6px">PARTS COVERED</div>
-    <table style="width:100%;border-collapse:collapse;margin-bottom:26px">
-      <thead><tr style="border-bottom:1px solid #000">
+  const partsTable=parts.length?`<div class="bar" style="margin-top:0">PARTS COVERED</div>
+    <table class="gt" style="margin-bottom:18px">
+      <thead><tr>
         ${th('PART #',';padding-left:0')}${th('REV')}${th('DESCRIPTION')}${th('JOB #')}${th('PO #')}${th('QTY',';padding-right:0;text-align:right')}
       </tr></thead>
       <tbody>${parts.map(o=>`<tr>
@@ -7698,7 +7724,6 @@ window.qcCoverSheetPrint=()=>{
         ${td(esc(String(o.qty||'—')),';padding-right:0;text-align:right')}
       </tr>`).join('')}</tbody>
     </table>`:'';
-  const infoCol=(label,val)=>`<div style="flex:1;min-width:90px"><div style="font-size:10px;font-weight:700;color:#222;letter-spacing:.3px">${label}</div><div style="font-size:12px;color:#333;margin-top:2px">${val||'—'}</div></div>`;
   const w=window.open('','_blank','width=850,height=1100');
   if(!w){ alert(t('Please allow pop-ups to open the printable order sheet.')); return; }
   // The title becomes the Save-as-PDF file name, so it carries the material too.
@@ -7712,7 +7737,7 @@ window.qcCoverSheetPrint=()=>{
     .sheet{width:8.5in;min-height:11in;background:#fff;padding:42px 46px;color:#222;font-family:Arial,Helvetica,sans-serif}
     @page{size:letter portrait;margin:0}
     .certtbl td{overflow-wrap:anywhere}
-    .certpage{display:block;width:8.5in;height:auto;background:#fff;page-break-before:always}
+    .certpage{display:block;width:8.5in;height:auto;background:#fff;page-break-before:always}${PRINT_BOX_CSS}
     .pagenote{width:8.5in;background:#fff;padding:24px 46px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#b3261e;page-break-before:always}
     .actions{position:sticky;bottom:12px;text-align:center;padding:8px 0}
     .actions button{font:700 14px Arial,Helvetica,sans-serif;background:#1e3a5f;color:#fff;border:none;border-radius:6px;padding:10px 26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
@@ -7729,20 +7754,17 @@ window.qcCoverSheetPrint=()=>{
 
     <div style="font-size:34px;font-weight:400;color:#3a3a3a;margin-bottom:18px">Material Certifications</div>
 
-    <div style="display:flex;gap:20px;border-bottom:2px solid #000;padding-bottom:12px;margin-bottom:22px">
-      ${infoCol('CUSTOMER', esc(customer))}
-      ${infoCol('PO #', esc(po))}
-      ${infoCol('JOB / PART', esc(job))}
-      ${infoCol('DATE', esc(dateStr))}
+    <div class="bx" style="margin-bottom:18px">
+      ${pbCell('CUSTOMER', esc(customer), 5)}${pbCell('PO #', esc(po), 2)}${pbCell('JOB / PART', esc(job), 3)}${pbCell('DATE', esc(dateStr), 2)}
     </div>
 
     ${partsTable}
 
     <div style="font-size:12px;color:#333;margin-bottom:18px">Enclosed are the material certifications covering this shipment. Each certificate is attached behind this sheet in the order listed below${attachInv?', followed by its supplier invoice where one is on file':''}.</div>
 
-    <table class="certtbl" style="width:100%;border-collapse:collapse;table-layout:fixed">
-      <colgroup><col style="width:26px"><col style="width:84px"><col><col style="width:122px"><col style="width:106px"><col style="width:124px"><col style="width:108px"></colgroup>
-      <thead><tr style="border-bottom:1px solid #000">
+    <table class="certtbl gt" style="table-layout:fixed">
+      <colgroup><col style="width:34px"><col style="width:92px"><col><col style="width:118px"><col style="width:104px"><col style="width:122px"><col style="width:112px"></colgroup>
+      <thead><tr>
         ${th('#',';padding-left:0')}
         ${th('MATERIAL')}
         ${th('SPECIFICATION')}
@@ -7756,7 +7778,7 @@ window.qcCoverSheetPrint=()=>{
 
     <div style="margin-top:12px;font-size:11px;color:#555">${certs.length} certificate${certs.length!==1?'s':''} enclosed.${anyItar?' Contains ITAR-restricted material — do not re-export.':''} This document accompanies the certifications listed above and is not an invoice.</div>
 
-    ${notes?`<div style="margin-top:20px"><div style="font-size:11px;font-weight:700;color:#222;letter-spacing:.3px;margin-bottom:4px">NOTES</div><div style="font-size:12px;color:#333;white-space:pre-wrap;line-height:1.5">${esc(notes)}</div></div>`:''}
+    ${notes?pbSection('NOTES', esc(notes)):''}
 
     <div style="display:flex;gap:40px;margin-top:60px">
       <div style="flex:1;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Prepared By</div>
@@ -8159,6 +8181,27 @@ window.qcSaveReviewedCerts=async ()=>{
 
 // initial static translation (login screen + chrome) before sign-in
 applyStatic();
+/* ---------- boxed-grid print parts (CoC, cert cover sheet, corrective action report) ---------- */
+// Owner-picked look 2026-12-04: every header field in its own bordered box, every section a shaded
+// title bar with a box under it, tables fully gridded. The Ship Package PDF draws the same look in pkgBuildPdf.
+const PRINT_BOX_CSS=`
+    .bx{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));border-top:1px solid #222;border-left:1px solid #222}
+    .bx>div{border-right:1px solid #222;border-bottom:1px solid #222;padding:5px 8px 6px;min-height:39px}
+    .bx .l{font-size:9px;font-weight:700;color:#444;letter-spacing:.3px}
+    .bx .v{font-size:12px;color:#111;margin-top:2px;overflow-wrap:anywhere}
+    .bar{background:#e9e9e9;border:1px solid #222;padding:4px 8px;font-size:10px;font-weight:700;letter-spacing:.3px;color:#111;margin-top:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .box{border:1px solid #222;border-top:0;padding:7px 8px;font-size:12px;color:#222;line-height:1.55;white-space:pre-wrap}
+    .sec{page-break-inside:avoid}
+    table.gt{width:100%;border-collapse:collapse}
+    .bar+table.gt{margin-top:-1px}
+    .gt th{border:1px solid #222;background:#f4f4f4;padding:4px 8px;text-align:left;font-size:9px;font-weight:700;color:#333;letter-spacing:.3px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .gt td{border:1px solid #222;padding:7px 8px;font-size:12px;vertical-align:top;overflow-wrap:anywhere}`;
+// one header box: small label on top, value under it; span = how many of the 12 grid columns it takes
+const pbCell=(label,val,span)=>`<div style="grid-column:span ${span||3}"><div class="l">${label}</div><div class="v">${val||'—'}</div></div>`;
+const pbSection=(title,body,minH)=>`<div class="sec"><div class="bar">${title}</div><div class="box"${minH?` style="min-height:${minH}px"`:''}>${body}</div></div>`;
+// gridded cells carry their own padding, so the old "flush to the edge" extras are dropped
+const pbStyle=(extra)=>String(extra||'').replace(/;padding-(left|right):0/g,'').replace(/^;/,'');
+
 /* =================== CERTIFICATE OF CONFORMANCE (manager-only) =================== */
 // A CoC is BSMP's signed statement that the parts shipped meet the customer's PO,
 // drawing revision and specs. It is NOT a material cert — those come from the mill and
@@ -8334,10 +8377,8 @@ window.qcCocPrint=(id)=>{
   const logo=(typeof BSMP_PRINT_LOGO!=='undefined'&&BSMP_PRINT_LOGO)||'';
   const w=window.open('','_blank','width=850,height=1100');
   if(!w){ alert(t('Please allow pop-ups to open the printable certificate.')); return; }
-  const infoCol=(label,val)=>`<div style="flex:1;min-width:110px"><div style="font-size:10px;font-weight:700;color:#222;letter-spacing:.3px">${label}</div><div style="font-size:12px;color:#333;margin-top:2px">${val||'—'}</div></div>`;
-  const th=(txt,extra)=>`<th style="padding:0 8px 8px${extra||''};text-align:left;font-size:10px;font-weight:700;color:#222;letter-spacing:.3px">${txt}</th>`;
-  const td=(html,extra)=>`<td style="padding:9px 8px;border-bottom:1px dashed #ccc;font-size:12px;vertical-align:top${extra||''}">${html}</td>`;
-  const section=(title)=>`<div style="font-size:11px;font-weight:700;color:#222;letter-spacing:.3px;margin:18px 0 6px">${title}</div>`;
+  const th=(txt,extra)=>`<th style="${pbStyle(extra)}">${txt}</th>`;
+  const td=(html,extra)=>`<td style="${pbStyle(extra)}">${html}</td>`;
   const longDate=(v)=>{ if(!v) return '—'; const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(v); return isNaN(d)?esc(v):d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}); };
   const poLabel=(po)=>po?(/^\s*P\.?O\.?\b/i.test(po)?po:'PO '+po):'';
   let matRows=certs.map(m=>`<tr>${td(`<b style="color:#000">${esc(m.material||'—')}</b>${m.size?`<div style="color:#888;font-size:10px;margin-top:1px">${esc(m.size)}</div>`:''}`,';padding-left:0')}${td(esc(m.spec||'—'))}${td(esc(m.heatLot||'—'))}${td(`${esc(m.supplier||'—')}${m.mill&&m.mill!==m.supplier?`<div style="color:#888;font-size:10px;margin-top:1px">${esc(m.mill)}</div>`:''}`)}${td(esc(m.certNo||'—'),';padding-right:0')}</tr>`).join('');
@@ -8348,9 +8389,9 @@ window.qcCocPrint=(id)=>{
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     html,body{background:#e5e7eb}
-    .sheet{width:8.5in;min-height:11in;background:#fff;padding:42px 46px;color:#222;font-family:Arial,Helvetica,sans-serif;position:relative}
+    .sheet{width:8.5in;min-height:11in;background:#fff;padding:42px 46px 30px;color:#222;font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column}
     @page{size:letter portrait;margin:0}
-    .certpage{display:block;width:8.5in;height:auto;background:#fff;page-break-before:always}
+    .certpage{display:block;width:8.5in;height:auto;background:#fff;page-break-before:always}${PRINT_BOX_CSS}
     .pagenote{width:8.5in;background:#fff;padding:24px 46px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#b3261e;page-break-before:always}
     .actions{position:sticky;bottom:12px;text-align:center;padding:8px 0}
     .actions button{font:700 14px Arial,Helvetica,sans-serif;background:#1e3a5f;color:#fff;border:none;border-radius:6px;padding:10px 26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
@@ -8370,36 +8411,29 @@ window.qcCocPrint=(id)=>{
       <div style="text-align:right;font-size:12px;color:#333;line-height:1.5"><div><span style="font-size:10px;font-weight:700;letter-spacing:.3px;color:#222">CERTIFICATE NO.</span> <b style="color:#000">${esc(c.no||'—')}</b></div><div><span style="font-size:10px;font-weight:700;letter-spacing:.3px;color:#222">DATE</span> ${longDate(c.date||todayISO())}</div></div>
     </div>
 
-    <div style="display:flex;gap:16px;flex-wrap:wrap;border-top:2px solid #000;border-bottom:2px solid #000;padding:12px 0;margin-bottom:6px">
-      ${infoCol('CUSTOMER', esc(c.customer))}
-      ${infoCol('CUSTOMER PO', esc(c.po))}
-      ${infoCol('JOB #', esc(c.job))}
-      ${infoCol('PART NUMBER', esc(c.part))}
-      ${infoCol('REVISION', esc(c.rev))}
-      ${infoCol('QUANTITY', esc(c.qty))}
-      ${infoCol('SHIP DATE', longDate(c.shipDate))}
+    <div class="bx">
+      ${pbCell('CUSTOMER', esc(c.customer), 6)}${pbCell('CUSTOMER PO', esc(c.po), 3)}${pbCell('JOB #', esc(c.job), 3)}
+      ${pbCell('PART NUMBER', esc(c.part), 5)}${pbCell('REVISION', esc(c.rev), 2)}${pbCell('QUANTITY', esc(c.qty), 2)}${pbCell('SHIP DATE', longDate(c.shipDate), 3)}
+      ${c.desc?pbCell('DESCRIPTION', esc(c.desc), 12):''}
     </div>
-    ${c.desc?`<div style="font-size:12px;color:#333;margin-bottom:4px"><span style="font-size:10px;font-weight:700;letter-spacing:.3px;color:#222">DESCRIPTION</span> &nbsp;${esc(c.desc)}</div>`:''}
 
-    ${matRows?`${section('MATERIAL')}
-    <table style="width:100%;border-collapse:collapse">
-      <thead><tr style="border-bottom:1px solid #000">${th('MATERIAL',';padding-left:0')}${th('SPECIFICATION')}${th('HEAT / LOT')}${th('SUPPLIER / MILL')}${th('CERT #',';padding-right:0')}</tr></thead>
+    ${matRows?`<div class="sec"><div class="bar">MATERIAL</div>
+    <table class="gt">
+      <thead><tr>${th('MATERIAL')}${th('SPECIFICATION')}${th('HEAT / LOT')}${th('SUPPLIER / MILL')}${th('CERT #')}</tr></thead>
       <tbody>${matRows}</tbody>
-    </table>`:''}
+    </table></div>`:''}
 
-    ${c.work?`${section('WORK PERFORMED')}<div style="font-size:12px;color:#333;line-height:1.6;white-space:pre-wrap">${esc(c.work)}</div>`:''}
-    ${procs.length?`${section('OUTSIDE PROCESSES')}<div style="font-size:12px;color:#333;line-height:1.6">${procs.map(p=>'<div>'+esc(p)+'</div>').join('')}</div>`:''}
-    ${c.specs?`${section('DRAWING / SPECIFICATIONS')}<div style="font-size:12px;color:#333;line-height:1.6;white-space:pre-wrap">${esc(c.specs)}</div>`:''}
-
-    ${section('STATEMENT OF CONFORMANCE')}
-    <div style="font-size:12px;color:#333;line-height:1.65;white-space:pre-wrap">${esc(c.statement||COC_STATEMENT_DEFAULT)}</div>
+    ${c.work?pbSection('WORK PERFORMED', esc(c.work)):''}
+    ${procs.length?pbSection('OUTSIDE PROCESSES', esc(procs.join('\n'))):''}
+    ${c.specs?pbSection('DRAWING / SPECIFICATIONS', esc(c.specs)):''}
+    ${pbSection('STATEMENT OF CONFORMANCE', esc(c.statement||COC_STATEMENT_DEFAULT))}
 
     <div style="display:flex;gap:40px;margin-top:64px">
       <div style="flex:1.4;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Authorized signature<div style="font-size:12px;color:#000;font-weight:700;margin-top:10px">${esc(c.signerName||'')}</div><div style="font-size:11px;color:#444">${esc(c.signerTitle||'')}</div></div>
       <div style="flex:1;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Date</div>
     </div>
 
-    <div style="position:absolute;left:46px;right:46px;bottom:30px;font-size:10px;color:#666;display:flex;justify-content:space-between">
+    <div style="margin-top:auto;padding-top:22px;font-size:10px;color:#666;display:flex;justify-content:space-between">
       <div>${esc(c.no||'')} · ${certs.length?(attach?certs.length+' material certification'+(certs.length!==1?'s':'')+' enclosed':'Material certifications on file'):'Material certifications on file'}${anyItar?' · Contains ITAR-restricted material — do not re-export.':''}</div>
       <div>This certificate is not an invoice or packing list.</div>
     </div>
@@ -8429,7 +8463,47 @@ function carNextNo(){
   vals(CARS).forEach(c=>{ const m=String(c.no||'').match(/(\d+)\s*$/); if(m) max=Math.max(max,parseInt(m[1],10)); });
   return 'CAR-'+String(max+1).padStart(4,'0');
 }
-function carBadge(s){ return `<span class="badge ${s==='closed'?'ok':'flag'}">${t(s==='closed'?'Closed':'Open')}</span>`; }
+function carBadge(c){ const s=c&&c.status; if(c&&c.signed&&c.signed.url) return `<span class="badge ok"><i class="ti ti-signature"></i> ${t('Signed')}</span>`; return `<span class="badge ${s==='closed'?'ok':'flag'}">${t(s==='closed'?'Closed':'Open')}</span>`; }
+// the customer's signed copy (PDF scan or photo), kept in Storage under qc/cars/ and linked on the report as `signed`
+function carSignedHtml(c){
+  if(!c||!c.id) return `<div class="hint">${t('Save the report first, then come back here to attach the copy the customer signed.')}</div>`;
+  const s=c.signed;
+  if(s&&s.url) return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener" style="text-decoration:none"><i class="ti ti-file-check"></i> ${esc(s.name||t('Signed copy'))}</a>
+      <span class="muted" style="font-size:12px">${esc((s.uploadedBy||'').split('@')[0])} · ${fmtWhen(s.uploadedAt)}</span>
+      <button class="btn sm" onclick="window.qcCarSignedPick('${esc(c.id)}')"><i class="ti ti-upload"></i> ${t('Replace')}</button>
+      <button class="btn sm" onclick="window.qcCarSignedRemove('${esc(c.id)}')"><i class="ti ti-x"></i> ${t('Remove')}</button></div>`;
+  return `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="window.qcCarSignedPick('${esc(c.id)}')"><i class="ti ti-upload"></i> ${t('Upload signed copy')}</button>
+      <span class="hint" style="margin:0">${t('PDF scan or photo of the report with the customer’s signature. Uploading it closes the report.')}</span></div>`;
+}
+window.qcCarSignedPick=(id)=>{
+  if(!isMgr()||!CARS[id]) return;
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='application/pdf,image/*';
+  inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(f) carSignedUpload(id,f); };
+  inp.click();
+};
+async function carSignedUpload(id,f){
+  const c=CARS[id]; if(!c) return;
+  qcToast(t('Uploading the signed copy…'),'ok');
+  let url='';
+  try{ url=await upload(f,'cars'); }catch(e){ console.warn('signed copy upload failed', e); qcToast(t('File upload failed:')+' '+f.name+' — '+qcUploadWhy(e,f),'err'); return; }
+  if(!url){ qcToast(t('File upload failed:')+' '+f.name,'err'); return; }
+  const me=(QC_USER&&QC_USER.email)||'', now=Date.now();
+  const patch={ signed:{name:f.name||'signed copy', url, type:f.type||'', uploadedAt:now, uploadedBy:me}, updatedAt:now, updatedBy:me };
+  if(c.status!=='closed') Object.assign(patch,{status:'closed', closedAt:now, closedBy:me});   // the customer signing off is what closes a report
+  const st=$('car-status'); if(st && editId===id) st.value='closed';
+  qcFormKeep();   // the write re-renders an open editor — keep what was typed but not saved
+  try{ await dbUpdate('qc/cars/'+id, patch); }catch(e){ return; }
+  CARS[id]=Object.assign({}, CARS[id]||c, patch); render();
+  qcToast(t('Signed copy saved.')+' '+(c.no||''),'ok');
+}
+window.qcCarSignedRemove=async (id)=>{
+  const c=CARS[id]; if(!c||!isMgr()||!c.signed) return;
+  if(!confirm(t('Remove the signed copy from')+' '+(c.no||'')+'?')) return;
+  qcFormKeep();
+  try{ await dbUpdate('qc/cars/'+id, {signed:null, updatedAt:Date.now(), updatedBy:(QC_USER&&QC_USER.email)||''}); }catch(e){ return; }
+  const n=Object.assign({}, CARS[id]); delete n.signed; CARS[id]=n; render();
+};
 // called by the order picker (qcFillFromOrder) once customer / part / PO / job are in
 function carFillFromOrder(o){
   if(!o) return;
@@ -8449,8 +8523,10 @@ function viewCar(){
     <td>${esc(c.custRef||'—')}</td>
     <td>${esc(c.part||'—')}${c.rev?` <span class="badge neutral">Rev ${esc(c.rev)}</span>`:''}</td>
     <td style="text-align:right">${esc(c.qtyRejected||'—')}</td>
-    <td>${carBadge(c.status)}</td>
+    <td>${carBadge(c)}</td>
     <td style="white-space:nowrap;text-align:right">
+      ${c.signed&&c.signed.url?`<a class="icon-btn" title="${t('Open the signed copy')}" href="${esc(c.signed.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--green)"><i class="ti ti-file-check"></i></a>`
+        :`<span class="icon-btn" title="${t('Upload signed copy')}" onclick="window.qcCarSignedPick('${esc(c.id)}')"><i class="ti ti-upload"></i></span>`}
       <button class="icon-btn" title="${t('Print')}" onclick="window.qcCarPrint('${esc(c.id)}')"><i class="ti ti-printer"></i></button>
       <span class="icon-btn" title="${t('Edit')}" onclick="window.qcCarEdit('${esc(c.id)}')"><i class="ti ti-pencil"></i></span>
       <span class="icon-btn" title="${t('Delete')}" onclick="window.qcCarDelete('${esc(c.id)}')"><i class="ti ti-trash"></i></span></td>
@@ -8507,6 +8583,7 @@ function viewCarEdit(c){
       <div class="field"><label class="fl">${t('Status')}</label>
         <select class="in" id="car-status"><option value="open" ${v('status','open')!=='closed'?'selected':''}>${t('Open — still working on it')}</option><option value="closed" ${v('status')==='closed'?'selected':''}>${t('Closed — parts corrected')}</option></select></div>
     </div>
+    <div class="field"><label class="fl">${t('Signed copy from the customer')}</label><div id="car-signed-box">${carSignedHtml(isNew?null:c)}</div></div>
     <div class="field"><label class="fl">${t('Closing statement')}</label><textarea class="in" id="car-statement" rows="3">${esc(v('statement',CAR_STATEMENT_DEFAULT))}</textarea></div>
     <div style="${grid}">
       ${f('car-signer',t('Signed by (printed name)'),signer.name)}
@@ -8541,7 +8618,7 @@ window.qcCarSave=async (thenPrint)=>{
     preventive:gv('car-preventive'), verification:gv('car-verification'),
     disposition:gv('car-disposition'), qtyReturned:gv('car-qtyreturned'), dateReturned:gv('car-returned'),
     statement:gv('car-statement')||CAR_STATEMENT_DEFAULT, signerName, signerTitle,
-    printedAt:(prev&&prev.printedAt)||null };
+    signed:(prev&&prev.signed)||null, printedAt:(prev&&prev.printedAt)||null };
   try{
     await dbSet('qc/cars/'+id, rec);
   }catch(e){
@@ -8564,10 +8641,10 @@ function carPrintHtml(c){
   const blank=!c.id;
   const logo=(typeof BSMP_PRINT_LOGO!=='undefined'&&BSMP_PRINT_LOGO)||'';
   const dash=blank?'&nbsp;':'—';
-  const infoCol=(label,val)=>`<div style="flex:1;min-width:110px"><div style="font-size:10px;font-weight:700;color:#222;letter-spacing:.3px">${label}</div><div style="font-size:12px;color:#333;margin-top:2px;min-height:15px">${val||dash}</div></div>`;
+  const cell=(label,val,span)=>pbCell(label, val||dash, span);
   const longDate=(v)=>{ if(!v) return ''; const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(v); return isNaN(d)?esc(v):d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}); };
   // every section always prints, so the customer sees each question answered; an empty one leaves room to write
-  const section=(n,title,body)=>`<div style="margin-top:14px;page-break-inside:avoid"><div style="font-size:11px;font-weight:700;color:#222;letter-spacing:.3px;border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:6px">${n}. ${title}</div><div style="font-size:12px;color:#333;line-height:1.6;white-space:pre-wrap;min-height:${blank?78:(body?0:44)}px">${esc(body||'')}</div></div>`;
+  const section=(n,title,body)=>pbSection(n+'. '+title, esc(body||''), blank?74:(body?0:40));
   const poLabel=(po)=>po?(/^\s*P\.?O\.?\b/i.test(po)?po:'PO '+po):'';
   const lbl=(x)=>`<span style="font-size:10px;font-weight:700;letter-spacing:.3px;color:#222">${x}</span>`;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(blank?'Corrective Action Report - blank form':((c.no||'CAR')+' - '+(c.customer||'')+(c.custRef?' - '+c.custRef:(c.po?' - '+poLabel(c.po):''))+' - Corrective Action Report'))}</title>
@@ -8575,6 +8652,8 @@ function carPrintHtml(c){
     *{box-sizing:border-box;margin:0;padding:0}
     html,body{background:#e5e7eb}
     .sheet{width:8.5in;min-height:11in;background:#fff;padding:42px 46px 30px;color:#222;font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column}
+    ${PRINT_BOX_CSS}
+    .bar{margin-top:9px}
     /* the page margin (not sheet padding) gives the top/bottom gap, so a long report that runs onto a second sheet keeps its margins there too */
     @page{size:letter portrait;margin:.42in 0 .34in}
     .actions{position:sticky;bottom:12px;text-align:center;padding:8px 0}
@@ -8582,7 +8661,7 @@ function carPrintHtml(c){
     @media screen{.sheet{margin:24px auto;box-shadow:0 2px 16px rgba(0,0,0,0.18)}}
     @media print{html,body{background:#fff}.sheet{margin:0;box-shadow:none;padding:0 46px;min-height:10.15in}.actions{display:none}}
   </style></head><body><div class="sheet">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px">
       <div>
         <div style="font-size:13px;font-weight:700;color:#000;letter-spacing:.3px">BERT'S SHEET METAL PRODUCTS INC.</div>
         <div style="font-size:11px;color:#333;margin-top:6px;line-height:1.5">9521 Irondale Ave<br>Chatsworth, CA 91311<br>+1 818 775 0104<br>info@bertsmp.com</div>
@@ -8590,26 +8669,17 @@ function carPrintHtml(c){
       ${logo?`<img src="${logo}" alt="Bert's Sheet Metal Products Inc." style="width:230px;height:auto;margin-top:2px">`:''}
     </div>
 
-    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:14px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:10px">
       <div style="font-size:30px;font-weight:400;color:#3a3a3a">Corrective Action Report</div>
       <div style="text-align:right;font-size:12px;color:#333;line-height:1.5"><div>${lbl('REPORT NO.')} <b style="color:#000">${esc(c.no||'')||(blank?'____________':'—')}</b></div><div>${lbl('DATE')} ${blank?'____________':longDate(c.date||todayISO())}</div></div>
     </div>
 
-    <div style="display:flex;gap:14px 16px;flex-wrap:wrap;border-top:2px solid #000;padding:11px 0 9px">
-      ${infoCol('CUSTOMER', esc(c.customer||''))}
-      ${infoCol('ATTENTION', esc(c.contact||''))}
-      ${infoCol('CUSTOMER NCR #', esc(c.custRef||''))}
-      ${infoCol('CUSTOMER PO', esc(c.po||''))}
-      ${infoCol('BSMP JOB #', esc(c.job||''))}
+    <div class="bx">
+      ${cell('CUSTOMER', esc(c.customer||''), 5)}${cell('ATTENTION', esc(c.contact||''), 3)}${cell('CUSTOMER NCR #', esc(c.custRef||''), 4)}
+      ${cell('CUSTOMER PO', esc(c.po||''), 3)}${cell('BSMP JOB #', esc(c.job||''), 3)}${cell('PART NUMBER', esc(c.part||''), 4)}${cell('REVISION', esc(c.rev||''), 2)}
+      ${cell('QTY SHIPPED', esc(c.qtyShipped||''), 3)}${cell('QTY REJECTED', esc(c.qtyRejected||''), 3)}${cell('DATE REPORTED', longDate(c.dateReported), 6)}
+      ${(c.desc||blank)?cell('DESCRIPTION', esc(c.desc||''), 12):''}
     </div>
-    <div style="display:flex;gap:14px 16px;flex-wrap:wrap;border-top:1px dashed #ccc;border-bottom:2px solid #000;padding:9px 0 11px;margin-bottom:6px">
-      ${infoCol('PART NUMBER', esc(c.part||''))}
-      ${infoCol('REVISION', esc(c.rev||''))}
-      ${infoCol('QTY SHIPPED', esc(c.qtyShipped||''))}
-      ${infoCol('QTY REJECTED', esc(c.qtyRejected||''))}
-      ${infoCol('DATE REPORTED', longDate(c.dateReported))}
-    </div>
-    ${c.desc?`<div style="font-size:12px;color:#333;margin-bottom:2px">${lbl('DESCRIPTION')} &nbsp;${esc(c.desc)}</div>`:''}
 
     ${section(1,'NONCONFORMANCE REPORTED',c.problem)}
     ${section(2,'IMMEDIATE ACTION / CONTAINMENT',c.containment)}
@@ -8618,25 +8688,23 @@ function carPrintHtml(c){
     ${section(5,'PREVENTIVE ACTION',c.preventive)}
     ${section(6,'VERIFICATION',c.verification)}
 
-    <div style="display:flex;gap:14px 16px;flex-wrap:wrap;border-top:2px solid #000;border-bottom:2px solid #000;padding:11px 0;margin-top:16px;page-break-inside:avoid">
-      ${infoCol('DISPOSITION OF PARTS', esc(c.disposition||''))}
-      ${infoCol('QTY CORRECTED AND RETURNED', esc(c.qtyReturned||''))}
-      ${infoCol('DATE RETURNED', longDate(c.dateReturned))}
+    <div class="bx sec" style="margin-top:9px">
+      ${cell('DISPOSITION OF PARTS', esc(c.disposition||''), 6)}${cell('QTY CORRECTED AND RETURNED', esc(c.qtyReturned||''), 3)}${cell('DATE RETURNED', longDate(c.dateReturned), 3)}
     </div>
 
     <div style="page-break-inside:avoid">
       <div style="font-size:12px;color:#333;line-height:1.65;white-space:pre-wrap;margin-top:14px">${esc(c.statement||CAR_STATEMENT_DEFAULT)}</div>
-      <div style="display:flex;gap:40px;margin-top:52px">
+      <div style="display:flex;gap:40px;margin-top:36px">
         <div style="flex:1.4;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Bert's Sheet Metal Products — authorized signature<div style="font-size:12px;color:#000;font-weight:700;margin-top:10px">${esc(c.signerName||'')}</div><div style="font-size:11px;color:#444">${esc(c.signerTitle||'')}</div></div>
         <div style="flex:1;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Date</div>
       </div>
-      <div style="display:flex;gap:40px;margin-top:44px">
+      <div style="display:flex;gap:40px;margin-top:32px">
         <div style="flex:1.4;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Customer acceptance — name and signature</div>
         <div style="flex:1;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Date</div>
       </div>
     </div>
 
-    <div style="margin-top:auto;padding-top:22px;font-size:10px;color:#666;display:flex;justify-content:space-between">
+    <div style="margin-top:auto;padding-top:14px;font-size:10px;color:#666;display:flex;justify-content:space-between">
       <div>${esc(c.no||'Corrective Action Report')}${c.custRef?' · Response to customer report '+esc(c.custRef):''}</div>
       <div>Please sign and return a copy to close this report.</div>
     </div>
