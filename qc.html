@@ -229,6 +229,13 @@ table.tbl tr.click:hover td{background:var(--accent-soft)}
 .meas-mode{display:flex;gap:4px;margin-bottom:5px}
 .meas-mode button{font-size:10.5px;font-weight:800;padding:4px 9px;border:1px solid var(--border);background:#fff;color:var(--text2);border-radius:999px;cursor:pointer;line-height:1;min-height:0}
 .meas-mode button.on{background:#3a4049;color:#fff;border-color:#3a4049}
+.meas-toltype{display:block;width:150px;border:1px solid var(--border);background:#fff;padding:4px 5px;font:inherit;font-size:12.5px;font-weight:700;color:inherit;margin-top:2px;border-radius:0}
+.meas-toltype:disabled{background:var(--bg);color:var(--text2);opacity:1}
+.meas-tolrow{display:flex;gap:6px;align-items:center;margin-top:4px;min-height:34px}
+.meas-tolrow .meas-tolin{width:72px;margin-top:0}
+.meas-tolrow .sg{font-weight:800;font-size:13px;color:var(--text2)}
+.meas-holerow{display:flex;gap:6px}
+.meas-holerow .meas-tolin{width:100px}
 .meas-work{font-size:12.5px;font-weight:800;color:var(--text2);margin-top:4px;min-height:15px;text-align:center}
 /* drawing library: previews + customer folders */
 .drw-thumb{width:76px;height:54px;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:4px;display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -667,6 +674,8 @@ const I18N = {
     'Tap a balloon to enter its measurement':'Toca un globo para ingresar su medición','Characteristic':'Característica','Tolerance':'Tolerancia','Measured result':'Resultado medido','Confirm & next':'Confirmar y siguiente','Confirm':'Confirmar','In tolerance':'Dentro de tolerancia','Out of tolerance':'Fuera de tolerancia','All balloons measured.':'Todos los globos medidos.',
     'msr:req':'Requisito','msr:tol':'Tolerancia','msr:measured':'Resultado medido','msr:next':'Confirmar y siguiente','msr:confirm':'Confirmar',
     'msr:hole':'Ø del agujero','Should be':'Debe ser','(near edge)':'(borde cercano)','(far edge)':'(borde lejano)',
+    'Title block':'Cajetín','Symmetric ±':'Simétrica ±','Bilateral + / −':'Bilateral + / −','Limit (low / high)':'Límite (mín / máx)','low':'mín','high':'máx','Limits':'Límites','from nominal':'del nominal',
+    'From edge':'Desde el borde','Hole to hole':'Agujero a agujero','Inside edges':'Bordes interiores','Outside edges':'Bordes exteriores','(inside edges)':'(bordes interiores)','(outside edges)':'(bordes exteriores)','2nd Ø':'2.º Ø',
     'Center':'Centro','Near edge':'Borde cercano','Far edge':'Borde lejano','(center)':'(centro)','Undo':'Deshacer',
     'Auto-bubble: AI reading the drawing and pre-filling these characteristics is the next phase. For now, add them by hand.':'Auto-globos: que la IA lea el plano y precargue estas características es la siguiente fase. Por ahora, agrégalas a mano.',
     'Characteristics':'Características','Requirement':'Requisito','Add characteristic':'Agregar característica',
@@ -5689,7 +5698,16 @@ function defaultTolBand(req){ const d=_fairTolDefaults||DEFAULT_TOL_DEFAULTS;
   if(dp>=3) v=parseFloat(d.p3); else if(dp===2) v=parseFloat(d.p2); else if(dp===1) v=parseFloat(d.p1);
   return (isFinite(v)&&v>0)?{pl:v,mi:v}:null; }
 // returns {pl,mi,str,src}; src ∈ explicit | callout | title | none
+function parseLimitTol(req,tol){ const s=String(tol||''); if(/[+±\u00b1]/.test(s)) return null;
+  const m=s.match(/^\s*(?:lim\w*\.?\s*)?(\d*\.?\d+)\s*(?:\/|–|-|to)\s*(\d*\.?\d+)\s*$/i); if(!m) return null;
+  let lo=parseFloat(m[1]), hi=parseFloat(m[2]); if(lo>hi){ const x=lo; lo=hi; hi=x; }
+  const nom=nominalOf(req); if(!isFinite(nom)) return null;
+  // two sizes close to the nominal are limits; "0-.005" style leftovers are not
+  if(nom>0 && (lo<nom*0.5 || hi>nom*1.5)) return null;
+  return {lo,hi,nom}; }
 function resolveTol(req,tol){
+  // limit dimension (low / high size): the band is measured from the nominal, either side may be zero or negative
+  const lim=parseLimitTol(req,tol); if(lim) return {pl:lim.hi-lim.nom,mi:lim.nom-lim.lo,str:String(tol||'').trim(),src:'explicit',lim:true};
   const b0=parseTol(tol); if(isFinite(b0.pl)||isFinite(b0.mi)) return {pl:b0.pl,mi:b0.mi,str:String(tol||'').trim(),src:'explicit'};
   let b=parseEmbeddedTol(req); if(b) return {pl:b.pl,mi:b.mi,str:tolStr(b.pl,b.mi,false),src:'callout'};
   b=defaultTolBand(req); if(b) return {pl:b.pl,mi:b.mi,str:tolStr(b.pl,b.mi,b.ang),src:'title'};
@@ -5922,7 +5940,59 @@ window.fdvInit=()=>{
   }
 };
 /* ---- tap a balloon → enter its measurement ---- */
-let _measNo=null, _measMode='center';   // center = reading IS the dimension; near/far = raw caliper reading to a hole edge
+let _measNo=null, _measMode='center', _measFrom='edge';   // _measFrom: edge = part edge → hole, hole = hole → hole (inside / outside edges)   // center = reading IS the dimension; near/far = raw caliper reading to a hole edge
+/* ---- tolerance type in the measuring panel: title block / symmetric / bilateral / limit.
+   The two boxes compose the same tolerance text the table column holds (#meas-tol), so everything downstream reads it as before. */
+let _measTolType='def';
+function qcTolClean(v){ return String(v||'').replace(/[^0-9.]/g,''); }
+function qcMeasTolLayout(){
+  const ty=_measTolType, a=$('meas-tola'), b=$('meas-tolb'), sa=$('meas-tolsa'), sb=$('meas-tolsb'); if(!a||!b) return;
+  const mgr=isMgr();
+  a.style.display=(ty==='def')?'none':''; b.style.display=(ty==='bil'||ty==='lim')?'':'none';
+  sa.textContent=ty==='sym'?'±':ty==='bil'?'+':''; sb.textContent=ty==='bil'?'−':'';
+  sa.style.display=(ty==='sym'||ty==='bil')?'':'none'; sb.style.display=(ty==='bil')?'':'none';
+  a.placeholder=ty==='lim'?t('low'):'.005'; b.placeholder=ty==='lim'?t('high'):'.005';
+  a.readOnly=b.readOnly=!mgr; const sel=$('meas-toltype'); if(sel){ sel.value=ty; sel.disabled=!mgr; }
+}
+// work out which type a stored tolerance text is, and fill the boxes from it
+function qcMeasTolLoad(c){
+  const s=String(c.tol||'').trim(); const a=$('meas-tola'), b=$('meas-tolb'); if(!a||!b) return;
+  const f=(n)=>fmtTolNum(n); a.value=''; b.value='';
+  const lim=parseLimitTol(c.requirement,s); const pt=parseTol(s);
+  if(!s) _measTolType='def';
+  else if(lim){ _measTolType='lim'; const m=s.match(/(\d*\.?\d+)\D+?(\d*\.?\d+)\s*$/); const x=m?[m[1],m[2]]:[f(lim.lo),f(lim.hi)]; if(parseFloat(x[0])>parseFloat(x[1])) x.reverse(); a.value=x[0]; b.value=x[1]; }
+  else if(/[±\u00b1]/.test(s)){ _measTolType='sym'; const m=s.match(/[±\u00b1]\s*(\d*\.?\d+)/); a.value=m?m[1]:''; }
+  else if(isFinite(pt.pl)||isFinite(pt.mi)){ _measTolType='bil'; const p=s.match(/\+\s*(\d*\.?\d+)/), n=s.match(/-\s*(\d*\.?\d+)/); a.value=p?p[1]:'0'; b.value=n?n[1]:'0'; }
+  else _measTolType='def';
+  qcMeasTolLayout();
+}
+// boxes → tolerance text
+window.qcMeasTolEdit=()=>{
+  const a=qcTolClean($('meas-tola').value), b=qcTolClean($('meas-tolb').value), ty=_measTolType; let s='';
+  if(ty==='sym') s=a?('±'+a):'';
+  else if(ty==='bil') s=(a||b)?('+'+(a||'0')+'/-'+(b||'0')):'';
+  else if(ty==='lim') s=(a&&b)?(a+' / '+b):'';
+  $('meas-tol').value=s; qcMeasPreview();
+};
+// switching type carries the current band across (e.g. ±.005 on 1.000 → limit .995 / 1.005) so nothing has to be retyped
+window.qcMeasTolType=(ty)=>{
+  if(!isMgr()){ qcMeasTolLayout(); return; }
+  const c=_chars.find(x=>x.no===_measNo); if(!c) return;
+  const eff=resolveTol(c.requirement, $('meas-tol').value); const nom=nominalOf(c.requirement);
+  const a=$('meas-tola'), b=$('meas-tolb'); const has=isFinite(eff.pl)&&isFinite(eff.mi);
+  const dp=Math.max(decimalPlacesOf(c.requirement),3); const fx=(n)=>n.toFixed(dp).replace(/^(-?)0\./,'$1.');
+  _measTolType=ty; a.value=''; b.value='';
+  if(has){
+    if(ty==='sym') a.value=fmtTolNum(Math.max(eff.pl,eff.mi));
+    else if(ty==='bil'){ a.value=fmtTolNum(Math.max(eff.pl,0)); b.value=fmtTolNum(Math.max(eff.mi,0)); }
+    else if(ty==='lim'&&isFinite(nom)){ a.value=fx(nom-eff.mi); b.value=fx(nom+eff.pl); }
+  }
+  qcMeasTolLayout(); qcMeasTolEdit();
+  if(ty!=='def' && !(document.querySelector('#meas-ov .meas-pad')||{}).offsetParent){ a.focus(); a.select(); }
+};
+window.qcMeasFrom=(f)=>{ _measFrom=(f==='hole')?'hole':'edge'; qcMeasPreview(); const i=$('meas-input'); if(i&&!(document.querySelector('#meas-ov .meas-pad')||{}).offsetParent) i.focus(); };
+// hole-to-hole: radius of the second hole (blank 2nd Ø = same size as the first); 0 when measuring from the part edge
+function qcMeasR2(dia){ if(_measFrom!=='hole') return 0; const h2=$('meas-hole2'); const d2=parseNum(h2?h2.value:''); return (isFinite(d2)&&d2>0)?d2/2:dia/2; }
 window.qcMeasMode=(m)=>{ _measMode=m; document.querySelectorAll('#meas-mode button').forEach(b=>b.classList.toggle('on', b.dataset.m===m)); qcMeasPreview(); };
 // raw edge reading → center value (near edge: + r, far edge: − r), with the math spelled out for the report
 function qcMeasConverted(c){
@@ -5931,28 +6001,31 @@ function qcMeasConverted(c){
   if(!(isFinite(dia)&&dia>0) || _measMode==='center' || isTextChar(c)) return {val:rawStr, raw:rawStr, work:'', converted:false};
   const raw=nominalOf(rawStr);
   if(!isFinite(raw)) return {val:rawStr, raw:rawStr, work:'', converted:false};
-  const dp=Math.max(decimalPlacesOf(c.requirement), decimalPlacesOf(he.value), decimalPlacesOf(rawStr), 3);
+  const h2e=$('meas-hole2');
+  const dp=Math.max(decimalPlacesOf(c.requirement), decimalPlacesOf(he.value), decimalPlacesOf(h2e?h2e.value:''), decimalPlacesOf(rawStr), 3);
   const f=(n)=>n.toFixed(dp).replace(/^(-?)0\./,'$1.');
-  const r=dia/2; const cvt=_measMode==='near' ? raw+r : raw-r;
-  return {val:f(cvt), raw:rawStr, work:f(raw)+' '+(_measMode==='near'?'+':'−')+' r '+f(r)+' = '+f(cvt)+' '+t('(center)'), converted:true};
+  const r=dia/2; const r2=qcMeasR2(dia); const sg=_measMode==='near'?'+':'−';
+  const cvt=_measMode==='near' ? raw+r+r2 : raw-r-r2;
+  // hole to hole: both radii come off (outside edges) or go on (inside edges), each shown in the math
+  return {val:f(cvt), raw:rawStr, work:f(raw)+' '+sg+' r '+f(r)+(_measFrom==='hole'?(' '+sg+' r '+f(r2)):'')+' = '+f(cvt)+' '+t('(center)'), converted:true};
 }
 function qcMeasMount(){
   let ov=$('meas-ov');
   if(!ov){
     ov=document.createElement('div'); ov.id='meas-ov'; ov.className='meas-ov';
-    ov.innerHTML='<div class="meas" role="dialog"><div class="meas-h"><span class="n" id="meas-n"></span><div style="min-width:0"><div style="font-weight:800" id="meas-title"></div><div style="font-size:11px;opacity:.85" id="meas-type"></div></div><span style="flex:1"></span><button class="meas-x" onclick="qcMeasClose()" aria-label="Close"><i class="ti ti-x"></i></button></div><div class="meas-b"><div class="meas-spec"><div><div class="k" data-t="msr:req">Requirement</div><div class="val" id="meas-req"></div></div><div class="meas-tolwrap"><div class="k" data-t="msr:tol">Tolerance</div><input class="val meas-tolin" id="meas-tol" oninput="qcMeasPreview()" autocomplete="off"><div class="meas-tolhint" id="meas-tolhint"></div></div><div class="meas-holewrap"><div class="k" data-t="msr:hole">Hole Ø</div><input class="val meas-tolin" id="meas-hole" oninput="qcMeasPreview()" autocomplete="off" placeholder=".500"><div class="meas-holeout" id="meas-holeout"></div></div></div><div class="meas-reswrap"><label class="k" style="display:block;margin-bottom:4px" data-t="msr:measured">Measured result</label><div class="meas-mode" id="meas-mode" style="display:none"><button type="button" data-m="center" onclick="qcMeasMode(\'center\')" data-t="Center">Center</button><button type="button" data-m="near" onclick="qcMeasMode(\'near\')" data-t="Near edge">Near edge</button><button type="button" data-m="far" onclick="qcMeasMode(\'far\')" data-t="Far edge">Far edge</button></div><input class="big" id="meas-input" inputmode="decimal" autocomplete="off"><div class="meas-work" id="meas-work"></div></div><div class="meas-dev" id="meas-dev"></div><div class="meas-pad" onpointerdown="event.preventDefault()"><button onclick="qcMeasKey(\'7\')">7</button><button onclick="qcMeasKey(\'8\')">8</button><button onclick="qcMeasKey(\'9\')">9</button><button onclick="qcMeasKey(\'back\')" aria-label="Backspace"><i class="ti ti-backspace"></i></button><button onclick="qcMeasKey(\'4\')">4</button><button onclick="qcMeasKey(\'5\')">5</button><button onclick="qcMeasKey(\'6\')">6</button><button onclick="qcMeasKey(\'clear\')">C</button><button onclick="qcMeasKey(\'1\')">1</button><button onclick="qcMeasKey(\'2\')">2</button><button onclick="qcMeasKey(\'3\')">3</button><button onclick="qcMeasKey(\'-\')">±</button><button class="zero" onclick="qcMeasKey(\'0\')">0</button><button onclick="qcMeasKey(\'.\')">.</button><button class="ok" onclick="qcMeasConfirm(true)" aria-label="Confirm & next"><i class="ti ti-check"></i></button></div><div class="meas-btns"><button class="btn primary" id="meas-next" onclick="qcMeasConfirm(true)"><i class="ti ti-check"></i> <span data-t="msr:next">Confirm & next</span></button><button class="btn" onclick="qcMeasConfirm(false)" data-t="msr:confirm">Confirm</button></div></div></div>';
+    ov.innerHTML='<div class="meas" role="dialog"><div class="meas-h"><span class="n" id="meas-n"></span><div style="min-width:0"><div style="font-weight:800" id="meas-title"></div><div style="font-size:11px;opacity:.85" id="meas-type"></div></div><span style="flex:1"></span><button class="meas-x" onclick="qcMeasClose()" aria-label="Close"><i class="ti ti-x"></i></button></div><div class="meas-b"><div class="meas-spec"><div><div class="k" data-t="msr:req">Requirement</div><div class="val" id="meas-req"></div></div><div class="meas-tolwrap"><div class="k" data-t="msr:tol">Tolerance</div><input type="hidden" id="meas-tol"><select class="meas-toltype" id="meas-toltype" onchange="qcMeasTolType(this.value)"><option value="def" data-t="Title block">Title block</option><option value="sym" data-t="Symmetric ±">Symmetric ±</option><option value="bil" data-t="Bilateral + / −">Bilateral + / −</option><option value="lim" data-t="Limit (low / high)">Limit (low / high)</option></select><div class="meas-tolrow"><span class="sg" id="meas-tolsa"></span><input class="val meas-tolin" id="meas-tola" oninput="qcMeasTolEdit()" autocomplete="off"><span class="sg" id="meas-tolsb"></span><input class="val meas-tolin" id="meas-tolb" oninput="qcMeasTolEdit()" autocomplete="off"></div><div class="meas-tolhint" id="meas-tolhint"></div></div><div class="meas-holewrap"><div class="k" data-t="msr:hole">Hole Ø</div><div class="meas-holerow"><input class="val meas-tolin" id="meas-hole" oninput="qcMeasPreview()" autocomplete="off" placeholder=".500"><input class="val meas-tolin" id="meas-hole2" oninput="qcMeasPreview()" autocomplete="off" style="display:none"></div><div class="meas-mode" id="meas-from" style="margin:5px 0 0"><button type="button" data-f="edge" onclick="qcMeasFrom(\'edge\')" data-t="From edge">From edge</button><button type="button" data-f="hole" onclick="qcMeasFrom(\'hole\')" data-t="Hole to hole">Hole to hole</button></div><div class="meas-holeout" id="meas-holeout"></div></div></div><div class="meas-reswrap"><label class="k" style="display:block;margin-bottom:4px" data-t="msr:measured">Measured result</label><div class="meas-mode" id="meas-mode" style="display:none"><button type="button" data-m="center" onclick="qcMeasMode(\'center\')" data-t="Center">Center</button><button type="button" data-m="near" onclick="qcMeasMode(\'near\')" data-t="Near edge">Near edge</button><button type="button" data-m="far" onclick="qcMeasMode(\'far\')" data-t="Far edge">Far edge</button></div><input class="big" id="meas-input" inputmode="decimal" autocomplete="off"><div class="meas-work" id="meas-work"></div></div><div class="meas-dev" id="meas-dev"></div><div class="meas-pad" onpointerdown="event.preventDefault()"><button onclick="qcMeasKey(\'7\')">7</button><button onclick="qcMeasKey(\'8\')">8</button><button onclick="qcMeasKey(\'9\')">9</button><button onclick="qcMeasKey(\'back\')" aria-label="Backspace"><i class="ti ti-backspace"></i></button><button onclick="qcMeasKey(\'4\')">4</button><button onclick="qcMeasKey(\'5\')">5</button><button onclick="qcMeasKey(\'6\')">6</button><button onclick="qcMeasKey(\'clear\')">C</button><button onclick="qcMeasKey(\'1\')">1</button><button onclick="qcMeasKey(\'2\')">2</button><button onclick="qcMeasKey(\'3\')">3</button><button onclick="qcMeasKey(\'-\')">±</button><button class="zero" onclick="qcMeasKey(\'0\')">0</button><button onclick="qcMeasKey(\'.\')">.</button><button class="ok" onclick="qcMeasConfirm(true)" aria-label="Confirm & next"><i class="ti ti-check"></i></button></div><div class="meas-btns"><button class="btn primary" id="meas-next" onclick="qcMeasConfirm(true)"><i class="ti ti-check"></i> <span data-t="msr:next">Confirm & next</span></button><button class="btn" onclick="qcMeasConfirm(false)" data-t="msr:confirm">Confirm</button></div></div></div>';
     document.body.appendChild(ov);
     const inp=ov.querySelector('#meas-input');
     inp.addEventListener('input', qcMeasPreview);
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); qcMeasConfirm(true); } else if(e.key==='Escape'){ qcMeasClose(); } });
     const hin=ov.querySelector('#meas-hole');
-    hin.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.focus(); inp.select(); } else if(e.key==='Escape'){ qcMeasClose(); } });
+    [hin, ov.querySelector('#meas-hole2'), ov.querySelector('#meas-tola'), ov.querySelector('#meas-tolb')].forEach(h=>h.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.focus(); inp.select(); } else if(e.key==='Escape'){ qcMeasClose(); } }));
   }
   ov.style.display='flex';
   // keypad visible (touch device) → tell iOS not to raise its own keyboard; hardware keys still type
   const pad=ov.querySelector('.meas-pad');
   const im=(pad&&pad.offsetParent)?'none':'decimal';
-  ['meas-input','meas-hole'].forEach(id=>{ const el=ov.querySelector('#'+id); if(el) el.setAttribute('inputmode',im); });
+  ['meas-input','meas-hole','meas-hole2','meas-tola','meas-tolb'].forEach(id=>{ const el=ov.querySelector('#'+id); if(el) el.setAttribute('inputmode',im); });
   // reserve the sidebar's real width beside the drawing, then re-fit so the whole print stays visible
   const wasOpen=document.body.classList.contains('meas-open');
   document.body.classList.add('meas-open');
@@ -5971,7 +6044,7 @@ window.qcMeas=(no)=>{
   $('meas-title').textContent=t('Characteristic')+' '+no;
   $('meas-type').textContent=c.type?t(c.type):'';
   $('meas-req').textContent=c.requirement||'—';
-  const tolEl=$('meas-tol'); tolEl.value=c.tol||''; tolEl.readOnly=!isMgr(); tolEl.placeholder=isMgr()?'±.005':'';
+  const tolEl=$('meas-tol'); tolEl.value=c.tol||''; qcMeasTolLoad(c);
   const inp=$('meas-input');
   const isTxt=isTextChar(c);
   const mm=document.querySelector('#meas-ov .meas');
@@ -5981,6 +6054,8 @@ window.qcMeas=(no)=>{
   const hw=mm?mm.querySelector('.meas-holewrap'):null;
   if(hw) hw.style.display=showHole?'':'none';
   const he=$('meas-hole'); if(he) he.value=showHole?(c.holeDia||''):'';
+  _measFrom=(showHole && c.holeFrom==='hole')?'hole':'edge';
+  const he2o=$('meas-hole2'); if(he2o) he2o.value=(_measFrom==='hole')?(c.holeDia2||''):'';
   // a result recorded from an edge reading reopens as that raw reading so the shown math still matches
   const mr=$('meas-mode'); if(mr){ mr.style.display='none'; mr.dataset.active=''; }
   if(showHole && c.edgeMode && c.edgeMode!=='center' && c.rawReading && String(c.result||'').trim()!==''){
@@ -5995,11 +6070,12 @@ window.qcMeasKey=(k)=>{
   let inp=$('meas-input'); if(!inp) return;
   // keypad types into whichever field holds focus (the pad's pointerdown is prevented, so focus stays put)
   const ae=document.activeElement;
-  if(ae && ae.id==='meas-hole' && ae.offsetParent) inp=ae;
+  if(ae && ['meas-hole','meas-hole2','meas-tola','meas-tolb'].includes(ae.id) && ae.offsetParent && !ae.readOnly) inp=ae;
   if(k==='back') inp.value=inp.value.slice(0,-1);
   else if(k==='clear') inp.value='';
   else if(k==='-') inp.value=inp.value.startsWith('-')?inp.value.slice(1):('-'+inp.value);
   else inp.value+=k;
+  if(inp.id==='meas-tola'||inp.id==='meas-tolb'){ qcMeasTolEdit(); return; }
   qcMeasPreview();
 };
 function qcMeasPreview(){
@@ -6007,7 +6083,8 @@ function qcMeasPreview(){
   const tolEl=$('meas-tol'); const tolv=tolEl?tolEl.value:c.tol;
   // show which tolerance is actually being applied (explicit vs callout vs title-block)
   const eff=resolveTol(c.requirement, tolv); const hint=$('meas-tolhint');
-  if(hint) hint.textContent = eff.src==='none' ? t('No tolerance set — reading will not be checked') : (eff.src==='explicit' ? '' : ('→ '+eff.str+' ('+tolSrcLabel(eff.src)+')'));
+  const sgn=(n)=>(n<0?'−':'+')+fmtTolNum(Math.abs(n));
+  if(hint) hint.textContent = eff.src==='none' ? t('No tolerance set — reading will not be checked') : (eff.lim ? ('→ '+sgn(eff.pl)+' / '+sgn(-eff.mi)+' '+t('from nominal')) : (eff.src==='explicit' ? '' : ('→ '+eff.str+' ('+tolSrcLabel(eff.src)+')')));
   // hole-center helper: dimension is to the hole center, calipers read to the edge → show dim ∓ radius
   const he2=$('meas-hole'); const dia=parseNum(he2?he2.value:'');
   const hasDia=isFinite(dia)&&dia>0;
@@ -6015,8 +6092,12 @@ function qcMeasPreview(){
   if(ho){ const nom=nominalOf(c.requirement);
     const dp=Math.max(decimalPlacesOf(c.requirement), decimalPlacesOf(he2?he2.value:''), 3);
     const f=(n)=>n.toFixed(dp).replace(/^(-?)0\./,'$1.');
-    ho.textContent=(hasDia&&isFinite(nom)) ? (t('Should be')+' '+f(nom-dia/2)+' '+t('(near edge)')+' · '+f(nom+dia/2)+' '+t('(far edge)')) : '';
+    const off=dia/2+qcMeasR2(dia); const h2h=_measFrom==='hole';
+    ho.textContent=(hasDia&&isFinite(nom)) ? (t('Should be')+' '+f(nom-off)+' '+t(h2h?'(inside edges)':'(near edge)')+' · '+f(nom+off)+' '+t(h2h?'(outside edges)':'(far edge)')) : '';
   }
+  // from the part edge, or hole to hole (second Ø field; left blank it means both holes are the same size)
+  const fr=$('meas-from'); if(fr) fr.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.f===_measFrom));
+  const h2=$('meas-hole2'); if(h2){ h2.style.display=(_measFrom==='hole')?'':'none'; h2.placeholder=(he2&&he2.value.trim())?he2.value.trim():t('2nd Ø'); }
   // edge-reading mode: a Ø is set → offer center / near edge / far edge; default to near edge for a fresh reading.
   // The row keeps its space (invisible) whenever the Ø field is shown, so appearing doesn't shove the keypad mid-tap.
   const mr=$('meas-mode');
@@ -6029,7 +6110,8 @@ function qcMeasPreview(){
     const holeShown=hw3&&hw3.style.display!=='none';
     mr.style.display=(active||holeShown)?'flex':'none';
     mr.style.visibility=active?'visible':'hidden';
-    mr.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.m===_measMode));
+    mr.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on', b.dataset.m===_measMode);
+      if(b.dataset.m!=='center'){ const k=(_measFrom==='hole')?(b.dataset.m==='near'?'Inside edges':'Outside edges'):(b.dataset.m==='near'?'Near edge':'Far edge'); b.dataset.t=k; b.textContent=t(k); } });
   }
   const conv=qcMeasConverted(c);
   const wk=$('meas-work'); if(wk) wk.textContent=conv.work;
@@ -6051,7 +6133,7 @@ window.qcMeasConfirm=(advance)=>{
   if(isMgr()) _chars[idx].tol=tolv;   // a manager can set/adjust the tolerance right here; operator field is read-only
   // remember the hole Ø on the characteristic so the should-be note is there next time
   const hw2=document.querySelector('#meas-ov .meas-holewrap');
-  if(hw2 && hw2.style.display!=='none'){ const he3=$('meas-hole'); if(he3) _chars[idx].holeDia=he3.value.trim(); }
+  if(hw2 && hw2.style.display!=='none'){ const he3=$('meas-hole'); if(he3) _chars[idx].holeDia=he3.value.trim(); const he4=$('meas-hole2'); _chars[idx].holeFrom=_measFrom; _chars[idx].holeDia2=(_measFrom==='hole'&&he4)?he4.value.trim():''; }
   const d=qcDev(_chars[idx].requirement, _chars[idx].tol, val);
   _chars[idx].dev=d.devStr; _chars[idx].oot=d.oot;
   // reflect into the table row if present
