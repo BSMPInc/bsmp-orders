@@ -555,6 +555,7 @@ body.role-operator .mgr-only{display:none!important}
       <div class="nav-item" id="nav-drawings" onclick="showPage('drawings')"><i class="ti ti-files"></i><span class="nav-label" data-t="Drawing Library">Drawing Library</span></div>
       <div class="nav-item" id="nav-certs" onclick="showPage('certs')"><i class="ti ti-license"></i><span class="nav-label" data-t="nav:materialcerts">Material Certs</span></div>
       <div class="nav-item mgr-only" id="nav-coc" onclick="showPage('coc')"><i class="ti ti-certificate"></i><span class="nav-label" data-t="nav:coc">Certs of Conformance</span></div>
+      <div class="nav-item mgr-only" id="nav-car" onclick="showPage('car')"><i class="ti ti-clipboard-check"></i><span class="nav-label" data-t="nav:car">Corrective Actions</span></div>
       <div class="nav-item mgr-only" id="nav-packages" onclick="showPage('packages')"><i class="ti ti-package"></i><span class="nav-label" data-t="nav:packages">Ship Packages</span></div>
       <div class="nav-item" id="nav-resources" onclick="showPage('resources')"><i class="ti ti-book-2"></i><span class="nav-label" data-t="nav:resources">Resources</span></div>
       <div class="nav-sec" data-t="Setup">Setup</div>
@@ -610,7 +611,7 @@ body.role-operator .mgr-only{display:none!important}
 const I18N = {
   en: {
     'dock:start':'Start', 'dock:selfcheck':'Self-Check', 'dock:inspections':'Inspections', 'dock:firstarticles':'First Articles', 'dock:ncr':'NCRs', 'dock:materialcerts':'Certs',
-    'dock:drawcheck':'Drawing Check', 'dock:settings':'Settings', 'nav:coc':'Certs of Conformance', 'nav:packages':'Ship Packages',
+    'dock:drawcheck':'Drawing Check', 'dock:settings':'Settings', 'nav:coc':'Certs of Conformance', 'nav:car':'Corrective Actions', 'nav:packages':'Ship Packages',
     'nav:materialcerts':'Material Certs', 'nav:resources':'Resources', 'dock:resources':'Resources',
     'msr:hole':'Hole Ø',
     'ovlook:red':'Red lines', 'ovlook:blue':'Blue lines', 'ovlook:green':'Green lines', 'ovlook:asis':'As drawn (black)'
@@ -900,6 +901,36 @@ const I18N = {
     'Statement of conformance':'Declaración de conformidad','Signed by (printed name)':'Firmado por (nombre)','Title':'Puesto','Signed by':'Firmado por',
     'Delete certificate':'Eliminar certificado','Certificate saved.':'Certificado guardado.','certificate':'certificado','certificates':'certificados',
     'No certificates issued yet.':'Aún no se han emitido certificados.','Managers only.':'Solo gerentes.',
+    // corrective action reports
+    'nav:car':'Acciones correctivas','Corrective Action Reports':'Reportes de acción correctiva','Corrective Action Report':'Reporte de acción correctiva','Reports':'Reportes',
+    'Your written answer to a customer’s nonconformance report':'Tu respuesta escrita al reporte de no conformidad de un cliente',
+    'Your written answer to a customer’s nonconformance report: what was wrong, what you did with the parts, why it happened and what changed so it does not happen again. Print it and send it back with the corrected parts.':'Tu respuesta escrita al reporte de no conformidad de un cliente: qué estaba mal, qué hiciste con las partes, por qué pasó y qué cambió para que no se repita. Imprímelo y envíalo con las partes corregidas.',
+    'New report':'Nuevo reporte','Print blank form':'Imprimir formato en blanco','Search reports (customer, NCR #, PO, part)…':'Buscar reportes (cliente, N.º de NCR, OC, parte)…',
+    'report':'reporte','reports':'reportes','Report #':'Reporte #','Customer NCR #':'NCR del cliente','Qty rejected':'Cant. rechazada',
+    'No reports match that search.':'Ningún reporte coincide con esa búsqueda.','No corrective action reports yet.':'Aún no hay reportes de acción correctiva.',
+    '— pick the order, then answer the customer’s report section by section.':'— elige la orden y responde el reporte del cliente sección por sección.',
+    'New corrective action report':'Nuevo reporte de acción correctiva',
+    'Pick the order first — customer, PO, job and part fill in from it. You can save it open and finish it once the parts are corrected.':'Elige primero la orden — cliente, OC, trabajo y parte se llenan desde ella. Puedes guardarlo abierto y terminarlo cuando las partes estén corregidas.',
+    'Customer contact':'Contacto del cliente','Customer NCR / SCAR #':'NCR / SCAR del cliente','Quantity rejected':'Cantidad rechazada',
+    'Date the customer reported it':'Fecha en que el cliente lo reportó','Report date':'Fecha del reporte',
+    'Nonconformance reported by the customer':'No conformidad reportada por el cliente',
+    'What the customer found, in their words, e.g. Hole pattern .060 off location on 12 of 50 pcs, per NCR 4471':'Lo que encontró el cliente, en sus palabras, p. ej. Patrón de barrenos .060 fuera de posición en 12 de 50 pzas, según NCR 4471',
+    'Immediate action / containment':'Acción inmediata / contención','Root cause':'Causa raíz',
+    'What was done right away, e.g. Parts returned and quarantined; stock and work in process for this part number checked, none found':'Lo que se hizo de inmediato, p. ej. Partes devueltas y en cuarentena; se revisó el inventario y el trabajo en proceso de este número de parte, no se encontró ninguna',
+    'Why it happened, e.g. Flat pattern was programmed from Rev A; the PO called out Rev B':'Por qué pasó, p. ej. El desarrollo se programó con la Rev A; la OC pedía la Rev B',
+    'Corrective action taken on the parts':'Acción correctiva tomada en las partes',
+    'How the parts were fixed, e.g. 12 pcs replaced with new parts cut from the Rev B program':'Cómo se corrigieron las partes, p. ej. 12 pzas reemplazadas con partes nuevas cortadas con el programa Rev B',
+    'Action to prevent it from happening again':'Acción para evitar que se repita',
+    'What changed in the shop, e.g. Drawing revision is now checked against the PO at order entry and at first article':'Qué cambió en el taller, p. ej. La revisión del plano ahora se compara con la OC al capturar la orden y en el primer artículo',
+    'Verification':'Verificación',
+    'How the corrected parts were checked, e.g. 100% inspected on the hole pattern, first article report enclosed':'Cómo se revisaron las partes corregidas, p. ej. Inspección al 100% del patrón de barrenos, se anexa el reporte de primer artículo',
+    'What was done with the parts':'Qué se hizo con las partes','Reworked':'Retrabajadas','Replaced with new parts':'Reemplazadas con partes nuevas',
+    'Sorted — good parts returned':'Seleccionadas — se devolvieron las partes buenas','Scrapped — credit issued':'Desechadas — se emitió crédito','Use as is — customer approved':'Usar como están — aprobado por el cliente',
+    'Quantity corrected and returned':'Cantidad corregida y devuelta','Date returned to the customer':'Fecha de devolución al cliente',
+    'Open — still working on it':'Abierto — todavía en proceso','Closed — parts corrected':'Cerrado — partes corregidas','Closing statement':'Declaración de cierre',
+    'Customer and part number are required.':'El cliente y el número de parte son obligatorios.','Could not save the report.':'No se pudo guardar el reporte.',
+    'If this says permission denied, the qc/cars database rule has not been published yet.':'Si dice permiso denegado, la regla qc/cars de la base de datos aún no se ha publicado.',
+    'Report saved.':'Reporte guardado.','Delete report':'Eliminar reporte','Please allow pop-ups to open the printable report.':'Permite las ventanas emergentes para abrir el reporte imprimible.',
     // drawing check — pin view
     'On the drawings':'En los planos','Click to find it on both drawings':'Clic para ubicarlo en ambos planos',
     'Pins are placed by AI and approximate — drag one onto its callout to correct it.':'La IA coloca los marcadores de forma aproximada — arrastra uno sobre su cota para corregirlo.',
@@ -1012,7 +1043,7 @@ window.qcSetLang=(l)=>{ LANG=l; try{localStorage.setItem('bsmp_qc_lang',l);}catc
 
 /* ---------- state ---------- */
 window.QC_USER=null; window.QC_ROLE='manager';
-let INSPECTIONS={}, NCRS={}, CERTS={}, ORDERS={}, QUOTES={}, AUDIT={}, DRAWINGS={}, DRAWCHECKS={}, COCS={}, PACKAGES={};
+let INSPECTIONS={}, NCRS={}, CERTS={}, ORDERS={}, QUOTES={}, AUDIT={}, DRAWINGS={}, DRAWCHECKS={}, COCS={}, PACKAGES={}, CARS={};
 let DRAW_FILTER='', DRAW_FOLDER=null;   // DRAW_FOLDER: null = folder view, ''=Unfiled, else customer name
 // qc.html?cert=<id> (links from the mail app) → open the cert library on that cert
 let _deepCert=new URLSearchParams(location.search).get('cert')||'';
@@ -1057,6 +1088,7 @@ window.qcOnData=(name,val)=>{
   else if(name==='drawingChecks') DRAWCHECKS=val||{};
   else if(name==='cocs') COCS=val||{};
   else if(name==='packages') PACKAGES=val||{};
+  else if(name==='cars') CARS=val||{};
   render();
 };
 window.qcOnAuth=(user,role)=>{
@@ -1126,6 +1158,7 @@ const META={
   ncr:['Nonconformances','Flagged parts and corrective action'],
   certs:['Material Certs','Mill & material certifications'],
   coc:['Certificates of Conformance','Signed statement that shipped parts meet the PO, drawing and specs'],
+  car:['Corrective Action Reports','Your written answer to a customer’s nonconformance report'],
   packages:['Ship Packages','One PDF per shipment — invoice, packing slip, CoCs, first articles and certs'],
   drawcheck:['Drawing Check','Compare your model drawing to the customer’s before you cut'],
   modelcheck:['Model Check','Compare the customer’s 3D model with yours in SolidWorks'],
@@ -1135,7 +1168,7 @@ const META={
   ccauth:['Credit Card Authorization','PF-001 — one-time charge for a vendor']
 };
 window.showPage=(p)=>{
-  if(QC_ROLE==='operator' && (p==='certs'||p==='drawcheck'||p==='modelcheck'||p==='coc'||p==='packages')) p='inspections';
+  if(QC_ROLE==='operator' && (p==='certs'||p==='drawcheck'||p==='modelcheck'||p==='coc'||p==='car'||p==='packages')) p='inspections';
   if(QC_ROLE==='operator' && p==='ccauth') p='resources';
   if(typeof qcBoxConfirmKill==='function') qcBoxConfirmKill();   // don't leave a confirm card floating over another page
   if(p!=='ccauth') _cca=null;   // card details live only while the form page is open
@@ -1153,7 +1186,7 @@ window.showPage=(p)=>{
   render();
 };
 function setActive(){
-  const navMap={start:'nav-start',selfcheck:'nav-start',inspections:'nav-inspections',fairs:'nav-fairs',fair:'nav-fairs',ncr:'nav-ncr',certs:'nav-certs',coc:'nav-coc',packages:'nav-packages',drawcheck:'nav-drawcheck',modelcheck:'nav-modelcheck',drawings:'nav-drawings',settings:'nav-settings',resources:'nav-resources',ccauth:'nav-resources'};
+  const navMap={start:'nav-start',selfcheck:'nav-start',inspections:'nav-inspections',fairs:'nav-fairs',fair:'nav-fairs',ncr:'nav-ncr',certs:'nav-certs',coc:'nav-coc',car:'nav-car',packages:'nav-packages',drawcheck:'nav-drawcheck',modelcheck:'nav-modelcheck',drawings:'nav-drawings',settings:'nav-settings',resources:'nav-resources',ccauth:'nav-resources'};
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
   if(navMap[page]&&$(navMap[page])) $(navMap[page]).classList.add('active');
   const dockMap={start:'dock-start',selfcheck:'dock-start',inspections:'dock-inspections',fairs:'dock-fairs',fair:'dock-fairs',ncr:'dock-ncr',certs:'dock-certs',drawcheck:'dock-drawcheck',settings:'dock-settings',resources:'dock-resources',ccauth:'dock-resources'};
@@ -1177,6 +1210,7 @@ function render(){
   else if(page==='ncr') c.innerHTML=viewNcr();
   else if(page==='certs') c.innerHTML=viewCerts();
   else if(page==='coc') c.innerHTML=viewCoc();
+  else if(page==='car') c.innerHTML=viewCar();
   else if(page==='packages') c.innerHTML=viewPackages();
   else if(page==='drawcheck') c.innerHTML=viewDrawCheck();
   else if(page==='modelcheck') c.innerHTML=viewModelCheck();
@@ -1558,6 +1592,7 @@ window.qcFillFromOrder=(prefix,oid)=>{
   const set=(suf,v)=>{const el=$(prefix+suf); if(el&&v!=null) el.value=v;};
   set('-customer',o.customer||''); set('-part',o.part||o.partNum||''); set('-po',o.po||''); set('-job',o.job||'');
   if(prefix==='coc' && typeof cocFillFromOrder==='function') cocFillFromOrder(o);
+  if(prefix==='car' && typeof carFillFromOrder==='function') carFillFromOrder(o);
   if(prefix==='mc') mcSyncFields();
 };
 
@@ -8380,6 +8415,244 @@ window.qcCocPrint=(id)=>{
   dbUpdate('qc/cocs/'+id, {printedAt:Date.now(), printedBy:(QC_USER&&QC_USER.email)||''}).catch(()=>{});
 };
 
+/* =================== CORRECTIVE ACTION REPORTS (manager-only) =================== */
+// BSMP's written answer to a customer's nonconformance report (NCR / SCAR): what was wrong,
+// what was done with the parts, why it happened, and what changed so it does not repeat.
+// Printed on the letterhead and sent back with the corrected parts. This is the CUSTOMER-facing
+// record — the Nonconformances page stays the internal shop log.
+// Records live at qc/cars/<id>. Numbering is CAR-0001, CAR-0002… (highest existing + 1).
+const CAR_STATEMENT_DEFAULT="The parts listed above have been corrected and re-inspected by Bert's Sheet Metal Products Inc. and conform to the requirements of the purchase order and drawing. The actions described in this report are in place to prevent the nonconformance from recurring.";
+const CAR_DISPOSITIONS=['','Reworked','Replaced with new parts','Sorted — good parts returned','Scrapped — credit issued','Use as is — customer approved'];
+let CAR_FILTER='';
+function carNextNo(){
+  let max=0;
+  vals(CARS).forEach(c=>{ const m=String(c.no||'').match(/(\d+)\s*$/); if(m) max=Math.max(max,parseInt(m[1],10)); });
+  return 'CAR-'+String(max+1).padStart(4,'0');
+}
+function carBadge(s){ return `<span class="badge ${s==='closed'?'ok':'flag'}">${t(s==='closed'?'Closed':'Open')}</span>`; }
+// called by the order picker (qcFillFromOrder) once customer / part / PO / job are in
+function carFillFromOrder(o){
+  if(!o) return;
+  const set=(id,val)=>{ const el=$(id); if(el && !el.value && val!=null && val!=='') el.value=val; };
+  set('car-rev', cocGuessRev(o)); set('car-desc', o.desc); set('car-qtyshipped', o.qty);
+}
+function viewCar(){
+  if(!isMgr()) return `<div class="card"><div class="empty">${t('Managers only.')}</div></div>`;
+  if(editId && (editId==='__new_car__' || CARS[editId])) return viewCarEdit(editId==='__new_car__'?null:CARS[editId]);
+  const q=CAR_FILTER.toLowerCase().trim();
+  const list=vals(CARS).filter(c=>!q||[c.no,c.customer,c.custRef,c.po,c.part,c.rev,c.job,c.desc,c.problem,c.rootCause].filter(Boolean).join(' ').toLowerCase().indexOf(q)>=0)
+    .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  const rows=list.map(c=>`<tr>
+    <td style="white-space:nowrap"><b>${esc(c.no||'—')}</b></td>
+    <td style="white-space:nowrap">${fmtDate(c.date)}</td>
+    <td>${esc(c.customer||'—')}</td>
+    <td>${esc(c.custRef||'—')}</td>
+    <td>${esc(c.part||'—')}${c.rev?` <span class="badge neutral">Rev ${esc(c.rev)}</span>`:''}</td>
+    <td style="text-align:right">${esc(c.qtyRejected||'—')}</td>
+    <td>${carBadge(c.status)}</td>
+    <td style="white-space:nowrap;text-align:right">
+      <button class="icon-btn" title="${t('Print')}" onclick="window.qcCarPrint('${esc(c.id)}')"><i class="ti ti-printer"></i></button>
+      <span class="icon-btn" title="${t('Edit')}" onclick="window.qcCarEdit('${esc(c.id)}')"><i class="ti ti-pencil"></i></span>
+      <span class="icon-btn" title="${t('Delete')}" onclick="window.qcCarDelete('${esc(c.id)}')"><i class="ti ti-trash"></i></span></td>
+  </tr>`).join('');
+  const total=vals(CARS).length;
+  return `<div class="page-head"><h2>${t('Corrective Action Reports')}</h2><p>${t('Your written answer to a customer’s nonconformance report: what was wrong, what you did with the parts, why it happened and what changed so it does not happen again. Print it and send it back with the corrected parts.')}</p></div>
+    <div class="toolbar">
+      <button class="btn primary" onclick="window.qcCarNew()"><i class="ti ti-plus"></i> ${t('New report')}</button>
+      <button class="btn" onclick="window.qcCarPrint('')"><i class="ti ti-file"></i> ${t('Print blank form')}</button>
+      ${total?`<input class="in" id="car-filter" style="max-width:340px" placeholder="${t('Search reports (customer, NCR #, PO, part)…')}" value="${esc(CAR_FILTER)}" oninput="qcCarFilter(this.value)">`:''}
+      <div style="margin-left:auto;font-weight:800;color:var(--text2)">${total} ${total===1?t('report'):t('reports')}</div>
+    </div>
+    <div class="card" style="padding:0">
+      ${list.length?`<table class="tbl"><thead><tr><th>${t('Report #')}</th><th>${t('Date')}</th><th>${t('Customer')}</th><th>${t('Customer NCR #')}</th><th>${t('Part #')}</th><th style="text-align:right">${t('Qty rejected')}</th><th>${t('Status')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+        :`<div class="empty"><i class="ti ti-clipboard-check" style="font-size:30px;opacity:.5;display:block;margin-bottom:8px"></i>${total?t('No reports match that search.'):t('No corrective action reports yet.')}<br><span class="muted">${t('Press')} <b>${t('New report')}</b> ${t('— pick the order, then answer the customer’s report section by section.')}</span></div>`}
+    </div>`;
+}
+function viewCarEdit(c){
+  const isNew=!c; c=c||{};
+  const v=(k,d)=>c[k]!=null?c[k]:(d==null?'':d);
+  const signer=isNew?cocSignerDefault():{name:c.signerName||'',title:c.signerTitle||''};
+  const f=(id,label,val,extra)=>`<div class="field"><label class="fl">${label}</label><input class="in" id="${id}" value="${esc(val)}" ${extra||''}></div>`;
+  const ta=(id,n,label,val,ph,rows)=>`<div class="field"><label class="fl">${n}. ${label}</label><textarea class="in" id="${id}" rows="${rows||3}" placeholder="${esc(ph)}">${esc(val)}</textarea></div>`;
+  const grid='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px';
+  return `<div class="toolbar" style="margin-bottom:10px"><button class="btn" onclick="editId=null;render()"><i class="ti ti-arrow-left"></i> ${t('Reports')}</button></div>
+  <div class="page-head"><h2>${isNew?t('New corrective action report'):esc(c.no||t('Corrective Action Report'))}</h2><p>${isNew?t('Pick the order first — customer, PO, job and part fill in from it. You can save it open and finish it once the parts are corrected.'):t('Edit, then Save & print for a fresh copy.')}</p></div>
+  <div class="card" style="max-width:860px">
+    <div class="field"><label class="fl">${t('Order')}</label>${orderSearchHtml('car', v('orderId'))}</div>
+    <div style="${grid}">
+      ${f('car-customer',t('Customer'),v('customer'))}
+      ${f('car-contact',t('Customer contact'),v('contact'))}
+      ${f('car-custref',t('Customer NCR / SCAR #'),v('custRef'))}
+      ${f('car-po',t('Customer PO'),v('po'))}
+      ${f('car-job',t('Job #'),v('job'))}
+      ${f('car-part',t('Part number'),v('part'))}
+      ${f('car-rev',t('Drawing revision'),v('rev'))}
+      ${f('car-qtyshipped',t('Quantity shipped'),v('qtyShipped'),'inputmode="numeric"')}
+      ${f('car-qtyrejected',t('Quantity rejected'),v('qtyRejected'),'inputmode="numeric"')}
+      ${f('car-reported',t('Date the customer reported it'),v('dateReported'),'type="date"')}
+      ${f('car-date',t('Report date'),v('date',todayISO()),'type="date"')}
+    </div>
+    ${f('car-desc',t('Description'),v('desc'))}
+    ${ta('car-problem',1,t('Nonconformance reported by the customer'),v('problem'),t('What the customer found, in their words, e.g. Hole pattern .060 off location on 12 of 50 pcs, per NCR 4471'),3)}
+    ${ta('car-containment',2,t('Immediate action / containment'),v('containment'),t('What was done right away, e.g. Parts returned and quarantined; stock and work in process for this part number checked, none found'),3)}
+    ${ta('car-rootcause',3,t('Root cause'),v('rootCause'),t('Why it happened, e.g. Flat pattern was programmed from Rev A; the PO called out Rev B'),3)}
+    ${ta('car-corrective',4,t('Corrective action taken on the parts'),v('corrective'),t('How the parts were fixed, e.g. 12 pcs replaced with new parts cut from the Rev B program'),3)}
+    ${ta('car-preventive',5,t('Action to prevent it from happening again'),v('preventive'),t('What changed in the shop, e.g. Drawing revision is now checked against the PO at order entry and at first article'),3)}
+    ${ta('car-verification',6,t('Verification'),v('verification'),t('How the corrected parts were checked, e.g. 100% inspected on the hole pattern, first article report enclosed'),3)}
+    <div style="${grid}">
+      <div class="field"><label class="fl">${t('What was done with the parts')}</label>
+        <select class="in" id="car-disposition">${CAR_DISPOSITIONS.map(d=>`<option value="${esc(d)}" ${v('disposition')===d?'selected':''}>${d===''?'':t(d)}</option>`).join('')}</select></div>
+      ${f('car-qtyreturned',t('Quantity corrected and returned'),v('qtyReturned'),'inputmode="numeric"')}
+      ${f('car-returned',t('Date returned to the customer'),v('dateReturned'),'type="date"')}
+      <div class="field"><label class="fl">${t('Status')}</label>
+        <select class="in" id="car-status"><option value="open" ${v('status','open')!=='closed'?'selected':''}>${t('Open — still working on it')}</option><option value="closed" ${v('status')==='closed'?'selected':''}>${t('Closed — parts corrected')}</option></select></div>
+    </div>
+    <div class="field"><label class="fl">${t('Closing statement')}</label><textarea class="in" id="car-statement" rows="3">${esc(v('statement',CAR_STATEMENT_DEFAULT))}</textarea></div>
+    <div style="${grid}">
+      ${f('car-signer',t('Signed by (printed name)'),signer.name)}
+      ${f('car-title',t('Title'),signer.title)}
+    </div>
+    <div class="toolbar" style="margin-top:6px">
+      <button class="btn primary" onclick="window.qcCarSave(true)"><i class="ti ti-printer"></i> ${t('Save & print')}</button>
+      <button class="btn" onclick="window.qcCarSave(false)"><i class="ti ti-device-floppy"></i> ${t('Save')}</button>
+      <button class="btn" onclick="editId=null;render()">${t('Cancel')}</button>
+    </div>
+  </div>`;
+}
+window.qcCarNew=()=>{ if(!isMgr()) return; editId='__new_car__'; render(); };
+window.qcCarEdit=(id)=>{ if(!isMgr()||!CARS[id]) return; editId=id; render(); };
+window.qcCarFilter=(q)=>{ CAR_FILTER=q||''; render(); const el=$('car-filter'); if(el){ el.focus(); el.setSelectionRange(el.value.length,el.value.length); } };
+window.qcCarSave=async (thenPrint)=>{
+  if(!isMgr()) return;
+  if(!gv('car-customer')||!gv('car-part')){ alert(t('Customer and part number are required.')); return; }
+  const prev=(editId&&editId!=='__new_car__')?CARS[editId]:null;
+  const id=prev?prev.id:newId('car');
+  const signerName=gv('car-signer'), signerTitle=gv('car-title');
+  try{ localStorage.setItem('bsmp_coc_signer', JSON.stringify({name:signerName,title:signerTitle})); }catch(e){}
+  const status=gv('car-status')==='closed'?'closed':'open';
+  const me=(QC_USER&&QC_USER.email)||'';
+  const rec={ id, no:(prev&&prev.no)||carNextNo(), createdAt:(prev&&prev.createdAt)||Date.now(), createdBy:(prev&&prev.createdBy)||me,
+    updatedAt:Date.now(), updatedBy:me, status,
+    closedAt:status==='closed'?((prev&&prev.closedAt)||Date.now()):null, closedBy:status==='closed'?((prev&&prev.closedBy)||me):null,
+    orderId:gv('car-order'), customer:gv('car-customer'), contact:gv('car-contact'), custRef:gv('car-custref'), po:gv('car-po'), job:gv('car-job'),
+    part:gv('car-part'), rev:gv('car-rev'), desc:gv('car-desc'), qtyShipped:gv('car-qtyshipped'), qtyRejected:gv('car-qtyrejected'),
+    dateReported:gv('car-reported'), date:gv('car-date')||todayISO(),
+    problem:gv('car-problem'), containment:gv('car-containment'), rootCause:gv('car-rootcause'), corrective:gv('car-corrective'),
+    preventive:gv('car-preventive'), verification:gv('car-verification'),
+    disposition:gv('car-disposition'), qtyReturned:gv('car-qtyreturned'), dateReturned:gv('car-returned'),
+    statement:gv('car-statement')||CAR_STATEMENT_DEFAULT, signerName, signerTitle,
+    printedAt:(prev&&prev.printedAt)||null };
+  try{
+    await dbSet('qc/cars/'+id, rec);
+  }catch(e){
+    console.warn('car save failed', e);
+    alert(t('Could not save the report.')+'\n'+((e&&e.message)||'')+'\n\n'+t('If this says permission denied, the qc/cars database rule has not been published yet.'));
+    return;
+  }
+  CARS[id]=rec; editId=null; render();
+  qcToast(t('Report saved.')+' '+rec.no,'ok');
+  if(thenPrint) window.qcCarPrint(id);
+};
+window.qcCarDelete=async (id)=>{
+  const c=CARS[id]; if(!c||!isMgr()) return;
+  if(!confirm(t('Delete report')+' '+(c.no||'')+'?')) return;
+  try{ await dbRemove('qc/cars/'+id); }catch(e){ alert(t('Could not delete.')+' '+((e&&e.message)||'')); return; }
+  delete CARS[id]; render();
+};
+// the printable sheet (always English — it goes to the customer). id '' prints a blank form to fill in by hand.
+function carPrintHtml(c){
+  const blank=!c.id;
+  const logo=(typeof BSMP_PRINT_LOGO!=='undefined'&&BSMP_PRINT_LOGO)||'';
+  const dash=blank?'&nbsp;':'—';
+  const infoCol=(label,val)=>`<div style="flex:1;min-width:110px"><div style="font-size:10px;font-weight:700;color:#222;letter-spacing:.3px">${label}</div><div style="font-size:12px;color:#333;margin-top:2px;min-height:15px">${val||dash}</div></div>`;
+  const longDate=(v)=>{ if(!v) return ''; const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/); const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date(v); return isNaN(d)?esc(v):d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}); };
+  // every section always prints, so the customer sees each question answered; an empty one leaves room to write
+  const section=(n,title,body)=>`<div style="margin-top:14px;page-break-inside:avoid"><div style="font-size:11px;font-weight:700;color:#222;letter-spacing:.3px;border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:6px">${n}. ${title}</div><div style="font-size:12px;color:#333;line-height:1.6;white-space:pre-wrap;min-height:${blank?78:(body?0:44)}px">${esc(body||'')}</div></div>`;
+  const poLabel=(po)=>po?(/^\s*P\.?O\.?\b/i.test(po)?po:'PO '+po):'';
+  const lbl=(x)=>`<span style="font-size:10px;font-weight:700;letter-spacing:.3px;color:#222">${x}</span>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(blank?'Corrective Action Report - blank form':((c.no||'CAR')+' - '+(c.customer||'')+(c.custRef?' - '+c.custRef:(c.po?' - '+poLabel(c.po):''))+' - Corrective Action Report'))}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{background:#e5e7eb}
+    .sheet{width:8.5in;min-height:11in;background:#fff;padding:42px 46px 30px;color:#222;font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column}
+    /* the page margin (not sheet padding) gives the top/bottom gap, so a long report that runs onto a second sheet keeps its margins there too */
+    @page{size:letter portrait;margin:.42in 0 .34in}
+    .actions{position:sticky;bottom:12px;text-align:center;padding:8px 0}
+    .actions button{font:700 14px Arial,Helvetica,sans-serif;background:#1e3a5f;color:#fff;border:none;border-radius:6px;padding:10px 26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+    @media screen{.sheet{margin:24px auto;box-shadow:0 2px 16px rgba(0,0,0,0.18)}}
+    @media print{html,body{background:#fff}.sheet{margin:0;box-shadow:none;padding:0 46px;min-height:10.15in}.actions{display:none}}
+  </style></head><body><div class="sheet">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px">
+      <div>
+        <div style="font-size:13px;font-weight:700;color:#000;letter-spacing:.3px">BERT'S SHEET METAL PRODUCTS INC.</div>
+        <div style="font-size:11px;color:#333;margin-top:6px;line-height:1.5">9521 Irondale Ave<br>Chatsworth, CA 91311<br>+1 818 775 0104<br>info@bertsmp.com</div>
+      </div>
+      ${logo?`<img src="${logo}" alt="Bert's Sheet Metal Products Inc." style="width:230px;height:auto;margin-top:2px">`:''}
+    </div>
+
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:14px">
+      <div style="font-size:30px;font-weight:400;color:#3a3a3a">Corrective Action Report</div>
+      <div style="text-align:right;font-size:12px;color:#333;line-height:1.5"><div>${lbl('REPORT NO.')} <b style="color:#000">${esc(c.no||'')||(blank?'____________':'—')}</b></div><div>${lbl('DATE')} ${blank?'____________':longDate(c.date||todayISO())}</div></div>
+    </div>
+
+    <div style="display:flex;gap:14px 16px;flex-wrap:wrap;border-top:2px solid #000;padding:11px 0 9px">
+      ${infoCol('CUSTOMER', esc(c.customer||''))}
+      ${infoCol('ATTENTION', esc(c.contact||''))}
+      ${infoCol('CUSTOMER NCR #', esc(c.custRef||''))}
+      ${infoCol('CUSTOMER PO', esc(c.po||''))}
+      ${infoCol('BSMP JOB #', esc(c.job||''))}
+    </div>
+    <div style="display:flex;gap:14px 16px;flex-wrap:wrap;border-top:1px dashed #ccc;border-bottom:2px solid #000;padding:9px 0 11px;margin-bottom:6px">
+      ${infoCol('PART NUMBER', esc(c.part||''))}
+      ${infoCol('REVISION', esc(c.rev||''))}
+      ${infoCol('QTY SHIPPED', esc(c.qtyShipped||''))}
+      ${infoCol('QTY REJECTED', esc(c.qtyRejected||''))}
+      ${infoCol('DATE REPORTED', longDate(c.dateReported))}
+    </div>
+    ${c.desc?`<div style="font-size:12px;color:#333;margin-bottom:2px">${lbl('DESCRIPTION')} &nbsp;${esc(c.desc)}</div>`:''}
+
+    ${section(1,'NONCONFORMANCE REPORTED',c.problem)}
+    ${section(2,'IMMEDIATE ACTION / CONTAINMENT',c.containment)}
+    ${section(3,'ROOT CAUSE',c.rootCause)}
+    ${section(4,'CORRECTIVE ACTION',c.corrective)}
+    ${section(5,'PREVENTIVE ACTION',c.preventive)}
+    ${section(6,'VERIFICATION',c.verification)}
+
+    <div style="display:flex;gap:14px 16px;flex-wrap:wrap;border-top:2px solid #000;border-bottom:2px solid #000;padding:11px 0;margin-top:16px;page-break-inside:avoid">
+      ${infoCol('DISPOSITION OF PARTS', esc(c.disposition||''))}
+      ${infoCol('QTY CORRECTED AND RETURNED', esc(c.qtyReturned||''))}
+      ${infoCol('DATE RETURNED', longDate(c.dateReturned))}
+    </div>
+
+    <div style="page-break-inside:avoid">
+      <div style="font-size:12px;color:#333;line-height:1.65;white-space:pre-wrap;margin-top:14px">${esc(c.statement||CAR_STATEMENT_DEFAULT)}</div>
+      <div style="display:flex;gap:40px;margin-top:52px">
+        <div style="flex:1.4;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Bert's Sheet Metal Products — authorized signature<div style="font-size:12px;color:#000;font-weight:700;margin-top:10px">${esc(c.signerName||'')}</div><div style="font-size:11px;color:#444">${esc(c.signerTitle||'')}</div></div>
+        <div style="flex:1;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Date</div>
+      </div>
+      <div style="display:flex;gap:40px;margin-top:44px">
+        <div style="flex:1.4;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Customer acceptance — name and signature</div>
+        <div style="flex:1;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Date</div>
+      </div>
+    </div>
+
+    <div style="margin-top:auto;padding-top:22px;font-size:10px;color:#666;display:flex;justify-content:space-between">
+      <div>${esc(c.no||'Corrective Action Report')}${c.custRef?' · Response to customer report '+esc(c.custRef):''}</div>
+      <div>Please sign and return a copy to close this report.</div>
+    </div>
+  </div>
+  <div class="actions"><button onclick="window.print()">Print</button></div>
+  <script>setTimeout(function(){window.focus();window.print();},350)<\/script></body></html>`;
+}
+window.qcCarPrint=(id)=>{
+  const c=id?CARS[id]:{statement:CAR_STATEMENT_DEFAULT}; if(!c) return;
+  const w=window.open('','_blank','width=850,height=1100');
+  if(!w){ alert(t('Please allow pop-ups to open the printable report.')); return; }
+  w.document.write(carPrintHtml(c));
+  w.document.close();
+  if(id) dbUpdate('qc/cars/'+id, {printedAt:Date.now(), printedBy:(QC_USER&&QC_USER.email)||''}).catch(()=>{});
+};
+
 </script>
 
 <!-- ================= Firebase (auth + db + storage) ================= -->
@@ -8448,6 +8721,7 @@ function startListeners(){
   onValue(ref(db,'qc/drawingChecks'), s=> window.qcOnData('drawingChecks', s.val()||{}));
   onValue(ref(db,'qc/cocs'),        s=> window.qcOnData('cocs', s.val()||{}));
   onValue(ref(db,'qc/packages'),    s=> window.qcOnData('packages', s.val()||{}), e=> console.warn('qc/packages not readable yet', e));
+  onValue(ref(db,'qc/cars'),        s=> window.qcOnData('cars', s.val()||{}), e=> console.warn('qc/cars not readable yet', e));
   onValue(ref(db,'orders'),         s=> window.qcOnData('orders', s.val()||{}));
   onValue(ref(db,'quotes'),         s=> window.qcOnData('quotes', s.val()||{}));
   startConnectionWatch();
