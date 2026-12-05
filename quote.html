@@ -11649,6 +11649,9 @@ function quotePayload(q){
     costPerPart: _qNum(q.costPerPart),
     pricePerPart: _qNum(q.pricePerPart),
     breakdown: q.breakdown || null,
+    // quantity-break prices, so the Order Tracker can check a PO price at the PO's quantity
+    breaksSynced: true,
+    qtyBreaks: (Array.isArray(q.qtyBreaks)?q.qtyBreaks:Object.values(q.qtyBreaks||{})).filter(Boolean).map(b=>({ qty:_qNum(b.qty), pricePerPart:_qNum(b.pricePerPart) })),
     jobTotal: _qNum(q.jobTotal),
     outMarkup: q.outMarkup!=null ? String(q.outMarkup) : '',
     poNumber: q.poNumber || '',

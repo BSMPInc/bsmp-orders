@@ -486,6 +486,8 @@ tr:hover .del-btn{opacity:1}
 .ai-grid .w2{grid-column:span 2}
 .ai-grid .w3{grid-column:span 3}
 .ai-grid .full{grid-column:1/-1}
+.ai-qnote{font-size:11.5px;color:var(--text3);margin-top:3px}.ai-qdiff{color:#BA7517}
+.sched-fill{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:600;color:var(--accent);background:var(--card);border:1px solid var(--border2);border-radius:6px;padding:4px 10px;cursor:pointer}.sched-fill:hover{background:#f7f9fc}
 .ai-row .form-group label,.ai-head .form-group label{font-size:10px}
 .ai-row .form-group input,.ai-head .form-group input{padding:6px 8px;font-size:12.5px;border-radius:0;min-width:0;width:100%}
 .ai-row .form-group input.miss{border-color:var(--amber);background:#fdf8ee}
@@ -3215,6 +3217,24 @@ function missingFields(r){
   if(!r.desc&&!r.part) miss.push('description/part #');
   if(!(r.drawing&&r.drawing.url)) miss.push('drawing');
   if(!r.po || !r.po.trim()) miss.push('PO # (or enter "verbal")');
+  // card gaps (2026-12-05) — open orders only, so finished work doesn't light up
+  if(!r.archived && !['Completed','Ready for Invoice','Invoiced'].includes(r.status)){
+    const steps=normList(r.schedule&&r.schedule.steps).filter(s=>s&&s.enabled);
+    if(!steps.length) miss.push('production steps (use Fill from quote)');
+    else{
+      const q=r.quoteId!=null ? _quoteCache.find(x=>String(x.id)===String(r.quoteId)) : null;
+      const named=s=>stepLines(s).some(l=>((l.pn||'')+(l.desc||'')).trim());
+      if(q){
+        const hw=steps.find(s=>s.name==='Purchasing- Hardware');
+        if(normList(q.hwLines).some(h=>String(h.desc||'').trim()) && !(hw&&named(hw))) miss.push('hardware purchase lines (quoted)');
+        if(normList(q.outLines).some(x=>String(x.desc||'').trim()) && !steps.some(s=>/^Outsource-/.test(s.name))) miss.push('outside process step (quoted)');
+        const qp=quotePriceAt(q, r.qty), pc=parseFloat(r.cost)||0;
+        if(qp!=null && pc>0 && !r.buildOnly && Math.abs(qp-pc)>=0.005) miss.push('price check (PO '+fmtMoney(pc)+', quoted '+fmtMoney(qp)+')');
+      }
+      steps.filter(s=>isExternal(s.name) && !s.done && !s.receivedAt && !s.needBy)
+        .forEach(s=>miss.push('need-by date on '+s.name.replace(/^(Outsource|Purchasing)-\s*/,'')));
+    }
+  }
   return miss;
 }
 function isIncomplete(r){ return missingFields(r).length>0; }
@@ -4408,6 +4428,7 @@ function detailInner(r){
       <div class="detail-label">Production Schedule${progressPill}${msInfo&&HEALTH_META[msInfo.state]?`<span style="margin-left:8px">${healthBadge(msInfo)}</span>`:''}</div>
       ${msInfo&&HEALTH_META[msInfo.state]?`<div style="font-size:11.5px;color:${HEALTH_META[msInfo.state].color};margin-bottom:6px">${healthTip(msInfo)}.</div>`:''}
       <div class="sched-toolbar">
+        <button type="button" class="sched-fill" title="Turn on the quoted steps, add the quoted hardware / outside-process lines, and set need-by dates from the due date" onclick="event.stopPropagation();window._fillFromQuote('${r.id}')"><i class="ti ti-wand"></i> Fill from quote</button>
         <details class="sched-disc" onclick="event.stopPropagation()">
           <summary><i class="ti ti-plus"></i> Add step</summary>
           <div class="sched-disc-body">
@@ -6044,6 +6065,8 @@ function _qBuildNotes(q, inspection){
 }
 window.openQuoteImport = () => {
   const modal = document.getElementById('qimport-modal');
+  window._qFillTarget = null;
+  { const h=modal.querySelector('.modal-header h2'); if(h) h.textContent='Import from Quote'; }
   modal.style.display = 'flex';
   document.getElementById('qimport-search').value = '';
   window._renderQuoteImportList();
@@ -6080,6 +6103,7 @@ window._renderQuoteImportList = () => {
 window._doQuoteImport = (id) => {
   const q = _quoteCache.find(x => String(x.id) === String(id));
   if(!q) return;
+  if(window._qFillTarget){ const t=orders.find(x=>x.id===window._qFillTarget); if(t) return _qFillOrder(t, q); window._qFillTarget=null; }
   const m = _qMapProcesses(q);
   const enabledSet = new Set(m.enabled);
   const steps = PROCESSES.map(p => ({ name:p, enabled:enabledSet.has(p), duration:defDur(p), start:'' }));
@@ -6103,6 +6127,7 @@ window._doQuoteImport = (id) => {
     schedule: { steps },
     quoteId: q.id, quoteNo: q.quoteNo || ''
   };
+  setNeedByDates(order);
   orders.unshift(order);
   maybeAdvanceCounter(order.job);
   saveDB(); invalidateSched();
@@ -6111,6 +6136,139 @@ window._doQuoteImport = (id) => {
   revealNewOrder(order.id);   // open the new card, scroll to it, flash it
   render();
 };
+
+// ── Quote → order card auto-fill (2026-12-05) ────────────────────────────────
+// AI Extract used to create a bare card (no steps, no purchase lines, no quote link) while
+// Import Quote created the steps but had no PO / due date. These tie the two together:
+// a PO line finds its quote by part number, the card gets the quote's steps and purchase
+// lines, and the outside steps get need-by / order-by dates counted back from the due date.
+const QF_BUFFER_DAYS = 3;   // owner, 2026-12-05: hardware lands 3 working days before its step; finishing is back 3 before the due date
+function _qNormCust(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(incorporated|inc|llc|corp|company|co)$/,''); }
+function _qPartKey(pn){ return aiKey(String(pn||'').replace(/\([^)]*\)/g,'')); }   // "VV-03939 (no material)" is still VV-03939
+// Quotes for this part, best first: same customer, then same rev, then newest.
+function quoteMatches(part, customer, rev){
+  const k=aiKey(part); if(!k) return [];
+  const c=_qNormCust(customer), rv=aiRev(rev).toLowerCase();
+  const score=q=>{
+    const qc=_qNormCust(q.customer);
+    return ((c&&qc&&(qc===c||qc.includes(c)||c.includes(qc)))?4:0) + ((rv&&aiRev(q.revision).toLowerCase()===rv)?2:0) + (q.status==='accepted'?1:0);
+  };
+  return _quoteCache.filter(q=>q && _qPartKey(q.partNum)===k)
+    .map(q=>({q, s:score(q)})).sort((a,b)=> b.s-a.s || (b.q.id||0)-(a.q.id||0)).map(x=>x.q);
+}
+// The quoted price at this quantity: a matching quantity break, else the quote's own quantity. null = not quoted at this qty.
+function quotePriceAt(q, qty){
+  const n=Number(qty)||0; if(!q||!n) return null;
+  // Older cloud copies don't carry the break table, and its price at the quote's own quantity can
+  // differ from the main price (ladder vs tier) — so without it the quoted price is unknown, not a mismatch.
+  if(!q.breaksSynced) return null;
+  const L=normList(q.qtyBreaks).filter(x=>Number(x.pricePerPart)>0);
+  const b=L.find(x=>Number(x.qty)===n);
+  if(b) return Number(b.pricePerPart);
+  if(!L.length && Number(q.qty)===n && Number(q.pricePerPart)>0) return Number(q.pricePerPart);
+  return null;
+}
+function quoteLabel(q){
+  return [q.quoteNo?('#'+q.quoteNo):'', q.partNum||'', q.revision&&q.revision!=='—'?('rev '+q.revision):'', 'qty '+(q.qty||'—'),
+    Number(q.pricePerPart)>0?fmtMoney(q.pricePerPart):'', q.date||''].filter(Boolean).join(' · ');
+}
+// Put the quote's steps and purchase lines on an order. Additive: a step already on stays as it is,
+// and a step that already has named purchase lines keeps them. Returns what it added.
+function applyQuoteToOrder(o, q){
+  const sch=ensureSchedule(o), m=_qMapProcesses(q), on=new Set(m.enabled);
+  const scratch=PROCESSES.map(p=>({name:p, enabled:on.has(p), duration:defDur(p), start:''}));
+  _qSeedStepLines(q, scratch);
+  let stepsAdded=0, linesAdded=0;
+  scratch.forEach(t=>{
+    if(!t.enabled) return;
+    const s=sch.steps.find(x=>x.name===t.name); if(!s) return;
+    if(!s.enabled){ s.enabled=true; stepsAdded++; }
+    const tl=normList(t.lines);
+    const named=stepLines(s).some(l=>((l.pn||'')+(l.desc||'')).trim());
+    if(tl.length && !named){ s.lines=tl; try{ syncStepFromLines(s, o.qty); }catch(e){} linesAdded+=tl.length; }
+  });
+  o.quoteId=q.id; o.quoteNo=q.quoteNo||'';
+  if(!String(o.notes||'').includes('Imported from Quote')) o.notes=(o.notes?o.notes+'\n':'')+_qBuildNotes(q, m.inspection);
+  if(!o.desc && q.material && q.material!=='—') o.desc=String(q.material).trim();
+  return {stepsAdded, linesAdded};
+}
+// Need-by (in / back by) and order-by (start) dates on the outside steps, counted back from the due
+// date. Only fills blanks, and leaves a step that is already ordered, sent or received alone.
+//   outside process: back QF_BUFFER_DAYS before the due date
+//   hardware:        in QF_BUFFER_DAYS before Hardware/Assembly has to start
+//   material/tooling: in QF_BUFFER_DAYS before the first shop step has to start
+// "Has to start" walks back from the due date through the in-house steps the same way computeMustStart does.
+function setNeedByDates(o){
+  if(!o || !o.due) return 0;
+  const steps=enabledOrdered(ensureSchedule(o)); if(!steps.length) return 0;
+  const due=atWorkStart(new Date(o.due+'T00:00:00'));
+  const ints=steps.filter(s=>!isExternal(s.name)), ms={}; let fin=due;
+  for(let i=ints.length-1;i>=0;i--){
+    const st=subBusinessDays(fin, Math.max(1, Math.ceil(ints[i].duration ?? defDur(ints[i].name))));
+    ms[ints[i].name]=st; fin=st;
+  }
+  const firstShop=ints.find(s=>!['Inventory Check','Purchasing','Program'].includes(s.name));
+  let n=0;
+  steps.filter(s=>isExternal(s.name)).forEach(s=>{
+    if(s.done || s.sentAt || s.receivedAt) return;
+    let target;
+    if(/^Outsource-/.test(s.name)) target=due;
+    else if(s.name==='Purchasing- Hardware') target=ms['Hardware/Assembly']||ms['Delivery']||due;
+    else target=(firstShop&&ms[firstShop.name])||due;
+    const nb=subBusinessDays(target, QF_BUFFER_DAYS);
+    let touched=false;
+    if(!s.needBy){ s.needBy=toISO(nb); touched=true; }
+    if(!s.start && touched){ s.start=toISO(subBusinessDays(new Date(s.needBy+'T00:00:00'), Math.max(1, Math.ceil(s.duration ?? defDur(s.name))))); }
+    if(touched) n++;
+  });
+  return n;
+}
+// "Fill from quote" on a card that already exists. One match fills straight away; several (or none) open the quote picker.
+window._fillFromQuote=(id)=>{
+  const r=orders.find(x=>x.id===id); if(!r) return;
+  const ms=quoteMatches(r.part, r.customer, r.rev);
+  if(ms.length===1) return _qFillOrder(r, ms[0]);
+  window._qFillTarget=id;
+  const modal=document.getElementById('qimport-modal'); modal.style.display='flex';
+  const h=modal.querySelector('.modal-header h2'); if(h) h.textContent='Fill order from quote';
+  document.getElementById('qimport-search').value = ms.length ? (r.part||'') : '';
+  window._renderQuoteImportList();
+  setTimeout(()=>document.getElementById('qimport-search').focus(), 50);
+};
+function _qFillOrder(r, q){
+  const a=applyQuoteToOrder(r, q), d=setNeedByDates(r);
+  window._qFillTarget=null;
+  saveDB(); invalidateSched(); closeModal('qimport-modal'); render();
+  const msg=[a.stepsAdded?(a.stepsAdded+' step'+(a.stepsAdded!==1?'s':'')+' turned on'):'', a.linesAdded?(a.linesAdded+' purchase line'+(a.linesAdded!==1?'s':'')+' added'):'', d?(d+' need-by date'+(d!==1?'s':'')+' set'):''].filter(Boolean).join(' · ') || 'Nothing to add — the card already had it';
+  let el=document.getElementById('next-toast');
+  if(!el){ el=document.createElement('div'); el.id='next-toast'; el.className='undo-toast'; document.body.appendChild(el); }
+  el.innerHTML=`<span class="ut-msg"><i class="ti ti-circle-check"></i> ${esc2('Filled from quote'+(q.quoteNo?(' #'+q.quoteNo):'')+': '+msg)}</span>`;
+  el.classList.add('show'); clearTimeout(window._qFillT); window._qFillT=setTimeout(()=>el.classList.remove('show'), 6000);
+}
+// AI Extract: the quote picked for a line (r._q undefined = best match, '' = none).
+function aiQuoteList(r){ return quoteMatches(r.part, r.customer || (document.getElementById('ai-cust')||{}).value, r.rev); }
+function aiQuoteFor(r){
+  if(r._q==='') return null;
+  const ms=aiQuoteList(r);
+  return (r._q!=null && ms.find(q=>String(q.id)===String(r._q))) || ms[0] || null;
+}
+function aiQuoteHtml(r, i){
+  const ms=aiQuoteList(r), q=aiQuoteFor(r);
+  if(!ms.length) return `<div class="form-group full" id="ai-q-${i}"><label>Quote</label><div class="ai-qnote">${r.part?'No quote found for this part — the card will have no steps yet.':''}</div></div>`;
+  let note='';
+  if(q){
+    const m=_qMapProcesses(q), nl=normList(q.hwLines).length+normList(q.outLines).length;
+    note=m.enabled.length+' steps'+(nl?(', '+nl+' purchase line'+(nl!==1?'s':'')):'');
+    const qp=quotePriceAt(q, aiNum(r.qty)), pc=aiNum(r.cost);
+    if(qp!=null && pc>0) note+= Math.abs(qp-pc)<0.005 ? ' · price matches the quote' : ` · <b class="ai-qdiff">PO ${fmtMoney(pc)}, quoted ${fmtMoney(qp)} at ${aiNum(r.qty)}</b>`;
+    else if(!q.breaksSynced) note+=' · price not checked (older quote copy — re-save the quote to compare)';
+    else if(aiNum(r.qty)>0) note+=' · not quoted at qty '+aiNum(r.qty);
+  }
+  return `<div class="form-group full" id="ai-q-${i}"><label>Quote</label>
+    <select onchange="aiSetQuote(${i},this.value)">${ms.map(x=>`<option value="${x.id}"${q&&x.id===q.id?' selected':''}>${esc2(quoteLabel(x))}</option>`).join('')}<option value=""${q?'':' selected'}>No quote — leave the steps blank</option></select>
+    <div class="ai-qnote">${q?('Fills the card: '+note):'The card will have no steps yet.'}</div></div>`;
+}
+window.aiSetQuote=(i,v)=>{ const r=aiParsed[i]; if(!r) return; r._q=v; const d=document.getElementById('ai-q-'+i); if(d) d.outerHTML=aiQuoteHtml(r,i); };
 
 window.closeModal=(id)=>document.getElementById(id).style.display='none';
 
@@ -6711,6 +6869,7 @@ function aiRenderRows(){
         ${f('due','Due','','date')}
         ${f('desc','Material','w3')}${f('poNotes','PO notes','full')}
         ${chg?aiChgRowHtml(r,i,m.rows[i]):''}
+        ${(!chg||!(m.rows[i]||[]).length)?aiQuoteHtml(r,i):''}
         ${aiDrawHtml(r,i)}
       </div>
     </div>`;
@@ -6733,6 +6892,7 @@ window.aiSet=(i,k,el)=>{
   if(k==='part') el.classList.toggle('miss', !el.value.trim());
   if(k==='qty') el.classList.toggle('miss', !(aiNum(el.value)>0));
   if(k==='qty'||k==='cost'){ const t=document.getElementById('ai-tot-'+i); if(t) t.textContent=aiTot(r); }
+  if(['part','rev','qty','cost','customer'].includes(k)){ if(k==='part') delete r._q; const qd=document.getElementById('ai-q-'+i); if(qd) qd.outerHTML=aiQuoteHtml(r,i); }
   // change mode: refresh this line's old → new without redrawing the input being typed in
   if(_aiChg&&_aiChg.mode==='change'&&['part','rev','qty','cost','due'].includes(k)){
     const m=aiChgMatches(), d=document.getElementById('ai-diff-'+i), t=document.getElementById('ai-mtag-'+i);
@@ -6770,6 +6930,7 @@ function aiNewOrder(r, ordered, drawJobs){
   orders.unshift(o);                 // add first so same-PO siblings get -2, -3…
   maybeAdvanceCounter(o.job);         // advance counter only when a new base is claimed
   if(o.customer) autoIndexCustomer(o.customer, r.poNotes||"");
+  { const q=aiQuoteFor(r); if(q) applyQuoteToOrder(o, q); setNeedByDates(o); }   // steps + purchase lines from the quote, dates from the due date
   expanded.add(o.id);                 // every imported card opens, ready for details
   return o;
 }
@@ -6783,7 +6944,7 @@ function aiApplyChanges(){
     if(!ids.length){
       // a new line joins the PO exactly as it's spelled on the board, so it groups with the rest
       const o=aiNewOrder({...r, customer:C.cust, po:C.poLabel}, ordered, drawJobs);
-      o.notes='Added on PO change '+stamp; touched.push(o.id); nAdded++;
+      o.notes=(o.notes?o.notes+'\n':'')+'Added on PO change '+stamp; touched.push(o.id); nAdded++;
       return;
     }
     const ap=d.filter(x=>x.apply);
