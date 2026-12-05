@@ -1772,6 +1772,7 @@ body.sb-hidden .topbar{padding-left:24px}
   <button class="dock-tab mgr-only" id="dock-dashboard" onclick="showPage('dashboard')"><i class="ti ti-layout-dashboard"></i>Dashboard</button>
   <button class="dock-tab mgr-only" id="dock-orders" onclick="showPage('orders');setFilter('')"><i class="ti ti-clipboard-list"></i>Open Orders</button>
   <button class="dock-tab" id="dock-queues" onclick="showPage('queues')"><i class="ti ti-list-check"></i>Work Queues</button>
+  <button class="dock-tab mgr-only" id="dock-shopmap" onclick="showPage('shopmap')"><i class="ti ti-map-2"></i>Shop Map</button>
   <button class="dock-tab" id="dock-dispatch" onclick="showPage('dispatch')"><i class="ti ti-sun"></i>Today<span class="dock-badge" id="dock-badge-dispatch" style="display:none"></span></button>
   <button class="dock-tab mgr-only" id="dock-board" onclick="showPage('board')"><i class="ti ti-chalkboard"></i>Board</button>
 </div>
@@ -7947,7 +7948,7 @@ window.showPage = (page) => {
   if(page==='archive') renderArchive();
   if(page==='trash') renderTrash();
   if(page==='settings'){ renderDurationSettings(); renderVendorSettings(); if(typeof maybeAutoBackup==='function') maybeAutoBackup(); }
-  { const dm={dashboard:'dock-dashboard',orders:'dock-orders',queues:'dock-queues',dispatch:'dock-dispatch',board:'dock-board'};
+  { const dm={dashboard:'dock-dashboard',orders:'dock-orders',queues:'dock-queues',shopmap:'dock-shopmap',dispatch:'dock-dispatch',board:'dock-board'};
     document.querySelectorAll('.dock-tab').forEach(t=>t.classList.remove('active'));
     if(dm[page]) document.getElementById(dm[page])?.classList.add('active'); }
 };
