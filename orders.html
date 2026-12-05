@@ -2833,7 +2833,16 @@ body.sb-hidden .topbar{padding-left:24px}
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, onValue, set, remove, get, update } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 import { getStorage, ref as sRef, uploadBytesResumable, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+// Browser storage full: the login can't be saved for next time, so sign in for this tab only instead of failing.
+async function signInQuotaSafe(a, email, pass){
+  try{ return await signInWithEmailAndPassword(a, email, pass); }
+  catch(e){
+    if(!/quota|setItem/i.test((e && e.message) || '')) throw e;
+    await setPersistence(a, browserSessionPersistence);
+    return await signInWithEmailAndPassword(a, email, pass);
+  }
+}
 
 const firebaseConfig = {
   apiKey: "AIzaSyBA2_PQBpNIwdBAzg-EPG-OAyqTtJAFOeg",
@@ -11871,7 +11880,7 @@ window._login = async () => {
   err.textContent = '';
   btn.disabled = true; btn.textContent = 'Signing in…';
   try{
-    await signInWithEmailAndPassword(auth, email, pass);
+    await signInQuotaSafe(auth, email, pass);
   }catch(e){
     err.textContent = (e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'||e.code==='auth/user-not-found')
       ? 'Incorrect email or password.' : ('Sign-in error: '+e.message);

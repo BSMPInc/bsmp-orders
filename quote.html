@@ -3316,6 +3316,7 @@ function init(){
   populateWeldRateCodes();
   populateCncRateCodes();
   calculate();
+  try{ persistHistory(); }catch(e){}   // re-store history slim: frees shared storage (sign-in needs room)
   migrateThumbnails();
   // After a backup restore, the page reloads — show a confirmation toast once.
   try{
@@ -5167,7 +5168,7 @@ function backupArrayLen(s){ try{ const a=JSON.parse(s); return Array.isArray(a)?
 
 function exportBackup(){
   const data={};
-  BACKUP_KEYS.forEach(k=>{ const v=localStorage.getItem(k); if(v!==null) data[k]=v; });
+  BACKUP_KEYS.forEach(k=>{ const v=(k==='bsmp_history') ? JSON.stringify(HISTORY.map(q=>{ if(q && q._revTrim && q.claudeReview){ const c={...q}; delete c._revTrim; return c; } return q; })) : localStorage.getItem(k); if(v!==null) data[k]=v; });
   const counts={
     quotes: backupArrayLen(data['bsmp_history']),
     archived: backupArrayLen(data['bsmp_archive']),
@@ -5308,26 +5309,53 @@ function shrinkDataUrl(dataUrl, maxDim, quality){
 
 function isQuotaError(e){ return !!e && (e.name==='QuotaExceededError' || e.name==='NS_ERROR_DOM_QUOTA_REACHED' || e.code===22 || e.code===1014 || /quota/i.test(e.message||'')); }
 
-// Write HISTORY to localStorage; if storage is full, recover by trimming the oldest
-// quotes' images first, then dropping the oldest quotes. Never throws on a quota error.
+// Write HISTORY to localStorage without filling it. All BSMP apps share one ~5 MB bucket, and a full
+// bucket blocks SIGN-IN everywhere (the login can't be saved) — happened 2026-12-05 once Claude's
+// decision records had grown to ~1.8 MB of history. So:
+//  - only the newest HIST_KEEP_REVIEWS decision records are stored here; older ones are left out
+//    (marked _revTrim) for quotes whose full copy is in the cloud (quoteSnaps), and the history
+//    sync puts them back in memory on every load. HISTORY in memory is never trimmed by this.
+//  - HIST_HEADROOM characters are always left free for the other apps and the login.
+//  - last resort as before: strip the oldest thumbnails, then drop the oldest quotes (only when
+//    the write itself fails, never just to make headroom).
+const HIST_KEEP_REVIEWS = 40, HIST_HEADROOM = 200000;
+function _histStoredJson(keep){
+  let snapped; try{ snapped=new Set(JSON.parse(localStorage.getItem('bsmp_quote_snapped')||'[]').map(String)); }catch(e){ snapped=new Set(); }
+  let kept=0;
+  return JSON.stringify(HISTORY.map(q=>{
+    if(!q || !q.claudeReview) return q;
+    if(kept<keep || !snapped.has(String(q.id))){ kept++; return q; }
+    const s={...q}; delete s.claudeReview; s._revTrim=true; return s;
+  }));
+}
+function _histHasRoom(){
+  try{ localStorage.setItem('bsmp_room_probe', 'x'.repeat(HIST_HEADROOM)); localStorage.removeItem('bsmp_room_probe'); return true; }
+  catch(e){ try{ localStorage.removeItem('bsmp_room_probe'); }catch(_){} return false; }
+}
+// 'ok' = written with headroom left, 'tight' = written but the bucket is nearly full, 'full' = not written.
+function _histWrite(keep){
+  try{ localStorage.setItem('bsmp_history', _histStoredJson(keep)); }
+  catch(e){ if(!isQuotaError(e)) throw e; return 'full'; }
+  return _histHasRoom() ? 'ok' : 'tight';
+}
 function persistHistory(){
-  try{ localStorage.setItem('bsmp_history', JSON.stringify(HISTORY)); return {ok:true, strippedImgs:0, droppedQuotes:0}; }
-  catch(e){
-    if(!isQuotaError(e)) throw e;
-    let strippedImgs=0, droppedQuotes=0;
-    for(let i=HISTORY.length-1; i>=0; i--){
-      if(HISTORY[i] && HISTORY[i].img){ HISTORY[i].img=null; strippedImgs++;
-        try{ localStorage.setItem('bsmp_history', JSON.stringify(HISTORY)); return {ok:true, strippedImgs, droppedQuotes}; }
-        catch(e2){ if(!isQuotaError(e2)) throw e2; }
-      }
+  let strippedImgs=0, droppedQuotes=0;
+  let st=_histWrite(HIST_KEEP_REVIEWS);
+  if(st==='ok') return {ok:true, strippedImgs, droppedQuotes};
+  st=_histWrite(0);
+  if(st==='ok') return {ok:true, strippedImgs, droppedQuotes};
+  for(let i=HISTORY.length-1; i>=0; i--){
+    if(HISTORY[i] && HISTORY[i].img){ HISTORY[i].img=null; strippedImgs++;
+      if(strippedImgs%10===0){ st=_histWrite(0); if(st==='ok') return {ok:true, strippedImgs, droppedQuotes}; }
     }
-    while(HISTORY.length>1){
-      HISTORY.pop(); droppedQuotes++;
-      try{ localStorage.setItem('bsmp_history', JSON.stringify(HISTORY)); return {ok:true, strippedImgs, droppedQuotes}; }
-      catch(e3){ if(!isQuotaError(e3)) throw e3; }
-    }
-    return {ok:false, strippedImgs, droppedQuotes};
   }
+  st=_histWrite(0);
+  if(st!=='full') return {ok:true, strippedImgs, droppedQuotes, tight: st==='tight'};
+  while(HISTORY.length>1){
+    HISTORY.pop(); droppedQuotes++;
+    if(_histWrite(0)!=='full') return {ok:true, strippedImgs, droppedQuotes};
+  }
+  return {ok:false, strippedImgs, droppedQuotes};
 }
 
 // One-time: recompress oversized drawing previews already saved in history to reclaim space.
@@ -5434,6 +5462,8 @@ function saveQuote(){
     pendingItems: existing ? pendingList(existing.pendingItems) : pendingList(window._qPendingDraft),
     // Claude's decision record: attached when Claude builds the quote, kept when the quote is re-saved
     claudeReview: window._pendingClaudeReview || (existing && existing.claudeReview) || null,
+    // decision record left out of this browser's storage and not back from the cloud yet: keep the marker
+    ...((existing && existing._revTrim && !existing.claudeReview && !window._pendingClaudeReview) ? {_revTrim:true} : {}),
     img: currentPartImg||null,
     drawingUrl: currentDrawingUrl||'',
 
@@ -6053,7 +6083,7 @@ function setQuoteStatus(id, status){
     q.acceptedDate = new Date().toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'});
   }
   if(status !== 'accepted') delete q.acceptedDate;
-  localStorage.setItem('bsmp_history', JSON.stringify(HISTORY));
+  persistHistory();
   // without this a status set here never left this browser, and the history sync could
   // later bring an older copy back over it
   try{ if(window._qCloudSyncQuote) window._qCloudSyncQuote(q); }catch(e){}
@@ -6327,7 +6357,7 @@ function renderHistoryStats(list){
 function deleteQuote(id){
   HISTORY=HISTORY.filter(q=>q.id!==id);
   try{ if(window._qCloudRemoveQuote) window._qCloudRemoveQuote(id); }catch(e){}
-  localStorage.setItem('bsmp_history',JSON.stringify(HISTORY));
+  persistHistory();
   renderHistory();
 }
 
@@ -6859,7 +6889,7 @@ function importData(input){
       }
       localStorage.setItem('bsmp_rates',JSON.stringify(RATES));
       localStorage.setItem('bsmp_customers',JSON.stringify(CUSTOMERS));
-      localStorage.setItem('bsmp_history',JSON.stringify(HISTORY));
+      persistHistory();
       populateCustomerSelect(); renderRatesTable(); renderCustomersTable(); renderHistory();
       alert('Data imported successfully.');
     }catch(ex){ alert('Import failed: '+ex.message); }
@@ -8027,7 +8057,7 @@ function saveAssembly() {
   HISTORY.unshift(quote);
   if (HISTORY.length > 500) HISTORY.pop();
   try{ if(window._qCloudSyncQuote) window._qCloudSyncQuote(quote); }catch(e){}
-  localStorage.setItem('bsmp_history', JSON.stringify(HISTORY));
+  persistHistory();
   const btn = event.target.closest('button');
   const orig = btn.innerHTML; btn.innerHTML='✓ Saved!'; btn.style.background='var(--success)';
   setTimeout(()=>{ btn.innerHTML=orig; btn.style.background=''; }, 2000);
@@ -10465,7 +10495,7 @@ function openCustomerQuoteModal(prefill){
     // Lock the number onto the source saved quote so future reprints reuse it.
     if(srcQuote && quoteno){
       srcQuote.quoteNo = quoteno;
-      localStorage.setItem('bsmp_history', JSON.stringify(HISTORY));
+      persistHistory();
     }
     const date = document.getElementById("cq-date").value.trim();
     const leadtime = document.getElementById("cq-leadtime").value.trim();
@@ -11394,7 +11424,16 @@ window.syncOptCards=function(){
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getDatabase, ref, set, remove, onValue, get, update } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+// Browser storage full: the login can't be saved for next time, so sign in for this tab only instead of failing.
+async function signInQuotaSafe(a, email, pass){
+  try{ return await signInWithEmailAndPassword(a, email, pass); }
+  catch(e){
+    if(!/quota|setItem/i.test((e && e.message) || '')) throw e;
+    await setPersistence(a, browserSessionPersistence);
+    return await signInWithEmailAndPassword(a, email, pass);
+  }
+}
 import { getStorage, ref as sref, uploadString, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
 const firebaseConfig = {
   apiKey: "AIzaSyBA2_PQBpNIwdBAzg-EPG-OAyqTtJAFOeg",
@@ -11473,10 +11512,11 @@ window._qTombstone = (ids) => { (ids||[]).forEach(id=>{ if(id!=null) _qTomb.add(
 let _qSnapped = (()=>{ try{ return new Set(JSON.parse(localStorage.getItem('bsmp_quote_snapped')||'[]').map(String)); }catch(e){ return new Set(); } })();
 function _qSaveSnapped(){ try{ localStorage.setItem('bsmp_quote_snapped', JSON.stringify([..._qSnapped])); }catch(e){} }
 let _qSnapBlocked = false;
-function _qSnapOf(q){ const s=JSON.parse(JSON.stringify(q)); delete s.img; return s; }
+function _qSnapOf(q){ const s=JSON.parse(JSON.stringify(q)); delete s.img; delete s._revTrim; return s; }
 async function _qPushSnap(q){
   // never publish a trimmed Order-Tracker copy as if it were the full record
-  if(_qSnapBlocked || !q || q.id==null || q._cloudLite) return false;
+  // ...nor one whose decision record was left out of local storage and isn't restored yet (it would erase the cloud's)
+  if(_qSnapBlocked || !q || q.id==null || q._cloudLite || (q._revTrim && !q.claudeReview)) return false;
   try{ await set(ref(db,'quoteSnaps/'+q.id), _qSnapOf(q)); _qSnapped.add(String(q.id)); _qSaveSnapped(); return true; }
   catch(e){
     _qSnapBlocked = true;
@@ -11514,7 +11554,7 @@ function _qFromLite(r){
 function _qMergeDown(snaps, lites){
   if(typeof HISTORY==='undefined' || !Array.isArray(HISTORY)) return;
   const byId = new Map(HISTORY.map(q=>[String(q.id), q]));
-  let added=0, updated=0;
+  let added=0, updated=0, restored=0; const repush=[];
   const take = (r, lite) => {
     if(!r || r.id==null) return;
     const k=String(r.id);
@@ -11522,6 +11562,12 @@ function _qMergeDown(snaps, lites){
     const loc = byId.get(k);
     if(!loc){ byId.set(k, lite ? _qFromLite(r) : _qFixArrays({...r, img:null})); _qSynced.add(r.id); added++; return; }
     if(lite) return;
+    // decision record left out of this browser's storage (persistHistory): put it back from the full copy
+    if(loc._revTrim){
+      if(!loc.claudeReview && r.claudeReview) loc.claudeReview = r.claudeReview;
+      delete loc._revTrim; restored++;
+      if((loc.savedAt||0) > (r.savedAt||0)) repush.push(loc);   // edited here while the record was out
+    }
     if(loc._cloudLite || ((r.savedAt||0) > (loc.savedAt||0) && _qSig(r)!==_qSig(loc))){
       byId.set(k, _qFixArrays({ ...r, img: loc.img||null })); updated++;
     } else if(r.savedAt && !loc.savedAt && _qSig(r)===_qSig(loc)) loc.savedAt = r.savedAt;
@@ -11530,7 +11576,8 @@ function _qMergeDown(snaps, lites){
   Object.values(lites||{}).forEach(r=>{ if(r && r.id!=null && !(snaps && snaps[r.id])) take(r,true); });
   _qSaveSynced(); _qSaveSnapped();
   _qAddMissingCustomers([...byId.values()]);   // every pass, so quotes pulled earlier get their customer too
-  if(!added && !updated) return;
+  repush.forEach(x=>{ try{ _qPushSnap(x); }catch(e){} });
+  if(!added && !updated){ if(restored){ try{ if(typeof renderHistory==='function') renderHistory(); }catch(e){} } return; }
   HISTORY = [...byId.values()].sort((a,b)=>(Number(b.id)||0)-(Number(a.id)||0));
   try{ if(typeof persistHistory==='function') persistHistory(); else localStorage.setItem('bsmp_history', JSON.stringify(HISTORY)); }catch(e){ console.warn('saving merged history failed', e); }
   try{ if(typeof renderHistory==='function') renderHistory(); }catch(e){}
@@ -11778,7 +11825,7 @@ window._qLogin = async () => {
   const pass=$q('q-login-pass').value;
   const err=$q('q-login-err'), btn=$q('q-login-btn');
   err.textContent=''; btn.disabled=true; btn.textContent='Signing in…';
-  try{ await signInWithEmailAndPassword(auth, email, pass); }
+  try{ await signInQuotaSafe(auth, email, pass); }
   catch(e){ err.textContent=(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'||e.code==='auth/user-not-found')?'Incorrect email or password.':('Sign-in error: '+e.message); }
   finally{ btn.disabled=false; btn.textContent='Sign in'; }
 };
