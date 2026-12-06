@@ -579,6 +579,13 @@ tr:hover .del-btn{opacity:1}
 .smc-write input{flex:1;min-width:0;font:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--border2);outline:none}
 .smc-write input:focus{border-color:var(--accent)}
 @media (max-width:560px){ .smc-facts{grid-template-columns:repeat(2,minmax(0,1fr))} .smc-f:nth-child(2n){border-right:none} .smc-f:nth-last-child(-n+4){border-bottom:1px solid var(--border)} .smc-step{grid-template-columns:16px 96px minmax(0,1fr)} .smc-write{flex-wrap:wrap} }
+.ts-pick.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ts-h{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
+.ts-sub{font-size:12.5px;color:var(--text2);margin:4px 0 14px}
+.ts-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;margin-bottom:12px}
+.ts-row input{font:inherit;padding:7px 9px;border:1px solid var(--border2)}
+.ts-opt{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:5px 0;cursor:pointer}
+.ts-msg{font-size:12.5px;color:var(--red);min-height:16px;margin-top:8px}
 .ai-qnote{font-size:11.5px;color:var(--text3);margin-top:3px}.ai-qdiff{color:#BA7517}
 .sched-fill{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:600;color:var(--accent);background:var(--card);border:1px solid var(--border2);border-radius:6px;padding:4px 10px;cursor:pointer}.sched-fill:hover{background:#f7f9fc}
 .ai-row .form-group label,.ai-head .form-group label{font-size:10px}
@@ -2784,6 +2791,22 @@ body.sb-hidden .topbar{padding-left:24px}
 .sn-msg.empty{color:var(--text3);font-style:italic}
 .sn-by{font-size:10.5px;color:var(--text3);margin-top:1px}
 </style>
+<!-- Employee task sheets: print dialog (Today page) -->
+<div class="modal-bg" id="ts-modal" style="display:none;align-items:center;justify-content:center;z-index:72" onclick="if(event.target===this)window._tsClose()">
+  <div class="modal ts-dlg" style="max-width:430px;width:94vw">
+    <div class="ts-h"><i class="ti ti-printer"></i> Print task sheets</div>
+    <div class="ts-sub">One page per employee. Hand them out at the morning meeting.</div>
+    <label class="ts-row"><span>Sheet date</span><input type="date" id="ts-date"></label>
+    <label class="ts-opt"><input type="radio" name="ts-which" value="picked" checked> <span id="ts-picked-lbl">Only the ticked tasks</span></label>
+    <label class="ts-opt"><input type="radio" name="ts-which" value="all"> <span id="ts-all-lbl">Every ready task</span></label>
+    <label class="ts-opt" style="margin-top:10px"><input type="checkbox" id="ts-draw"> Include the drawings</label>
+    <div id="ts-msg" class="ts-msg"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn" onclick="window._tsClose()">Cancel</button>
+      <button class="btn primary" id="ts-go" onclick="window._tsPrint()"><i class="ti ti-printer"></i> Print</button>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="smc-modal" style="display:none;align-items:center;justify-content:center;z-index:72" onclick="if(event.target===this)window._smCardClose()">
   <div class="modal smc" style="max-width:580px;width:94vw;padding:0;display:flex;flex-direction:column;max-height:90vh">
     <div id="smc-info" style="overflow-y:auto;flex:1 1 auto;min-height:0"></div>
@@ -5875,7 +5898,7 @@ window.addPartToPO = (id) => {
   document.getElementById('f-job').value = suggestJobNumber(r.customer, r.po, null);
   // copy the same process steps as a starting point (operator can adjust later)
   if(r.schedule && Array.isArray(r.schedule.steps)){
-    _prefillSteps = JSON.parse(JSON.stringify(r.schedule.steps)).map(s=>({ ...s, done:false, doneAt:null, qtyDone:null, laserAt:null, laserBy:null }));
+    _prefillSteps = JSON.parse(JSON.stringify(r.schedule.steps)).map(s=>({ ...s, done:false, doneAt:null, qtyDone:null, laserAt:null, laserBy:null, sheet:null }));
   } else { _prefillSteps = null; }
   // leave part / desc / qty / cost blank for the user to fill
   document.getElementById('f-part').value='';
@@ -5898,7 +5921,7 @@ let _prefillDrawing = null, _prefillDupOf = null;
 function stepsForReorder(steps){
   return normList(steps).map(s=>{
     const c = JSON.parse(JSON.stringify(s));
-    c.done=false; c.doneAt=null; c.qtyDone=null; delete c.laserAt; delete c.laserBy;
+    c.done=false; c.doneAt=null; c.qtyDone=null; delete c.laserAt; delete c.laserBy; delete c.sheet;
     delete c.start; delete c.end; delete c.manual; delete c.conflict;   // dates belong to the old job
     // legacy single-line purchase fields
     if('vendorPO' in c) c.vendorPO=''; if('poAt' in c) c.poAt='';
@@ -9132,6 +9155,7 @@ function renderDispatch(){
       ${heldItems.length?`<button type="button" class="disp-stat hold${_dispShowHeld?' on':''}" title="${_dispShowHeld?'Hide the tasks that are on hold':'Show the tasks that are on hold'}" onclick="window._dispToggleHeld()"><i class="ti ti-player-pause-filled"></i> <b>${heldItems.length}</b> on hold — ${_dispShowHeld?'hide':'show'}</button>`:''}
       ${behindN?`<span class="disp-stat bad"><i class="ti ti-alert-triangle-filled"></i> <b>${behindN}</b> behind</span>`:''}
       ${todayN?`<span class="disp-stat warn"><i class="ti ti-clock-exclamation"></i> <b>${todayN}</b> start today</span>`:''}
+      ${userRole==='operator'?'':`<button type="button" class="btn sm" title="Print one task sheet per employee" onclick="window._tsOpen()"><i class="ti ti-printer"></i> Task sheets</button>`}
     </div></div>`;
 
   if(!shownItems.length){
@@ -9167,6 +9191,119 @@ function renderDispatch(){
   }).join('');
   renderDailyBrief(); renderTeamLoad();
 }
+// ── Employee task sheets (Today page) ──────────────────────────────────────────
+// Every ready task stays listed in the app; a manager ticks the few that go on paper
+// (step.sheet), then prints one page per employee for the 7:00 am meeting. Each line has
+// a blank "qty done" box and a notes area, in the same order as the Today page, so the
+// afternoon review can type the numbers straight back in.
+window._stepSheet=(id,name)=>{
+  const r=orders.find(o=>o.id===id); if(!r) return;
+  const step=ensureSchedule(r).steps.find(s=>s.name===name); if(!step) return;
+  if(step.sheet) delete step.sheet; else step.sheet=true;
+  saveDB(); refreshActivePage();
+};
+function tsItems(which){
+  return dispatchItems().filter(it=>!it.hold && (which==='all' || it.step.sheet));
+}
+function tsLocalISO(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+window._tsOpen=()=>{
+  let d=new Date(); do{ d=addDays(d,1); }while(isWeekend(d));       // sheets are printed the afternoon before
+  document.getElementById('ts-date').value=tsLocalISO(d);
+  const nP=tsItems('picked').length, nA=tsItems('all').length;
+  document.getElementById('ts-picked-lbl').textContent=`Only the ticked tasks (${nP})`;
+  document.getElementById('ts-all-lbl').textContent=`Every ready task (${nA})`;
+  document.querySelector('input[name="ts-which"][value="picked"]').checked=true;
+  document.getElementById('ts-msg').textContent = nP ? '' : 'No tasks are ticked yet. Tick the printer button on the tasks you want on paper.';
+  document.getElementById('ts-modal').style.display='flex';
+};
+window._tsClose=()=>{ document.getElementById('ts-modal').style.display='none'; };
+// A drawing as printable images: an image file as is, a PDF rendered page by page (first 4).
+async function tsDrawingImages(d){
+  const isPdf=/\.pdf(\?|$)/i.test(d.url) || (d.ctype||'')==='application/pdf';
+  if(!isPdf) return [d.url];
+  if(!window.pdfjsLib) return [];
+  const out=[];
+  try{
+    const pdf=await pdfjsLib.getDocument({url:d.url}).promise;
+    for(let n=1;n<=Math.min(pdf.numPages,4);n++){
+      const page=await pdf.getPage(n), v0=page.getViewport({scale:1});
+      const vp=page.getViewport({scale:1500/Math.max(v0.width,v0.height)});
+      const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
+      const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
+      await page.render({canvasContext:ctx, viewport:vp}).promise;
+      out.push(c.toDataURL('image/jpeg',0.85));
+    }
+    try{ pdf.destroy(); }catch(e){}
+  }catch(e){}
+  return out;
+}
+window._tsPrint=async()=>{
+  const which=(document.querySelector('input[name="ts-which"]:checked')||{}).value||'picked';
+  const withDraw=document.getElementById('ts-draw').checked;
+  const dateISO=document.getElementById('ts-date').value||tsLocalISO(new Date());
+  const msg=document.getElementById('ts-msg');
+  const items=tsItems(which);
+  if(!items.length){ msg.textContent = which==='picked' ? 'No tasks are ticked yet. Tick the printer button on the tasks you want on paper.' : 'There are no ready tasks to print.'; return; }
+  const w=window.open('','_blank'); if(!w){ msg.textContent='Allow pop-ups to print the task sheets.'; return; }
+  w.document.write('<p style="font-family:sans-serif;padding:24px">Preparing the task sheets…</p>');
+  const groups=new Map();
+  items.forEach(it=>{ const k=dispGroupKey(it); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(it); });
+  groups.forEach(arr=>arr.sort(dispDayCmp));
+  const keys=[...groups.keys()].sort((a,b)=>{ if(a==='__none__') return 1; if(b==='__none__') return -1; return (personById(a)?.name||'').localeCompare(personById(b)?.name||''); });
+  const dateLong=new Date(dateISO+'T00:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  const drawCache=new Map();
+  const pages=[];
+  for(const k of keys){
+    const arr=groups.get(k), name=k==='__none__'?'Unassigned':(personById(k)?.name||'—');
+    const rows=arr.map((it,i)=>{ const r=it.r, s=it.step;
+      return `<tr><td class="c n">${i+1}</td><td class="job">${esc2(r.job||'—')}</td>
+        <td><b>${esc2(r.part||'—')}</b><small>${esc2(r.customer||'')}</small></td>
+        <td>${esc2(shortProc(s.name))}${it.ext?'<small>send out</small>':''}</td>
+        <td class="c q">${esc2(r.qty||'—')}</td>
+        <td class="c q">${s.qtyDone?`<small>so far ${esc2(s.qtyDone)}</small>`:''}</td>
+        <td></td></tr>`; }).join('');
+    pages.push(`<section class="sheet">
+      <div class="hd"><div class="wm">BERT'S<small>SHEET METAL PRODUCTS INC.</small></div>
+        <div class="ttl"><div class="t1">Task sheet</div><div class="t2">${esc2(dateLong)}</div></div></div>
+      <div class="who"><span>Employee</span><b>${esc2(name)}</b><em>${arr.length} task${arr.length!==1?'s':''}</em></div>
+      <table><thead><tr><th class="c" style="width:4%">#</th><th style="width:10%">Job</th><th style="width:22%">Part number</th><th style="width:16%">Operation</th><th class="c" style="width:9%">Qty req.</th><th class="c" style="width:11%">Qty done</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="iss"><span>Issues to raise / notes for the office</span></div>
+      <div class="ft">Work the list top to bottom. Write the quantity completed on each line and cross the task off when it is done.</div>
+    </section>`);
+    if(withDraw){
+      const seen=new Set();
+      for(const it of arr){
+        const d=it.r.drawing; if(!d||!d.url||seen.has(d.url)) continue; seen.add(d.url);
+        if(!drawCache.has(d.url)) drawCache.set(d.url, await tsDrawingImages(d));
+        if(!drawCache.get(d.url).length) pages.push(`<section class="draw"><div class="dcap"><b>${esc2(name)}</b> · Job ${esc2(it.r.job||'—')} · ${esc2(it.r.part||'')}</div><p style="text-align:left;font-size:13px">This drawing could not be added to the sheet. Print it from the order card.</p></section>`);
+        drawCache.get(d.url).forEach((src,pi,all)=>pages.push(`<section class="draw"><div class="dcap"><b>${esc2(name)}</b> · Job ${esc2(it.r.job||'—')} · ${esc2(it.r.part||'')}${all.length>1?` · page ${pi+1} of ${all.length}`:''}</div><img src="${src}" alt="Drawing"></section>`));
+      }
+    }
+  }
+  const doc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Task sheets — ${esc2(dateLong)}</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap">
+    <style>@page{size:letter portrait;margin:0.45in}
+    *{box-sizing:border-box} body{font-family:'Hanken Grotesk',Arial,sans-serif;color:#111;margin:0;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    section{page-break-after:always} section:last-child{page-break-after:auto}
+    .hd{display:flex;align-items:flex-end;border-bottom:3px solid #6a1f2e;padding-bottom:8px}
+    .wm{flex:1;font-size:24px;font-weight:800;letter-spacing:1px}.wm small{display:block;font-size:9.5px;font-weight:600;letter-spacing:2px;color:#444}
+    .ttl{text-align:right}.t1{font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#6a1f2e}.t2{font-size:12px;color:#444}
+    .who{display:flex;align-items:baseline;gap:12px;margin:14px 0 10px}.who span{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#555}.who b{font-size:26px;font-weight:800}.who em{font-style:normal;margin-left:auto;font-size:12px;color:#555}
+    table{width:100%;border-collapse:collapse;table-layout:fixed}
+    th{border:1px solid #222;background:#efece2;padding:5px 7px;text-align:left;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+    td{border:1px solid #222;padding:7px;font-size:13px;vertical-align:top;height:0.62in;overflow-wrap:anywhere}
+    td small{display:block;font-size:10px;color:#555;font-weight:400}
+    .c{text-align:center}.n{font-weight:800;color:#6a1f2e}.job{font-weight:700}.q{font-size:15px;font-weight:700}
+    tr{page-break-inside:avoid}
+    .iss{border:1px solid #222;height:1.15in;margin-top:12px;padding:6px 8px}.iss span{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555}
+    .ft{font-size:10.5px;color:#555;margin-top:8px}
+    .draw{text-align:center}.dcap{text-align:left;font-size:11px;border-bottom:1px solid #222;padding-bottom:4px;margin-bottom:8px}
+    .draw img{max-width:100%;max-height:9.3in;object-fit:contain}
+    </style></head><body>${pages.join('')}
+    <script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script></body></html>`;
+  w.document.open(); w.document.write(doc); w.document.close();
+  window._tsClose();
+};
 // Collapsed people on the Today board — remembered per device across re-renders.
 // Operators: their own list first and open; everyone else's starts collapsed
 // (_dispOpened remembers the ones they chose to open).
@@ -9363,6 +9500,7 @@ function dispatchRow(it, idx, total){
        ${dispQbChip(r)}
        ${team.length ? `<select class="ss-assignee" title="Assign to" onchange="window._stepAssignee('${r.id}','${nJs}',this.value)">${assigneeOptions(step.name, step.assignee||'')}</select>` : ''}
        ${dispHoldBtn(r.id, step.name, hold)}
+       <button class="q-open-btn ts-pick${step.sheet?' on':''}" title="${step.sheet?'On the printed task sheet — click to take it off':'Put this task on the printed task sheet'}" aria-pressed="${step.sheet?'true':'false'}" onclick="window._stepSheet('${r.id}','${nJs}')"><i class="ti ti-printer"></i></button>
        <button class="q-open-btn" title="Open in Open Orders" onclick="window._openInOrders('${r.id}',event)"><i class="ti ti-external-link"></i></button>
      </span>`;
   return `<div class="disp-card${hold?' held':''}" data-oid="${r.id}" role="button" tabindex="0" title="Open the part card (drawing + operations)" onclick="window._qbOpen('${r.id}')" onkeydown="if(event.key==='Enter'&&event.target===this)window._qbOpen('${r.id}')">
