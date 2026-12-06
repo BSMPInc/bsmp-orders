@@ -612,6 +612,9 @@ tr:hover .del-btn{opacity:1}
 .ts-row input{font:inherit;padding:7px 9px;border:1px solid var(--border2)}
 .ts-opt{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:5px 0;cursor:pointer}
 .ts-msg{font-size:12.5px;color:var(--red);min-height:16px;margin-top:8px}
+.plan-sub{margin:2px 0 8px 26px;padding-left:10px;border-left:2px solid var(--border2)}
+.plan-fl{font-size:11.5px;color:var(--text2);margin:6px 0 2px}
+.plan-sub .ts-opt{font-size:12.5px;padding:3px 0}
 .ai-qnote{font-size:11.5px;color:var(--text3);margin-top:3px}.ai-qdiff{color:#BA7517}
 .sched-fill{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:600;color:var(--accent);background:var(--card);border:1px solid var(--border2);border-radius:6px;padding:4px 10px;cursor:pointer}.sched-fill:hover{background:#f7f9fc}
 .ai-row .form-group label,.ai-head .form-group label{font-size:10px}
@@ -2825,6 +2828,11 @@ body.sb-hidden .topbar{padding-left:24px}
     <div class="ts-h"><i class="ti ti-clipboard-list"></i> Meeting sheet</div>
     <div class="ts-sub">A one-page form to write the plan on by hand and keep the meeting on track.</div>
     <label class="ts-opt"><input type="radio" name="plan-kind" value="week" checked> Weekly planning (Friday or Saturday)</label>
+    <div class="plan-sub">
+      <label class="ts-opt"><input type="checkbox" id="plan-cover" checked> Cover page: a copy of the Board</label>
+      <div class="plan-fl">A planning page for each job in these Board boxes:</div>
+      <div id="plan-frames"></div>
+    </div>
     <label class="ts-opt"><input type="radio" name="plan-kind" value="day"> Daily afternoon review</label>
     <div id="plan-msg" class="ts-msg"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
@@ -9250,7 +9258,31 @@ function renderDispatch(){
 // ── Meeting sheet (Work Queues) ────────────────────────────────────────────────
 // A one-page form to WRITE on, not a report: it gives the weekly planning talk and the
 // daily afternoon review a fixed agenda. Only a small line of numbers comes from the app.
-window._planOpen=()=>{ document.getElementById('plan-msg').textContent=''; document.getElementById('plan-modal').style.display='flex'; };
+// The Board's boxes (frames) left to right, each with its cards top to bottom.
+function planBoardBoxes(){
+  const cards=Object.values(BOARD).filter(i=>i&&(i.type==='order'||i.type==='part') && bCardOrders(i).length)
+    .sort((a,b)=>((Number(a.y)||0)-(Number(b.y)||0)) || ((Number(a.x)||0)-(Number(b.x)||0)));
+  const used=new Set();
+  const boxes=Object.values(BOARD).filter(i=>i&&i.type==='frame')
+    .sort((a,b)=>((Number(a.x)||0)-(Number(b.x)||0)) || ((Number(a.y)||0)-(Number(b.y)||0)))
+    .map(f=>{ const fx=Number(f.x)||0, fy=Number(f.y)||0, fw=Number(f.w)||440, fh=Number(f.h)||300;
+      const mine=cards.filter(it=>{ if(used.has(it.id)) return false; const cw=it.type==='part'?175:190, cx=(Number(it.x)||0)+cw/2, cy=(Number(it.y)||0)+40;
+        return !(cx<fx||cx>fx+fw||cy<fy||cy>fy+fh); });
+      mine.forEach(it=>used.add(it.id));
+      return {id:f.id, label:(f.label||'Box').trim()||'Box', cards:mine}; });
+  const loose=cards.filter(it=>!used.has(it.id));
+  if(loose.length) boxes.push({id:'__loose__', label:'Not in a box', cards:loose});
+  return boxes;
+}
+window._planOpen=()=>{
+  document.getElementById('plan-msg').textContent='';
+  const boxes=planBoardBoxes().filter(b=>b.cards.some(it=>!bCardDone(it)));
+  const anyPri=boxes.some(b=>/priorit|must/i.test(b.label));
+  document.getElementById('plan-frames').innerHTML = boxes.length
+    ? boxes.map(b=>{ const n=b.cards.filter(it=>!bCardDone(it)).length; return `<label class="ts-opt"><input type="checkbox" class="plan-fr" value="${esc2(b.id)}" ${(anyPri?/priorit|must/i.test(b.label):b.id!=='__loose__')?'checked':''}> ${esc2(b.label)} (${n} job${n!==1?'s':''})</label>`; }).join('')
+    : `<div class="plan-fl">No open jobs are on the Board yet. Put the week's jobs on the Board first.</div>`;
+  document.getElementById('plan-modal').style.display='flex';
+};
 window._planClose=()=>{ document.getElementById('plan-modal').style.display='none'; };
 window._planPrint=()=>{
   const kind=(document.querySelector('input[name="plan-kind"]:checked')||{}).value||'week';
@@ -9279,6 +9311,48 @@ window._planPrint=()=>{
     + sec(4,'Tomorrow','Set each list in the app, then print the task sheets', grid([['Employee',18],['First job',41],['Then',41]],Math.max(4,Math.min(7,people.length)),people))
     + sec(5,'Tell the shop at 7:00 am','', `<div class="box"></div>`);
   const title = kind==='week' ? 'Weekly planning' : 'Daily review';
+  // ── weekly packet: cover (copy of the Board) + one planning page per chosen job ──
+  const _lg=document.querySelector('.sidebar-logo img');
+  const logoHtml=_lg&&_lg.src ? `<div class="wm"><img src="${_lg.src}" alt="Bert's Sheet Metal Products Inc."></div>` : `<div class="wm">BERT'S<small>SHEET METAL PRODUCTS INC.</small></div>`;
+  let cover='', jobPages='';
+  if(kind==='week'){
+    const boxes=planBoardBoxes();
+    const cardTitle=it=>{ const rs=bCardOrders(it), r0=rs[0]||{};
+      return it.type==='part' ? {a:r0.customer||'—', b:[r0.job&&('Job '+r0.job), r0.part].filter(Boolean).join(' · ')}
+        : {a:r0.customer||'—', b:['PO '+(r0.po||'verbal'), rs.length+' part'+(rs.length!==1?'s':'')].join(' · ')}; };
+    const cardDue=it=>{ const d=bCardOrders(it).map(r=>r.due).filter(Boolean).sort()[0]; return d||''; };
+    const cardVal=it=>bCardOrders(it).reduce((t,r)=>t+rowTotal(r),0);
+    if(document.getElementById('plan-cover').checked && boxes.length){
+      cover=`<section class="pg cv">
+        <div class="hd">${logoHtml}<div><div class="t1">The board</div><div class="t2">Printed ${esc2(dateStr)}</div></div></div>
+        <div class="meta"><span>Week of</span><span>Present</span></div>
+        <div class="cv-note">Step 1: agree which jobs must be completed this week. Mark changes here, then move the cards on the Board to match.</div>
+        <div class="cv-grid">${boxes.map(b=>{ const open=b.cards.filter(it=>!bCardDone(it));
+          return `<div class="cv-box"><div class="bar"><b>${esc2(b.label)}</b><span>${open.length} job${open.length!==1?'s':''} · ${bMoney(open.reduce((t,it)=>t+cardVal(it),0))}</span></div>
+            ${b.cards.length?b.cards.map(it=>{ const t=cardTitle(it), due=cardDue(it), late=due&&daysUntil(due)<0, dn=bCardDone(it);
+              return `<div class="cv-card${dn?' dn':(late?' late':'')}"><i></i><div class="cv-t"><b>${esc2(t.a)}</b><small>${esc2(t.b)}</small></div><div class="cv-r"><b>${bMoney(cardVal(it))}</b><small class="${late&&!dn?'late':''}">${dn?'done':(due?('due '+fmtDate(due)):'no date')}</small></div></div>`; }).join(''):'<div class="cv-empty">Empty</div>'}
+            <div class="cv-add"></div><div class="cv-add"></div></div>`; }).join('')}</div>
+      </section>`;
+    }
+    const want=new Set([...document.querySelectorAll('.plan-fr:checked')].map(x=>x.value));
+    // one row per PO line: the processes on that line as icons (done = grey, next up = boxed)
+    const procIcons=r=>{ const st=enabledOrdered(ensureSchedule(r)), cur=st.find(x=>!x.done);
+      if(!st.length) return '<span class="pi-none">no steps on the card</span>';
+      return st.map(x=>`<span class="pi${x.done?' dn':''}${x===cur?' cur':''}" style="color:${PROCESS_COLORS[x.name]||'#5b6675'};--c:${PROCESS_COLORS[x.name]||'#5b6675'}" title="${esc2(x.name)}">${procIcon(x.name,17)}<small>${esc2(shortProc(x.name))}</small></span>`).join(''); };
+    jobPages=boxes.filter(b=>want.has(b.id)).flatMap(b=>b.cards.filter(it=>!bCardDone(it)).map(it=>{
+      const rs=bCardOrders(it).filter(r=>!['Completed','Invoiced'].includes(r.status)), t=cardTitle(it), due=cardDue(it);
+      if(!rs.length) return '';
+      return `<section class="pg jp">
+        <div class="hd"><div class="wm">${esc2(t.a)}<small>${esc2(it.type==='part'?('PO '+(rs[0].po||'verbal')):t.b)}</small></div>
+          <div><div class="t1">Job plan</div><div class="t2">${esc2(b.label)} · ${bMoney(cardVal(it))}${due?' · due '+fmtDate(due):''}</div></div></div>
+        <table class="jp-t"><thead><tr><th style="width:4%">#</th><th style="width:24%">Part</th><th style="width:7%">Qty</th><th style="width:9%">Due</th><th style="width:30%">Processes</th><th>Plan / notes</th></tr></thead>
+          <tbody>${rs.map((r,i)=>`<tr><td class="c">${i+1}</td><td><b>${esc2(r.part||'—')}</b><small>${esc2([r.job&&('Job '+r.job), r.desc].filter(Boolean).join(' · '))}</small></td>
+            <td class="c">${esc2(r.qty||'—')}</td><td class="c${r.due&&daysUntil(r.due)<0?' late':''}">${r.due?fmtDate(r.due):'—'}</td>
+            <td class="pis">${procIcons(r)}</td><td></td></tr>`).join('')}</tbody></table>
+        <div class="jp-key"><span class="pi dn">${procIcon('Laser',13)}</span> done <span class="pi cur" style="--c:#6a1f2e">${procIcon('Laser',13)}</span> next up <span class="pi" style="color:#6a1f2e">${procIcon('Laser',13)}</span> still to do</div>
+        <div class="jp-need"><div><span>Material</span></div><div><span>Hardware</span></div><div><span>Outside process</span></div><div><span>Questions / decisions</span></div></div>
+      </section>`; })).join('');
+  }
   const doc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title} — ${esc2(dateStr)}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap">
     <style>@page{size:letter portrait;margin:0.4in}
@@ -9293,14 +9367,67 @@ window._planPrint=()=>{
     .bar b{font-weight:800}.bar span{margin-left:auto;font-weight:400;font-size:9.5px;letter-spacing:0;text-transform:none;opacity:.9}
     table{width:100%;border-collapse:collapse;table-layout:fixed}
     th{border:1px solid #222;border-top:0;background:#f4f2ea;padding:2px 6px;text-align:left;font-size:8px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#333}
-    td{border:1px solid #222;height:${kind==='week'?'0.24in':'0.275in'};padding:2px 6px;font-size:11px;font-weight:700;vertical-align:middle}
+    td{border:1px solid #222;height:${kind==='week'?'0.228in':'0.268in'};padding:2px 6px;font-size:11px;font-weight:700;vertical-align:middle}
     .box{border:1px solid #222;border-top:0;height:0.65in}
     .ft{display:flex;gap:24px;font-size:10px;color:#555;margin-top:8px}.ft span{flex:1;border-top:1px solid #222;padding-top:2px}
+    .pg{page-break-after:always}.pg:last-of-type{page-break-after:auto}
+    .cv-note{font-size:11.5px;margin:2px 0 8px}
+    .cv-grid{display:grid;grid-template-columns:repeat(${Math.min(3,Math.max(1,planBoardBoxes().length))},1fr);gap:8px;align-items:start}
+    .cv-box{border:1px solid #222;break-inside:avoid}
+    .cv-card{display:flex;align-items:center;gap:6px;border-top:1px solid #222;padding:3px 6px}
+    .cv-card i{width:12px;height:12px;border:1.5px solid #222;flex:none}.cv-card.dn{color:#777}.cv-card.dn i{background:#222}
+    .cv-t{flex:1;min-width:0}.cv-t b,.cv-r b{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cv-card small{display:block;font-size:9px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cv-card small.late{color:#a32d2d;font-weight:700}
+    .cv-r{text-align:right;flex:none}
+    .cv-add{border-top:1px solid #222;height:0.26in}.cv-empty{border-top:1px solid #222;padding:4px 6px;font-size:10px;color:#777}
+    .jp .wm{font-size:20px;letter-spacing:0}.jp .wm small{font-size:11px;letter-spacing:.02em;font-weight:600}
+    .jp-t{margin-top:10px}.jp-t th{border-top:1px solid #222}
+    .jp-t td{height:0.62in;font-weight:400;font-size:11px;white-space:normal;vertical-align:top;padding:5px 6px}
+    .jp-t td b{font-size:12px}.jp-t td small{display:block;font-size:9px;color:#555;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .jp-t td.c{text-align:center;font-weight:700}.jp-t td.late{color:#a32d2d}
+    .pis{line-height:0}
+    .pi{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:39px;height:36px;margin:0 2px 3px 0;border:1px solid #bbb;color:#111;vertical-align:top}
+    .pi small{font-size:6.5px !important;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:inherit !important;line-height:1.1;margin-top:2px;max-width:37px;overflow:hidden;white-space:nowrap}
+    .pi.dn{color:#aaa;border-color:#ddd;background:#f4f4f4}
+    .pi.cur{border:2px solid #6a1f2e;color:#6a1f2e}
+    .pi-none{font-size:10px;color:#777;line-height:1.4}
+    .jp-key{font-size:9.5px;color:#555;margin-top:6px;display:flex;align-items:center;gap:5px}
+    .jp-key .pi{width:20px;height:18px;margin:0 0 0 8px}.jp-key .pi:first-child{margin-left:0}
+    .jp-need{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;page-break-inside:avoid}
+    .jp-need div{border:1px solid #222;height:0.95in;padding:4px 7px}.jp-need span{font-size:8.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555}
+    /* Orders app look: maroon band with the logo, red spark rule, cream panels, warm lines */
+    .hd{align-items:center;background:#6a1f2e;color:#fff;border-bottom:3px solid #d42b2b;padding:7px 12px}
+    .hd img{height:30px;width:auto;display:block}
+    .wm{color:#fff}.wm small{color:rgba(255,255,255,.82)}
+    .t1{color:#fff}.t2{color:rgba(255,255,255,.85)}
+    .meta span{border-bottom-color:#8d8672}
+    th{border-color:#b9b3a0;background:#efece2;color:#5b6675} td{border-color:#b9b3a0}
+    .bar{border-left:5px solid #d42b2b}
+    .nums{background:none;border:0;padding:0;gap:6px}
+    .nums span{flex:1;background:#f5f2ea;border:1px solid #d7d2c1;border-top:3px solid #6a1f2e;padding:2px 8px;white-space:nowrap;color:#5b6675}
+    .nums b{font-size:14px;color:#6a1f2e;margin-right:2px}
+    .box{border-color:#b9b3a0}.ft span{border-top-color:#8d8672}
+    .cv-box{background:#f5f2ea;border:1px solid #d7d2c1;padding-bottom:5px}
+    .cv-card{background:#fff;border:1px solid #d7d2c1;border-left:4px solid #6a1f2e;margin:5px 5px 0;padding:4px 6px}
+    .cv-card.late{border-left-color:#a32d2d}
+    .cv-card.dn{border-left-color:#0f7a4f;background:#e7f1ec;color:#5b6675}
+    .cv-card i{border-color:#6a1f2e;background:#fff}.cv-card.dn i{background:#0f7a4f;border-color:#0f7a4f}
+    .cv-r b{color:#0f7a4f}
+    .cv-add{border:1px dashed #b9b3a0;background:#fff;margin:5px 5px 0}.cv-empty{border:0}
+    .jp-t td b{color:#23262b}
+    .jp-need div{background:#f5f2ea;border:1px solid #d7d2c1;border-top:3px solid #6a1f2e}.jp-need span{color:#6a1f2e}
+    .pi{border-color:currentColor;background:#fff}
+    .pi.dn{color:#b5b0a3 !important;border-color:#ddd8c9;background:#f5f2ea}
+    .pi.cur{background:var(--c,#6a1f2e);color:#fff !important;border:0}
     </style></head><body>
-    <div class="hd"><div class="wm">BERT'S<small>SHEET METAL PRODUCTS INC.</small></div><div><div class="t1">${title}</div><div class="t2">Printed ${esc2(dateStr)}</div></div></div>
+    ${cover}
+    <section class="pg">
+    <div class="hd">${logoHtml}<div><div class="t1">${title}</div><div class="t2">Printed ${esc2(dateStr)}</div></div></div>
     <div class="meta"><span>${kind==='week'?'Week of':'Date'}</span><span>Present</span></div>
     ${kind==='week'?week:day}
     <div class="ft"><span>Edgar</span><span>Bert</span></div>
+    </section>
+    ${jobPages}
     <script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script></body></html>`;
   w.document.open(); w.document.write(doc); w.document.close();
   window._planClose();
