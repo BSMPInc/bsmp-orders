@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Archivo+Black&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap');
 
 :root {
   --accent: #1e3a5f; --accent-2: #16304e; --accent-soft: #eef2f7;
@@ -487,9 +487,9 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 .qb-table tr.best-row td { background:var(--sky-light); font-weight:600; }
 .qb-table tr:hover td { background:var(--surface2); }
 .qb-best-badge { display:inline-block; font-size:10px; font-weight:700; padding:1px 7px; border-radius:20px; background:var(--sky); color:#fff; margin-left:6px; vertical-align:middle; }
-.qb-price { font-size:15px; font-weight:700; color:var(--navy); font-family:'DM Mono',monospace; }
-.qb-total { font-size:13px; font-weight:600; color:var(--sky); font-family:'DM Mono',monospace; }
-.qb-sub { font-size:11px; color:var(--text3); font-family:'DM Mono',monospace; }
+.qb-price { font-size:15px; font-weight:700; color:var(--navy); font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums; }
+.qb-total { font-size:13px; font-weight:600; color:var(--sky); font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums; }
+.qb-sub { font-size:11px; color:var(--text3); font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums; }
 
 
 /* New Quote: two-column layout with sticky pricing summary */
@@ -537,9 +537,9 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 .qbm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 4px; }
 .qbm-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
 .qbm-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-.qbm-qty { flex: 0 0 52px; font-size: 12px; font-weight: 700; text-align: right; font-family: 'DM Mono', monospace; }
+.qbm-qty { flex: 0 0 52px; font-size: 12px; font-weight: 700; text-align: right; font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums; }
 .qbm-bar { flex: 1; min-width: 120px; }
-.qbm-price { flex: 0 0 76px; font-size: 12px; font-weight: 600; text-align: right; font-family: 'DM Mono', monospace; }
+.qbm-price { flex: 0 0 76px; font-size: 12px; font-weight: 600; text-align: right; font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums; }
 
 /* ── Quote History (clean rebuild) ── */
 .hist-stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
@@ -631,6 +631,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 <script>
   if(window.pdfjsLib){ pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
 </script>
+<style>/* one font everywhere: form controls do not inherit it by default */button,input,select,textarea,optgroup{font-family:inherit}</style>
 </head>
 <body>
 <div class="app" id="app">
@@ -925,7 +926,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Sheet price at different quantities. Quote uses the correct price based on sheets needed.</div>
         <div id="matbreaks-rows"></div>
         <button class="btn btn-sm" onclick="addMatBreakRow()" style="margin-top:6px">+ Add tier</button>
-        <div id="matbreaks-active-price" style="margin-top:8px;display:none;padding:6px 10px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace"></div>
+        <div id="matbreaks-active-price" style="margin-top:8px;display:none;padding:6px 10px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums"></div>
       </div>
     </div>
 
@@ -1029,7 +1030,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
           <input type="number" id="bar-face-cut" value="0.0625" step="0.0625" min="0" onchange="calcBarStock()">
         </div>
       </div>
-      <div id="bar-result" style="display:none;padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.9"></div>
+      <div id="bar-result" style="display:none;padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.9"></div>
     </div>
   </div>
 
@@ -1083,7 +1084,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
           <input id="bd-secs" type="number" value="30" min="1" step="1" onchange="calcBatchDeburr()">
         </div>
       </div>
-      <div id="batch-deburr-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.8"></div>
+      <div id="batch-deburr-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.8"></div>
     </div>
   </div>
 
@@ -1112,7 +1113,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         <input id="orb-sides" type="number" value="2" min="1" max="2" step="1" onchange="calcOrbital()">
       </div>
     </div>
-    <div id="orb-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.8;display:none"></div>
+    <div id="orb-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.8;display:none"></div>
     <button class="btn btn-sm btn-accent" onclick="applyOrbitalTime()" style="margin-top:10px">Apply to 501 De-Burr Orbital</button>
   </div>
 
@@ -1148,7 +1149,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         <div id="machine-ops-rows"></div>
         <button class="btn btn-sm" onclick="addMachineOpRow()" style="margin-top:6px">+ Add operation</button>
       </div>
-      <div id="batch-tap-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.8;display:none"></div>
+      <div id="batch-tap-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.8;display:none"></div>
     </div>
   </div>
 
@@ -1183,7 +1184,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         </select>
       </div>
     </div>
-    <div id="sheetload-result" style="display:none;padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.8"></div>
+    <div id="sheetload-result" style="display:none;padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.8"></div>
   </div>
 
   <!-- Form Complexity Helper -->
@@ -1209,7 +1210,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         <input id="form-bend-count" type="number" min="0" step="1" placeholder="from drawing" onchange="applyFormComplexity()">
       </div>
     </div>
-    <div id="form-complexity-result" style="display:none;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace"></div>
+    <div id="form-complexity-result" style="display:none;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums"></div>
     <div style="font-size:11px;color:var(--text3);margin-top:8px">Simple = flat flanges, easy single hits. Standard = typical 90° bends. Complex = tight radius, multi-step, hard to hold. Precision = datum-referenced, tight angular tolerance (±0.5° or tighter).</div>
   </div>
 
@@ -1252,7 +1253,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         </select>
       </div>
     </div>
-    <div id="prog-result" style="display:none;padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.8"></div>
+    <div id="prog-result" style="display:none;padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.8"></div>
   </div>
 
   <!-- Inspection / First Article Calculator -->
@@ -1292,7 +1293,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         </select>
       </div>
     </div>
-    <div id="insp-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.8;display:none"></div>
+    <div id="insp-result" style="padding:10px 14px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.8;display:none"></div>
   </div>
 
   <!-- Operations -->
@@ -1406,7 +1407,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         </div>
       </div>
 
-      <div id="weld-readout" style="margin-top:12px;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.6"></div>
+      <div id="weld-readout" style="margin-top:12px;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.6"></div>
     </div>
   </div>
 
@@ -1501,7 +1502,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         <button class="btn btn-sm" onclick="loadResmedExample(false)" style="margin-top:8px;margin-left:6px">Load ResMed example</button>
       </div>
 
-      <div id="cnc-readout" style="margin-top:12px;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.6"></div>
+      <div id="cnc-readout" style="margin-top:12px;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.6"></div>
     </div>
   </div>
 
@@ -1570,7 +1571,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
         <button class="btn btn-sm" onclick="document.getElementById('gang-search').value='';renderGangSearch()">Clear</button>
       </div>
       <div id="gang-search-results" style="margin-top:8px;max-height:180px;overflow-y:auto"></div>
-      <div id="gang-result" style="display:none;margin-top:10px;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'DM Mono',monospace;line-height:1.6"></div>
+      <div id="gang-result" style="display:none;margin-top:10px;padding:8px 12px;background:var(--sky-light);border:1px solid var(--sky-mid);border-radius:var(--radius);font-size:12px;color:#1e40af;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;line-height:1.6"></div>
     </div>
   </div>
 
@@ -1710,7 +1711,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
       <div class="metric-card" style="border:1px solid var(--border);background:var(--cool-bg)">
         <div class="metric-label" id="r-sheets-label" style="color:var(--text3)">Sheets needed</div>
         <div class="metric-value" id="r-sheets" style="color:var(--accent)">—</div>
-        <div id="r-sheets-sub" style="font-size:11px;color:var(--text3);margin-top:3px;font-family:'DM Mono',monospace"></div>
+        <div id="r-sheets-sub" style="font-size:11px;color:var(--text3);margin-top:3px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums"></div>
       </div>
     </div>
     <div id="breakdown"></div>
@@ -1881,7 +1882,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
       <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px">★ Recommended: AI Proxy URL</div>
       <div style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.5">Your API key lives on a server (Cloudflare Worker), never in the browser. Paste your Worker URL here. When set, this is used instead of the key below. See the setup guide for the one-time 10-minute setup.</div>
       <div class="api-key-row">
-        <input type="text" id="proxy-url-input" placeholder="https://bsmp-ai-proxy.yourname.workers.dev" style="flex:1;font-family:'DM Mono',monospace;font-size:12px">
+        <input type="text" id="proxy-url-input" placeholder="https://bsmp-ai-proxy.yourname.workers.dev" style="flex:1;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;font-size:12px">
         <button class="btn btn-primary" onclick="saveProxyUrl()">Save URL</button>
         <button class="btn" onclick="testProxyConnection()">Test</button>
       </div>
@@ -1892,7 +1893,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
       <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px">Alternative: Direct API Key</div>
       <div style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.5">Key saved in this browser only. Simpler, but the key is readable by anyone with access to this computer's browser. Only used if no Proxy URL is set above.</div>
       <div class="api-key-row">
-        <input type="password" id="api-key-input" placeholder="sk-ant-…" style="flex:1;font-family:'DM Mono',monospace;font-size:12px">
+        <input type="password" id="api-key-input" placeholder="sk-ant-…" style="flex:1;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;font-size:12px">
         <button class="btn btn-primary" onclick="saveApiKey()">Save key</button>
         <button class="btn" onclick="testApiKey()">Test connection</button>
       </div>
@@ -2204,7 +2205,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
       <div class="metric-card" style="border:1px solid var(--border);background:var(--cool-bg)">
         <div class="metric-label" style="color:var(--text3)">Parts cost</div>
         <div class="metric-value" id="asm-r-parts" style="color:var(--accent)">—</div>
-        <div id="asm-r-ops-sub" style="font-size:11px;color:var(--text3);margin-top:3px;font-family:'DM Mono',monospace"></div>
+        <div id="asm-r-ops-sub" style="font-size:11px;color:var(--text3);margin-top:3px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums"></div>
       </div>
     </div>
     <div id="asm-breakdown" style="font-size:12px;margin-bottom:14px"></div>
@@ -2465,7 +2466,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
-      <span style="font-size:18px;font-weight:700;color:var(--navy);font-family:'DM Mono',monospace">v1.0.0</span>
+      <span style="font-size:18px;font-weight:700;color:var(--navy);font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">v1.0.0</span>
       <span class="badge badge-navy">Current</span>
       <span style="font-size:12px;color:var(--text3);margin-left:4px">June 2026</span>
     </div>
@@ -2638,11 +2639,11 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
       <div class="changelog-entry" style="margin-top:20px">
         <div class="changelog-version">Design</div>
         <ul class="changelog-list">
-          <li>Clean professional UI — white surfaces, navy sidebar, DM Sans font</li>
+          <li>Clean professional UI — white surfaces, navy sidebar, Hanken Grotesk font</li>
           <li>BSMP logo embedded in sidebar with transparent background</li>
           <li>Lime green section icons</li>
           <li>Red brand accent on active navigation indicator</li>
-          <li>DM Mono monospace font for all numeric values</li>
+          <li>Hanken Grotesk font throughout</li>
         </ul>
       </div>
 
@@ -3185,7 +3186,7 @@ function renderArchive(){
     <tbody>${filtered.map(a=>`
       <tr>
         <td style="color:var(--text2);white-space:nowrap;font-size:12px">${a.printedLabel||a.date||''}</td>
-        <td style="font-weight:600;font-family:'DM Mono',monospace">${a.quoteno||'—'}</td>
+        <td style="font-weight:600;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">${a.quoteno||'—'}</td>
         <td>${a.customerName?`<span class="badge badge-navy">${a.customerName}</span>`:'—'}</td>
         <td><span class="badge ${kindColor[a.kind]||'badge-navy'}" style="font-size:10px">${kindLabel[a.kind]||'Quote'}</span></td>
         <td class="num" style="font-weight:600;color:var(--navy)">${fmt(a.total)}</td>
@@ -3589,7 +3590,7 @@ function addWeldRow(process='GTAW', joint='fillet', size='', length='', count='1
     <input class="weld-len" type="number" value="${length}" min="0" step="0.1" placeholder="0.0" onchange="calculate()">
     <input class="weld-count" type="number" value="${count}" min="1" step="1" onchange="calculate()">
     <select class="weld-pos" onchange="calculate()" style="font-size:13px">${posOpts}</select>
-    <span class="weld-readrow" style="font-size:11px;color:var(--text3);text-align:right;font-family:'DM Mono',monospace">—</span>
+    <span class="weld-readrow" style="font-size:11px;color:var(--text3);text-align:right;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">—</span>
     <button class="del-btn" onclick="document.getElementById('weld-row-${n}').remove();calculate()" title="Remove">×</button>`;
   document.getElementById('weld-rows').appendChild(d);
 }
@@ -5212,7 +5213,7 @@ function showRestoreModal(payload){
   const ar=(c.archived!=null?c.archived:backupArrayLen(d.bsmp_archive));
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:11000;display:flex;align-items:center;justify-content:center;padding:24px';
-  overlay.innerHTML='<div style="background:var(--surface);border-radius:14px;max-width:470px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:\'DM Sans\',system-ui,sans-serif">'
+  overlay.innerHTML='<div style="background:var(--surface);border-radius:14px;max-width:470px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:\'Hanken Grotesk\',system-ui,sans-serif">'
     +'<div style="font-size:17px;font-weight:700;color:var(--text);margin-bottom:4px">Restore backup</div>'
     +'<div style="font-size:12px;color:var(--text3);margin-bottom:14px">From '+when+'</div>'
     +'<div style="font-size:13px;color:var(--text2);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:16px;line-height:1.7">'
@@ -5715,7 +5716,7 @@ function renderHistory(){
           </div>
         </td>
         <td><span class="badge badge-navy">${q.customer}</span></td>
-        <td style="color:var(--text2);font-size:12px;font-family:'DM Mono',monospace">${q.material}</td>
+        <td style="color:var(--text2);font-size:12px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">${q.material}</td>
         <td class="num">${q.qty}</td>
         <td class="num" style="font-weight:600">${fmt(q.pricePerPart)}</td>
         <td class="num" style="font-weight:600;color:var(--navy)">${fmt(q.jobTotal)}</td>
@@ -5838,7 +5839,7 @@ function showClaudeReview(id){
   }
   const ov = document.createElement('div'); ov.id = 'claude-review-modal';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:11000;display:flex;align-items:center;justify-content:center;padding:16px';
-  ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:680px;width:100%;height:min(88vh,720px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:'DM Sans',system-ui,sans-serif">
+  ov.innerHTML = `<div style="background:#fff;border-radius:14px;max-width:680px;width:100%;height:min(88vh,720px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:'Hanken Grotesk',system-ui,sans-serif">
     <div style="flex:none;padding:18px 20px 12px;border-bottom:1px solid #e2e6ec">
       <div style="font-size:17px;font-weight:700;color:#0f172a">Claude’s decisions — ${qEsc(q.partNum)}${q.revision&&q.revision!=='—'?' Rev '+qEsc(q.revision):''}</div>
       <div style="font-size:12px;color:#8a93a5;margin-top:2px">${qEsc(q.customer)} · qty ${qEsc(q.qty)} · $${Number(q.pricePerPart||0).toFixed(2)}/part${when?' · built '+qEsc(when):''}</div>
@@ -7796,7 +7797,7 @@ function renderAsmPartSearch() {
         <div style="font-size:11px;color:var(--text2)">${h.customer||'—'} · ${h.material||'—'} · qty ${h.qty}</div>
       </div>
       <div style="text-align:right;flex-shrink:0">
-        <div style="font-size:13px;font-weight:600;font-family:'DM Mono',monospace">${fmt(h.pricePerPart)}/part</div>
+        <div style="font-size:13px;font-weight:600;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">${fmt(h.pricePerPart)}/part</div>
         <div style="font-size:11px;color:var(--text3)">${h.date||''}</div>
       </div>
     </div>`).join('');
@@ -7857,7 +7858,7 @@ function renderAsmParts() {
               onchange="updateAsmPartQpa('${p.instanceId}',this.value)">
           </td>
           <td class="num" style="font-size:12px">${fmt(p.costPerPart)}</td>
-          <td class="num" style="font-weight:600;font-family:'DM Mono',monospace">${fmt(p.pricePerPart)}</td>
+          <td class="num" style="font-weight:600;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">${fmt(p.pricePerPart)}</td>
           <td><button class="del-btn" onclick="removeAsmPart('${p.quoteId}')">×</button></td>
         </tr>`).join('')}
       </tbody>
@@ -8769,13 +8770,13 @@ function renderPriceIndex() {
         <td style="font-size:12px;color:var(--text2)">${qEsc(dt(p.emailDate||p.at))}</td>
         <td style="font-size:13px">${qEsc(p.familyLabel||matFam(p.family).label)}
           <div style="font-size:11px;color:var(--text3)" ${p.raw?`title="${qEsc(p.raw)}"`:''}>${kind?`<span style="color:var(--accent)">${qEsc(kind)}</span>${p.desc?' — ':''}`:''}${qEsc(p.desc||'')}</div></td>
-        <td style="font-size:12px;font-family:'DM Mono',monospace">${thk?qEsc(String(thk)):''}${thk&&p.gauge?' / ':''}${p.gauge?qEsc(p.gauge+' ga'):''}</td>
-        <td style="font-size:12px;font-family:'DM Mono',monospace">${qEsc(tube?tubeLabel(p):(p.size||'—'))}</td>
+        <td style="font-size:12px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">${thk?qEsc(String(thk)):''}${thk&&p.gauge?' / ':''}${p.gauge?qEsc(p.gauge+' ga'):''}</td>
+        <td style="font-size:12px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">${qEsc(tube?tubeLabel(p):(p.size||'—'))}</td>
         <td class="num" style="font-size:12px;color:var(--text2)">${p.qty?qEsc(fmtN(p.qty)+'+'):'—'}</td>
-        <td class="num" style="font-weight:600;font-family:'DM Mono',monospace">${money(p.price)}
+        <td class="num" style="font-weight:600;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">${money(p.price)}
           <div style="font-size:11px;color:var(--text3);font-weight:400">${qEsc(unit)}</div></td>
-        <td class="num" style="font-family:'DM Mono',monospace"${mathAttr}>${p.pricePerFt?money(p.pricePerFt):'—'}</td>
-        <td class="num" style="font-family:'DM Mono',monospace"${mathAttr}>${p.pricePerLb?money(p.pricePerLb):'—'}</td>
+        <td class="num" style="font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums"${mathAttr}>${p.pricePerFt?money(p.pricePerFt):'—'}</td>
+        <td class="num" style="font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums"${mathAttr}>${p.pricePerLb?money(p.pricePerLb):'—'}</td>
         <td><button class="btn btn-sm btn-danger" onclick="deletePriceItem('${qEsc(p.id)}')" title="Delete this price for everyone">×</button></td>
       </tr>`;
     }).join('')}
@@ -8927,8 +8928,8 @@ function renderHwBook(){
         <td style="font-size:13px">${qEsc(p.vendor||'—')}</td>
         <td style="font-size:12px;color:var(--text2)">${qEsc(dt(p.emailDate||p.at))}</td>
         <td class="num" style="font-size:12px;color:var(--text2)">${p.qty>1?qEsc(fmtN(p.qty)+'+'):'—'}</td>
-        <td class="num" style="font-size:12px;font-family:'DM Mono',monospace">$${(+p.price).toFixed(2)}<div style="font-size:11px;color:var(--text3)">${qEsc((HW_PERS.find(x=>x[0]===String(p.per))||HW_PERS[0])[1])}</div></td>
-        <td class="num" style="font-weight:600;font-family:'DM Mono',monospace${p.math?';cursor:help':''}"${p.math?` title="${qEsc(p.math)}"`:''}>${qEsc(hwMoney(p.priceEach))}</td>
+        <td class="num" style="font-size:12px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums">$${(+p.price).toFixed(2)}<div style="font-size:11px;color:var(--text3)">${qEsc((HW_PERS.find(x=>x[0]===String(p.per))||HW_PERS[0])[1])}</div></td>
+        <td class="num" style="font-weight:600;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums${p.math?';cursor:help':''}"${p.math?` title="${qEsc(p.math)}"`:''}>${qEsc(hwMoney(p.priceEach))}</td>
         <td><button class="btn btn-sm btn-danger" onclick="deleteHwPrice('${qEsc(p.id)}')" title="Delete this price for everyone">×</button></td>
       </tr>`).join('')}
     </tbody></table>`;
@@ -10184,7 +10185,7 @@ function openCombineForm(items, firstCust, applyMin, leadTime){
   const itemRows = items.map(itemRow).join('');
 
   overlay.innerHTML = `
-    <div style="background:#fff;border-radius:14px;max-width:640px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'DM Sans',system-ui,sans-serif;max-height:90vh;overflow:auto">
+    <div style="background:#fff;border-radius:14px;max-width:640px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'Hanken Grotesk',system-ui,sans-serif;max-height:90vh;overflow:auto">
       <div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:4px">Combined Quote — ${items.length} item${items.length!==1?'s':''}</div>
       <div style="font-size:13px;color:#64748b;margin-bottom:18px">Review the line items and customer details, then print or save as PDF.</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
@@ -10409,7 +10410,7 @@ function openCustomerQuoteModal(prefill){
   const overlay = document.createElement("div");
   overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto";
   overlay.innerHTML = `
-    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'DM Sans',system-ui,sans-serif">
+    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'Hanken Grotesk',system-ui,sans-serif">
       <div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:4px">Customer Quote Details</div>
       <div style="font-size:13px;color:#64748b;margin-bottom:18px">Fill in the customer-facing details, then print or save as PDF.</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -10606,7 +10607,7 @@ function printQtyBreaks(){
   const overlay = document.createElement("div");
   overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto";
   overlay.innerHTML = `
-    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'DM Sans',system-ui,sans-serif;max-height:90vh;overflow:auto">
+    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'Hanken Grotesk',system-ui,sans-serif;max-height:90vh;overflow:auto">
       <div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:4px">Quantity Price Schedule</div>
       <div style="font-size:13px;color:#64748b;margin-bottom:18px">A customer quote showing price per part at each quantity break.</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -10685,7 +10686,7 @@ function printAsmQtyBreaks(){
   const overlay = document.createElement("div");
   overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto";
   overlay.innerHTML = `
-    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'DM Sans',system-ui,sans-serif;max-height:90vh;overflow:auto">
+    <div style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,0.3);font-family:'Hanken Grotesk',system-ui,sans-serif;max-height:90vh;overflow:auto">
       <div style="font-size:18px;font-weight:700;color:#0f172a;margin-bottom:4px">Quantity Price Schedule</div>
       <div style="font-size:13px;color:#64748b;margin-bottom:18px">A customer quote showing price per assembly at each quantity break.</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -11167,7 +11168,7 @@ window.syncOptCards=function(){
 .qd-head { display: flex; align-items: center; gap: 6px; padding: 9px 10px; border-bottom: 1px solid var(--border);
   background: var(--surface); border-radius: var(--radius) var(--radius) 0 0; }
 .qd-title { font-weight: 700; font-size: 13px; color: var(--text); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.qd-price { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--navy, #1f2a44); background: var(--sky-light, #eef4ff);
+.qd-price { font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums; font-size: 12px; color: var(--navy, #1f2a44); background: var(--sky-light, #eef4ff);
   border: 1px solid var(--sky-mid, #c9dbff); border-radius: 20px; padding: 2px 9px; white-space: nowrap; }
 .qd-ic { border: 0; background: none; cursor: pointer; color: var(--text3); font-size: 17px; padding: 3px; border-radius: 6px; line-height: 1; }
 .qd-ic:hover { background: var(--cool-bg, #f1f3f6); color: var(--text); }

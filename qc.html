@@ -285,7 +285,7 @@ body.meas-open .fair-fs{padding-right:var(--measW,330px)}
 .dc-tblwrap{overflow-x:auto;border:1px solid var(--border)}
 table.tbl.dc-tbl{min-width:660px;font-size:12.5px}
 .dc-tbl td{vertical-align:top}
-.dc-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;max-width:190px}
+.dc-val{font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;font-size:12px;white-space:pre-wrap;word-break:break-word;max-width:190px}
 .dc-math{font-size:11px;color:var(--text3);font-variant-numeric:tabular-nums;margin-top:3px;white-space:normal;max-width:230px}
 .dc-row.dc-mismatch td{background:#fdf1f1}
 .dc-row.dc-missing_mine td{background:#fbf6ea}
@@ -373,7 +373,7 @@ table.tbl.dc-tbl{min-width:660px;font-size:12.5px}
 .dcv-pop-st{font-weight:800;font-size:11.5px;margin:4px 0 5px;display:flex;align-items:center;gap:4px}
 .dcv-pop-kv{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:baseline;margin-top:2px}
 .dcv-pop-kv>span{font-size:10.5px;font-weight:700;color:var(--text3);white-space:nowrap}
-.dcv-pop-kv code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;word-break:break-word}
+.dcv-pop-kv code{font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;font-size:11.5px;word-break:break-word}
 .dcv-pop-math{margin-top:5px;padding:4px 6px;background:var(--bg);font-size:11px;color:var(--text2);font-variant-numeric:tabular-nums}
 .dcv-pop-off{margin-top:5px;font-size:11px;font-weight:700;color:var(--green)}
 .dcv-pop-loc{margin-top:6px;font-size:10.5px;color:var(--text3);display:flex;gap:4px}
@@ -519,6 +519,7 @@ body:not(.fair-manual) .fair-manual-only{display:none}
 .qc-toast.ok{background:#2f7d55}
 body.role-operator .mgr-only{display:none!important}
 </style>
+<style>/* one font everywhere: form controls do not inherit it by default */button,input,select,textarea,optgroup{font-family:inherit}</style>
 </head>
 <body>
 
@@ -1251,7 +1252,7 @@ function viewSettings(){
     <div class="hint" style="margin-bottom:14px">${t('Shared with the Quote app on this computer — set it in either app and both use it. Saved in this browser only, so set it once on each computer or iPad that runs AI features.')}</div>
     <div style="font-size:12px;font-weight:700;margin-bottom:6px">★ ${t('Recommended: AI Proxy URL')}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <input class="in" id="qc-proxy-url" style="flex:1;min-width:220px;font-family:monospace;font-size:12px" placeholder="https://bsmp-ai-proxy.yourname.workers.dev" value="${esc(getProxyUrl())}">
+      <input class="in" id="qc-proxy-url" style="flex:1;min-width:220px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;font-size:12px" placeholder="https://bsmp-ai-proxy.yourname.workers.dev" value="${esc(getProxyUrl())}">
       <button class="btn primary" onclick="qcSaveProxy()">${t('Save URL')}</button>
       <button class="btn" onclick="qcTestProxy()">${t('Test')}</button>
     </div>

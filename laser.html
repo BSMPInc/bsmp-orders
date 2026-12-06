@@ -19,7 +19,7 @@
   --amber:#9a6212; --amber-soft:#f6efdf; --blue:#2c5d86; --blue-soft:#e9eff5;
   --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
   --rail:64px; --sb:224px; --dock-h:64px; --radius:0;
-  --mono:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Hanken Grotesk',sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -213,6 +213,7 @@ body.lz-open #lz-drawer{display:flex}
 .lz-toast.err{background:var(--spark)}
 .lz-toast.ok{background:#2f7d55}
 </style>
+<style>/* one font everywhere: form controls do not inherit it by default */button,input,select,textarea,optgroup{font-family:inherit}</style>
 </head>
 
 <body>

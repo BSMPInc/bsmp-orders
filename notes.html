@@ -166,7 +166,7 @@ label.fl{display:block;font-size:11px;font-weight:700;letter-spacing:.02em;text-
 .ed-body h1{font-size:27px;font-weight:800;line-height:1.2;margin:0 0 6px;letter-spacing:-.015em}
 .ed-body h2{font-size:21px;font-weight:800;line-height:1.25;margin:10px 0 3px}
 .ed-body h3{font-size:17px;font-weight:700;line-height:1.3;margin:8px 0 2px}
-.ed-body pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;background:var(--bg);border:1px solid var(--border);padding:8px 10px;margin:4px 0;white-space:pre-wrap;border-radius:6px}
+.ed-body pre{font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums;font-size:14px;background:var(--bg);border:1px solid var(--border);padding:8px 10px;margin:4px 0;white-space:pre-wrap;border-radius:6px}
 .ed-body ul,.ed-body ol{margin:2px 0;padding-left:28px}
 .ed-body li{margin:1px 0}
 .ed-body ul.dashed{list-style:none}
@@ -193,7 +193,7 @@ label.fl{display:block;font-size:11px;font-weight:700;letter-spacing:.02em;text-
 .aa-styles .s-head{font-size:16px;font-weight:800}
 .aa-styles .s-sub{font-size:14px;font-weight:700}
 .aa-styles .s-body{font-size:14px}
-.aa-styles .s-mono{font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.aa-styles .s-mono{font-size:13px;font-family:'Hanken Grotesk',sans-serif;font-variant-numeric:tabular-nums}
 .aa-grp{display:flex;background:var(--bg);border:1px solid var(--border);border-radius:9px;overflow:hidden}
 .aa-grp button{width:40px;height:34px;border:none;background:none;cursor:pointer;color:var(--text);font:inherit;font-size:16px;display:flex;align-items:center;justify-content:center}
 .aa-grp button+button{border-left:1px solid var(--border)}
@@ -256,6 +256,7 @@ label.fl{display:block;font-size:11px;font-weight:700;letter-spacing:.02em;text-
 .nt-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .nt-toast.err{background:var(--spark);color:#fff}
 .nt-toast.ok{background:#2f7d55;color:#fff}
+/* one font everywhere: form controls do not inherit it by default */button,input,select,textarea,optgroup{font-family:inherit}
 </style>
 
 <body>
@@ -536,7 +537,7 @@ function buildEditor(){
       </div>
       <div class="aa-grp">
         <button data-cmd="bold" title="Bold" ${keep}onclick="ntFmt('bold')"><b>B</b></button>
-        <button data-cmd="italic" title="Italic" ${keep}onclick="ntFmt('italic')"><i style="font-family:Georgia,serif">I</i></button>
+        <button data-cmd="italic" title="Italic" ${keep}onclick="ntFmt('italic')"><i>I</i></button>
         <button data-cmd="underline" title="Underline" ${keep}onclick="ntFmt('underline')"><u>U</u></button>
         <button data-cmd="strikeThrough" title="Strikethrough" ${keep}onclick="ntFmt('strikeThrough')"><s>S</s></button>
       </div>
