@@ -579,6 +579,32 @@ tr:hover .del-btn{opacity:1}
 .smc-write input{flex:1;min-width:0;font:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--border2);outline:none}
 .smc-write input:focus{border-color:var(--accent)}
 @media (max-width:560px){ .smc-facts{grid-template-columns:repeat(2,minmax(0,1fr))} .smc-f:nth-child(2n){border-right:none} .smc-f:nth-last-child(-n+4){border-bottom:1px solid var(--border)} .smc-step{grid-template-columns:16px 96px minmax(0,1fr)} .smc-write{flex-wrap:wrap} }
+.qe-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.emp-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border2)}
+.emp-head .emp-name{font-size:19px;font-weight:800;line-height:1.15}
+.emp-head .emp-sub{font-size:12px;color:var(--text2)}
+.emp-body{overflow-y:auto;flex:1 1 auto;min-height:0;padding:10px 14px;background:var(--bg)}
+.emp-cols{display:flex;justify-content:flex-end;gap:0;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);padding:0 10px 4px}
+.emp-cols span{width:64px;text-align:center}.emp-cols span.w{width:150px}
+.emp-row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border2);padding:8px 10px;margin-bottom:6px}
+.emp-row.wait{opacity:.72}
+.emp-row.drag{opacity:.4}.emp-row.over{border-top:3px solid var(--accent)}
+.emp-ord{display:flex;flex-direction:column;align-items:center;gap:1px;flex:none;cursor:grab}
+.emp-ord b{font-size:15px;font-weight:800;color:var(--accent);line-height:1.2}
+.emp-ord button{border:1px solid var(--border2);background:#fff;width:26px;height:20px;line-height:0;cursor:pointer;color:var(--text2);font-size:13px;padding:0}
+.emp-ord button:disabled{opacity:.3;cursor:default}
+.emp-info{flex:1;min-width:0}
+.emp-info .qb-cust{font-size:13px}
+.emp-wait{font-size:11px;color:var(--text3);margin-left:6px}
+.emp-prog{width:150px;flex:none;display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2)}
+.emp-prog .q-qty{width:56px}
+.emp-tick{width:64px;flex:none;display:flex;justify-content:center}
+.emp-tick input{width:19px;height:19px;accent-color:var(--accent);cursor:pointer}
+.emp-none{padding:30px 10px;text-align:center;color:var(--text2);font-size:13px}
+.emp-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--border2)}
+.emp-foot label{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.emp-foot input[type=date]{font:inherit;padding:6px 8px;border:1px solid var(--border2)}
+@media (max-width:640px){ .emp-row{flex-wrap:wrap} .emp-info{flex-basis:calc(100% - 50px)} .emp-cols{display:none} .emp-prog{margin-left:40px} .emp-tick{width:auto} .emp-tick::before{content:attr(data-l);font-size:10px;color:var(--text3);margin-right:5px;text-transform:uppercase;font-weight:700} }
 .ts-pick.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .ts-h{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}
 .ts-sub{font-size:12.5px;color:var(--text2);margin:4px 0 14px}
@@ -1992,6 +2018,7 @@ body.sb-hidden .topbar{padding-left:24px}
       <span class="qv-help" id="qv-help">Tap a card to see the drawing and check off operations.</span>
       <button class="btn sm mgr-only" id="qb-add-btn" type="button" style="margin-left:auto" onclick="window._qbAddOpen()"><i class="ti ti-plus"></i> Add jobs to board</button>
     </div>
+    <div id="qe-bar"></div>
     <div id="qb-wrap"></div>
     <div id="ql-wrap">
     <div id="queue-tabs" class="queue-tabs"></div>
@@ -2791,6 +2818,19 @@ body.sb-hidden .topbar{padding-left:24px}
 .sn-msg.empty{color:var(--text3);font-style:italic}
 .sn-by{font-size:10.5px;color:var(--text3);margin-top:1px}
 </style>
+<!-- Employee list pop-up (Work Queues): sort a person's jobs, mark progress, pick what prints -->
+<div class="modal-bg" id="emp-modal" style="display:none;align-items:center;justify-content:center;z-index:65" onclick="if(event.target===this)window._empClose()">
+  <div class="modal emp" style="max-width:880px;width:96vw;padding:0;display:flex;flex-direction:column;max-height:92vh">
+    <div id="emp-head" class="emp-head"></div>
+    <div id="emp-body" class="emp-body"></div>
+    <div class="emp-foot">
+      <label>Sheet date <input type="date" id="emp-date"></label>
+      <span id="emp-msg" class="ts-msg" style="margin:0;flex:1"></span>
+      <button class="btn" onclick="window._empClose()">Close</button>
+      <button class="btn primary" onclick="window._empPrint()"><i class="ti ti-printer"></i> Print sheet</button>
+    </div>
+  </div>
+</div>
 <!-- Employee task sheets: print dialog (Today page) -->
 <div class="modal-bg" id="ts-modal" style="display:none;align-items:center;justify-content:center;z-index:72" onclick="if(event.target===this)window._tsClose()">
   <div class="modal ts-dlg" style="max-width:430px;width:94vw">
@@ -8286,6 +8326,7 @@ function renderOfficeQueue(officeOrders, name){
 }
 function renderQueues(){
   qbApplyView();
+  renderEmpBar();
   if(_queueView==='board'){ renderQueueBoard(); return; }
   if(_qbOpenId) renderQbDialog();
   const tabsEl=document.getElementById('queue-tabs'); if(!tabsEl) return;
@@ -9191,6 +9232,98 @@ function renderDispatch(){
   }).join('');
   renderDailyBrief(); renderTeamLoad();
 }
+// ── Employee list pop-up (Work Queues) ─────────────────────────────────────────
+// One window per employee: every open step assigned to them, one row per job. A manager
+// sorts the rows (step.seq), types progress, ticks the few that go on the printed sheet
+// (step.sheet) and which drawings print with it, then prints that employee's sheet.
+let _empId=null, _empList=[], _empDrawSel=new Set(), _empDragI=null;
+function empItems(pid){
+  const out=[];
+  orders.filter(r=>!r.archived && !['Completed','Invoiced'].includes(r.status)).forEach(r=>{
+    const ord=enabledOrdered(ensureSchedule(r)), cur=ord.find(s=>!s.done);
+    ord.forEach(s=>{ if(s.done || s.assignee!==pid) return;
+      out.push({r, step:s, ext:isExternal(s.name), hold:holdActive(r, s.name), ready:s===cur, cur}); });
+  });
+  return out.sort(empCmp);
+}
+function empCmp(a,b){
+  const sa=typeof a.step.seq==='number'?a.step.seq:1e9, sb=typeof b.step.seq==='number'?b.step.seq:1e9;
+  return (sa-sb) || ((a.ready?0:1)-(b.ready?0:1)) || (_dispDue(a.r)-_dispDue(b.r));
+}
+function renderEmpBar(){
+  const el=document.getElementById('qe-bar'); if(!el) return;
+  if(userRole==='operator' || !team.length){ el.innerHTML=''; return; }
+  const n={};
+  orders.forEach(r=>{ if(r.archived || ['Completed','Invoiced'].includes(r.status)) return;
+    (r.schedule&&r.schedule.steps||[]).forEach(s=>{ if(s.enabled && !s.done && s.assignee) n[s.assignee]=(n[s.assignee]||0)+1; }); });
+  el.innerHTML=`<div class="qe-bar"><span class="q-pb-label">Employee lists</span>${team.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''))
+    .map(pp=>`<button class="q-pchip" title="Open ${esc2(pp.name)}'s list: sort it, mark progress, print the task sheet" onclick="window._empOpen('${pp.id}')"><span class="pc-dot sm" style="background:${sigColor(pp)}">${personInitials(pp.name)}</span>${esc2(pp.name)}${n[pp.id]?`<span class="q-pchip-n">${n[pp.id]}</span>`:''}</button>`).join('')}</div>`;
+  if(_empId){ const a=document.activeElement; if(!(a && a.closest && a.closest('#emp-modal') && /^(INPUT|SELECT)$/.test(a.tagName) && a.type!=='checkbox')) empRender(); }
+}
+function empRender(){
+  const p=personById(_empId); if(!p){ window._empClose(); return; }
+  _empList=empItems(_empId);
+  const onSheet=_empList.filter(it=>it.step.sheet).length;
+  document.getElementById('emp-head').innerHTML=`<span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
+    <div style="flex:1;min-width:0"><div class="emp-name">${esc2(p.name)}</div><div class="emp-sub">${_empList.length} job${_empList.length!==1?'s':''} assigned · <b>${onSheet}</b> on the printed sheet</div></div>
+    <button class="btn sm" onclick="window._empClose()" title="Close"><i class="ti ti-x"></i></button>`;
+  const body=document.getElementById('emp-body');
+  if(!_empList.length){ body.innerHTML=`<div class="emp-none">Nothing is assigned to ${esc2(p.name)} right now. Assign steps on the order card.</div>`; return; }
+  body.innerHTML=`<div class="emp-cols"><span class="w">Progress</span><span>Print</span><span>Drawing</span></div>`+_empList.map((it,i)=>{
+    const {r, step, ext, hold, ready, cur}=it, col=PROCESS_COLORS[step.name]||'#888';
+    const over=r.due && new Date(r.due+'T00:00:00')<new Date(new Date().toDateString());
+    const wait = hold ? 'on hold' : (!ready && cur ? 'waiting on '+shortProc(cur.name) : '');
+    const hasDraw=!!(r.drawing&&r.drawing.url);
+    const prog = ext
+      ? `<span><i class="ti ti-truck-delivery"></i> Outside</span>`
+      : `<button class="q-check" title="Mark this step complete" onclick="window._empDone(${i},event)"><i class="ti ti-circle" style="font-size:22px;color:var(--border2)"></i></button>
+         <input type="number" inputmode="numeric" min="0" placeholder="0" value="${step.qtyDone??''}" class="q-qty" aria-label="Parts completed" onchange="window._empQty(${i},this.value)"> / ${esc2(r.qty||'—')}`;
+    return `<div class="emp-row${ready&&!hold?'':' wait'}" data-i="${i}" draggable="true" ondragstart="window._empDrag(${i},event)" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="window._empDrop(${i},event)" ondragend="window._empDragEnd()">
+      <div class="emp-ord" title="Drag to reorder"><button title="Move up" ${i===0?'disabled':''} onclick="window._empMove(${i},-1)"><i class="ti ti-chevron-up"></i></button><b>${i+1}</b><button title="Move down" ${i===_empList.length-1?'disabled':''} onclick="window._empMove(${i},1)"><i class="ti ti-chevron-down"></i></button></div>
+      ${qbThumbHtml(r,'xs')}
+      <div class="emp-info">
+        <div class="qb-cust" title="${esc2(r.customer||'')}">${esc2(r.customer||'—')}</div>
+        <div class="qb-part">${r.part?`<b>${esc2(r.part)}</b>`:''}${r.part&&r.desc?' · ':''}${esc2(r.desc||'')}</div>
+        <div class="qb-meta">${r.job?`<span>Job ${esc2(r.job)}</span>`:''}<span>Qty ${r.qty||'—'}</span><span class="${over?'over':''}">Due ${r.due?fmtDate(r.due):'—'}</span></div>
+        <div><span class="qb-step" style="color:${col}">${procIcon(step.name,14)}${esc2(shortProc(step.name))}</span>${wait?`<span class="emp-wait">${esc2(wait)}</span>`:''}</div>
+      </div>
+      <div class="emp-prog">${prog}</div>
+      <label class="emp-tick" data-l="Print" title="Put this job on the printed task sheet"><input type="checkbox" ${step.sheet?'checked':''} onchange="window._empSheet(${i})"></label>
+      <label class="emp-tick" data-l="Drawing" title="${hasDraw?'Print the drawing with the sheet':'No drawing attached'}"><input type="checkbox" ${hasDraw&&step.sheet?'':'disabled'} ${hasDraw&&step.sheet&&_empDrawSel.has(r.id)?'checked':''} onchange="window._empDraw(${i})"></label>
+    </div>`; }).join('');
+}
+window._empOpen=(pid)=>{
+  _empId=pid; _empDrawSel=new Set();
+  let d=new Date(); do{ d=addDays(d,1); }while(isWeekend(d));
+  document.getElementById('emp-date').value=tsLocalISO(d);
+  document.getElementById('emp-msg').textContent='';
+  document.getElementById('emp-modal').style.display='flex';
+  empRender();
+};
+window._empClose=()=>{ _empId=null; document.getElementById('emp-modal').style.display='none'; };
+function empReorder(from, to){
+  if(from===to || from<0 || to<0 || from>=_empList.length || to>=_empList.length) return;
+  const arr=_empList.slice(), [m]=arr.splice(from,1); arr.splice(to,0,m);
+  arr.forEach((it,i)=>{ it.step.seq=i; });
+  saveDB(); empRender();
+}
+window._empMove=(i,dir)=>empReorder(i, i+dir);
+window._empDrag=(i,e)=>{ _empDragI=i; try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', String(i)); }catch(x){} e.currentTarget.classList.add('drag'); };
+window._empDrop=(i,e)=>{ e.preventDefault(); const from=_empDragI; _empDragI=null; if(from!=null) empReorder(from, i); };
+window._empDragEnd=()=>{ _empDragI=null; document.querySelectorAll('#emp-body .emp-row').forEach(x=>x.classList.remove('drag','over')); };
+window._empSheet=(i)=>{ const it=_empList[i]; if(!it) return; if(it.step.sheet){ delete it.step.sheet; _empDrawSel.delete(it.r.id); } else it.step.sheet=true; saveDB(); empRender(); };
+window._empDraw=(i)=>{ const it=_empList[i]; if(!it) return; if(_empDrawSel.has(it.r.id)) _empDrawSel.delete(it.r.id); else _empDrawSel.add(it.r.id); };
+window._empQty=(i,v)=>{ const it=_empList[i]; if(it) window._stepQty(it.r.id, it.step.name, v); };
+window._empDone=(i,e)=>{ const it=_empList[i]; if(it) window._toggleStepDone(it.r.id, it.step.name, e); };
+window._empPrint=async()=>{
+  const msg=document.getElementById('emp-msg');
+  const items=_empList.filter(it=>it.step.sheet);
+  if(!items.length){ msg.textContent='Tick Print on the jobs you want on the sheet.'; return; }
+  msg.textContent='';
+  const w=window.open('','_blank'); if(!w){ msg.textContent='Allow pop-ups to print the task sheet.'; return; }
+  const dateISO=document.getElementById('emp-date').value||tsLocalISO(new Date());
+  await tsPrintCore(items, dateISO, it=>_empDrawSel.has(it.r.id), w, empCmp);
+};
 // ── Employee task sheets (Today page) ──────────────────────────────────────────
 // Every ready task stays listed in the app; a manager ticks the few that go on paper
 // (step.sheet), then prints one page per employee for the 7:00 am meeting. Each line has
@@ -9245,10 +9378,14 @@ window._tsPrint=async()=>{
   const items=tsItems(which);
   if(!items.length){ msg.textContent = which==='picked' ? 'No tasks are ticked yet. Tick the printer button on the tasks you want on paper.' : 'There are no ready tasks to print.'; return; }
   const w=window.open('','_blank'); if(!w){ msg.textContent='Allow pop-ups to print the task sheets.'; return; }
+  await tsPrintCore(items, dateISO, ()=>withDraw, w);
+  window._tsClose();
+};
+async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
   w.document.write('<p style="font-family:sans-serif;padding:24px">Preparing the task sheets…</p>');
   const groups=new Map();
   items.forEach(it=>{ const k=dispGroupKey(it); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(it); });
-  groups.forEach(arr=>arr.sort(dispDayCmp));
+  groups.forEach(arr=>arr.sort(sortFn||dispDayCmp));
   const keys=[...groups.keys()].sort((a,b)=>{ if(a==='__none__') return 1; if(b==='__none__') return -1; return (personById(a)?.name||'').localeCompare(personById(b)?.name||''); });
   const dateLong=new Date(dateISO+'T00:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   const drawCache=new Map();
@@ -9270,9 +9407,10 @@ window._tsPrint=async()=>{
       <div class="iss"><span>Issues to raise / notes for the office</span></div>
       <div class="ft">Work the list top to bottom. Write the quantity completed on each line and cross the task off when it is done.</div>
     </section>`);
-    if(withDraw){
+    {
       const seen=new Set();
       for(const it of arr){
+        if(!wantDraw(it)) continue;
         const d=it.r.drawing; if(!d||!d.url||seen.has(d.url)) continue; seen.add(d.url);
         if(!drawCache.has(d.url)) drawCache.set(d.url, await tsDrawingImages(d));
         if(!drawCache.get(d.url).length) pages.push(`<section class="draw"><div class="dcap"><b>${esc2(name)}</b> · Job ${esc2(it.r.job||'—')} · ${esc2(it.r.part||'')}</div><p style="text-align:left;font-size:13px">This drawing could not be added to the sheet. Print it from the order card.</p></section>`);
@@ -9302,8 +9440,7 @@ window._tsPrint=async()=>{
     </style></head><body>${pages.join('')}
     <script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script></body></html>`;
   w.document.open(); w.document.write(doc); w.document.close();
-  window._tsClose();
-};
+}
 // Collapsed people on the Today board — remembered per device across re-renders.
 // Operators: their own list first and open; everyone else's starts collapsed
 // (_dispOpened remembers the ones they chose to open).
