@@ -2016,7 +2016,8 @@ body.sb-hidden .topbar{padding-left:24px}
         <button id="qv-list" type="button" onclick="setQueueView('list')"><i class="ti ti-list"></i> List</button>
       </div>
       <span class="qv-help" id="qv-help">Tap a card to see the drawing and check off operations.</span>
-      <button class="btn sm mgr-only" id="qb-add-btn" type="button" style="margin-left:auto" onclick="window._qbAddOpen()"><i class="ti ti-plus"></i> Add jobs to board</button>
+      <button class="btn sm mgr-only" type="button" style="margin-left:auto" title="Print a blank meeting sheet to write the plan on" onclick="window._planOpen()"><i class="ti ti-clipboard-list"></i> Meeting sheet</button>
+      <button class="btn sm mgr-only" id="qb-add-btn" type="button" onclick="window._qbAddOpen()"><i class="ti ti-plus"></i> Add jobs to board</button>
     </div>
     <div id="qe-bar"></div>
     <div id="qb-wrap"></div>
@@ -2818,6 +2819,20 @@ body.sb-hidden .topbar{padding-left:24px}
 .sn-msg.empty{color:var(--text3);font-style:italic}
 .sn-by{font-size:10.5px;color:var(--text3);margin-top:1px}
 </style>
+<!-- Meeting sheet: print dialog (Work Queues) -->
+<div class="modal-bg" id="plan-modal" style="display:none;align-items:center;justify-content:center;z-index:72" onclick="if(event.target===this)window._planClose()">
+  <div class="modal ts-dlg" style="max-width:430px;width:94vw">
+    <div class="ts-h"><i class="ti ti-clipboard-list"></i> Meeting sheet</div>
+    <div class="ts-sub">A one-page form to write the plan on by hand and keep the meeting on track.</div>
+    <label class="ts-opt"><input type="radio" name="plan-kind" value="week" checked> Weekly planning (Friday or Saturday)</label>
+    <label class="ts-opt"><input type="radio" name="plan-kind" value="day"> Daily afternoon review</label>
+    <div id="plan-msg" class="ts-msg"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn" onclick="window._planClose()">Cancel</button>
+      <button class="btn primary" onclick="window._planPrint()"><i class="ti ti-printer"></i> Print</button>
+    </div>
+  </div>
+</div>
 <!-- Employee list pop-up (Work Queues): sort a person's jobs, mark progress, pick what prints -->
 <div class="modal-bg" id="emp-modal" style="display:none;align-items:center;justify-content:center;z-index:65" onclick="if(event.target===this)window._empClose()">
   <div class="modal emp" style="max-width:880px;width:96vw;padding:0;display:flex;flex-direction:column;max-height:92vh">
@@ -9232,6 +9247,64 @@ function renderDispatch(){
   }).join('');
   renderDailyBrief(); renderTeamLoad();
 }
+// ── Meeting sheet (Work Queues) ────────────────────────────────────────────────
+// A one-page form to WRITE on, not a report: it gives the weekly planning talk and the
+// daily afternoon review a fixed agenda. Only a small line of numbers comes from the app.
+window._planOpen=()=>{ document.getElementById('plan-msg').textContent=''; document.getElementById('plan-modal').style.display='flex'; };
+window._planClose=()=>{ document.getElementById('plan-modal').style.display='none'; };
+window._planPrint=()=>{
+  const kind=(document.querySelector('input[name="plan-kind"]:checked')||{}).value||'week';
+  const w=window.open('','_blank'); if(!w){ document.getElementById('plan-msg').textContent='Allow pop-ups to print the meeting sheet.'; return; }
+  const t0=new Date(new Date().toDateString()).getTime(), DAY=864e5;
+  const live=orders.filter(r=>!r.archived && !['Completed','Invoiced'].includes(r.status));
+  const dueT=r=>r.due?new Date(r.due+'T00:00:00').getTime():null;
+  const late=live.filter(r=>dueT(r)!=null && dueT(r)<t0).length, wk=live.filter(r=>dueT(r)!=null && dueT(r)>=t0 && dueT(r)<t0+7*DAY).length;
+  const people=team.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(pp=>esc2((pp.name||'').split(' ')[0]));
+  const dateStr=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  // a ruled table: heads = [[label, width%], …], n blank rows; pre = text for the first column
+  const grid=(heads, n, pre)=>`<table><thead><tr>${heads.map(h=>`<th style="width:${h[1]}%">${h[0]}</th>`).join('')}</tr></thead><tbody>${Array.from({length:n},(_,i)=>`<tr>${heads.map((h,c)=>`<td>${c===0&&pre?(pre[i]||''):''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const sec=(num, title, hint, body)=>`<div class="sec"><div class="bar"><b>${num}</b>${title}<span>${hint||''}</span></div>${body}</div>`;
+  const numbers=`<div class="nums"><span><b>${live.length}</b> open orders</span><span><b>${late}</b> late</span><span><b>${wk}</b> due in the next 7 days</span><span class="blank">Shipped last week: ______</span><span class="blank">Invoiced last week: $________</span></div>`;
+  const week = numbers
+    + sec(1,'Last week','What did not get finished, and the one reason why', grid([['Job',14],['What happened',56],['Carry to',30]],2))
+    + sec(2,'Focus jobs for this week','Pick them together. Rank 1 is first.', grid([['Rank',7],['Job',12],['Customer / part',35],['Why now',22],['Who',12],['Done by',12]],8,['1','2','3','4','5','6','7','8']))
+    + sec(3,'Blocked','Each line leaves with an owner and a date', grid([['Job',14],['Waiting on',46],['Owner',18],['By when',22]],3))
+    + sec(4,'Buy and send out this week','Material, hardware, outside processes', grid([['Job',14],['Item / vendor',46],['Order by',18],['Need by',22]],3))
+    + sec(5,'Customer pushes','Decide here, not on the floor', grid([['Customer / job',34],['Asking for',36],['Decision',30]],2))
+    + sec(6,'Monday and Tuesday','First jobs for each person', grid([['Employee',18],['Monday',41],['Tuesday',41]],Math.max(4,Math.min(7,people.length)),people));
+  const day = numbers.replace(/<span class="blank">.*<\/span>/,'')
+    + sec(1,'Today','What got done. Mark it in the app as you go.', grid([['Employee',18],['Jobs finished / quantity done',52],['Not finished, and why',30]],Math.max(4,Math.min(7,people.length)),people))
+    + sec(2,'Issues from the floor','Raised at 7:00 am or during the day', grid([['Issue',52],['Owner',20],['By when',28]],4))
+    + sec(3,'Customer pushes','Decide here, not on the floor', grid([['Customer / job',34],['Asking for',36],['Decision',30]],3))
+    + sec(4,'Tomorrow','Set each list in the app, then print the task sheets', grid([['Employee',18],['First job',41],['Then',41]],Math.max(4,Math.min(7,people.length)),people))
+    + sec(5,'Tell the shop at 7:00 am','', `<div class="box"></div>`);
+  const title = kind==='week' ? 'Weekly planning' : 'Daily review';
+  const doc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title} — ${esc2(dateStr)}</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap">
+    <style>@page{size:letter portrait;margin:0.4in}
+    *{box-sizing:border-box} body{font-family:'Hanken Grotesk',Arial,sans-serif;color:#111;margin:0;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .hd{display:flex;align-items:flex-end;border-bottom:3px solid #6a1f2e;padding-bottom:6px}
+    .wm{flex:1;font-size:22px;font-weight:800;letter-spacing:1px}.wm small{display:block;font-size:9px;font-weight:600;letter-spacing:2px;color:#444}
+    .t1{font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#6a1f2e;text-align:right}.t2{font-size:11px;color:#444;text-align:right}
+    .meta{display:flex;gap:18px;font-size:11px;margin:8px 0 6px}.meta span{flex:1;border-bottom:1px solid #222;padding-bottom:2px;color:#555}
+    .nums{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:11px;background:#efece2;border:1px solid #222;padding:5px 8px}.nums b{font-weight:800}.nums .blank{color:#333}
+    .sec{margin-top:${kind==='week'?'6px':'8px'};page-break-inside:avoid}
+    .bar{display:flex;align-items:baseline;gap:8px;background:#6a1f2e;color:#fff;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px}
+    .bar b{font-weight:800}.bar span{margin-left:auto;font-weight:400;font-size:9.5px;letter-spacing:0;text-transform:none;opacity:.9}
+    table{width:100%;border-collapse:collapse;table-layout:fixed}
+    th{border:1px solid #222;border-top:0;background:#f4f2ea;padding:2px 6px;text-align:left;font-size:8px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#333}
+    td{border:1px solid #222;height:${kind==='week'?'0.24in':'0.275in'};padding:2px 6px;font-size:11px;font-weight:700;vertical-align:middle}
+    .box{border:1px solid #222;border-top:0;height:0.65in}
+    .ft{display:flex;gap:24px;font-size:10px;color:#555;margin-top:8px}.ft span{flex:1;border-top:1px solid #222;padding-top:2px}
+    </style></head><body>
+    <div class="hd"><div class="wm">BERT'S<small>SHEET METAL PRODUCTS INC.</small></div><div><div class="t1">${title}</div><div class="t2">Printed ${esc2(dateStr)}</div></div></div>
+    <div class="meta"><span>${kind==='week'?'Week of':'Date'}</span><span>Present</span></div>
+    ${kind==='week'?week:day}
+    <div class="ft"><span>Edgar</span><span>Bert</span></div>
+    <script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script></body></html>`;
+  w.document.open(); w.document.write(doc); w.document.close();
+  window._planClose();
+};
 // ── Employee list pop-up (Work Queues) ─────────────────────────────────────────
 // One window per employee: every open step assigned to them, one row per job. A manager
 // sorts the rows (step.seq), types progress, ticks the few that go on the printed sheet
