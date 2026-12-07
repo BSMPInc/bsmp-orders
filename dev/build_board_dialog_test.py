@@ -8,14 +8,15 @@ today = datetime.date.today()
 d = lambda n: (today + datetime.timedelta(days=n)).isoformat()
 def steps(*xs):
     return {'steps': [dict({'name': n, 'enabled': True, 'duration': 1, 'start': ''}, **kw) for n, kw in xs]}
+DRAW = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 160'%3E%3Crect width='220' height='160' fill='white'/%3E%3Cpath d='M30 120V40h110l40 40v40z' fill='none' stroke='black' stroke-width='2'/%3E%3Ccircle cx='70' cy='80' r='12' fill='none' stroke='black'/%3E%3C/svg%3E"
 orders = [
- {'id':'o1','customer':'Absolute Mfg','po':'11207','job':'J-1001','part':'AB-4417-01','desc':'Bracket, 3 bend','qty':250,'cost':6.4,'due':d(4),'ordered':d(-6),'status':'In Production',
+ {'id':'o1','customer':'Absolute Mfg','po':'11207','job':'J-1001','part':'AB-4417-01','drawing':{'url':DRAW,'name':'AB-4417-01.png','ctype':'image/svg+xml'},'desc':'Bracket, 3 bend','qty':250,'cost':6.4,'due':d(4),'ordered':d(-6),'status':'In Production',
   'schedule':steps(('Laser',{'done':True,'assignee':'p1'}),('Form',{'assignee':'p2','sheet':True,'qtyDone':40}),('Weld',{'assignee':'p3'}))},
  {'id':'o2','customer':'Absolute Mfg','po':'11207','job':'J-1002','part':'AB-4417-02','desc':'Cover plate','qty':250,'cost':3.1,'due':d(4),'ordered':d(-6),'status':'In Production',
   'schedule':steps(('Laser',{'assignee':'p1','sheet':True}),('Form',{}))},
  {'id':'o3','customer':'Dynamo','po':'DA-88213','job':'J-1003','part':'DA1840425','desc':'Striker fork','qty':50,'cost':75,'due':d(-2),'ordered':d(-12),'status':'In Production',
   'schedule':steps(('Laser',{'assignee':'p1'}),('Form',{'assignee':'p2'}))},
- {'id':'o4','customer':'NBS','po':'','job':'J-1004','part':'H314','desc':'Spring clip','qty':100,'cost':8.4,'due':d(9),'ordered':d(-1),'status':'Confirmed',
+ {'id':'o4','customer':'NBS','po':'','job':'J-1004','part':'H314','drawing':{'url':DRAW,'name':'H314.png','ctype':'image/svg+xml'},'desc':'Spring clip','qty':100,'cost':8.4,'due':d(9),'ordered':d(-1),'status':'Confirmed',
   'schedule':steps(('Laser',{}),('Form',{'assignee':'p2','sheet':True}))},
 ]
 team = {'p1':{'id':'p1','name':'Carlos','processes':['Laser']},'p2':{'id':'p2','name':'Miguel','processes':['Form']},
