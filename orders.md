@@ -139,6 +139,10 @@ through, and have the decisions land on per-employee task sheets in Work Queues.
   "N more assigned" row. Row click opens the job card dialog (`_qbOpen`). Print (one person)
   and Print all sheets go through `tsPrintCore` (`_qpPrint`), dated the next working day.
   Order button opens the existing employee pop-up (`_empOpen`) for sorting and drawings.
+- **Move up/down** (`_qpMove`, arrows in the # cell, managers): order on an employee sheet is
+  `step.eseq`. NOT `step.seq`: that is the step's run order inside its job (`enabledOrdered`,
+  `_moveStep`). The employee pop-up wrote `step.seq` from 2026-12-05 to 2026-12-07, which could
+  reorder a job's steps; fixed to `eseq` the same day.
 - Test harness: `dev/build_board_dialog_test.py` writes `_bodtest.html`, the whole app on
   fake data with Firebase stubbed (no live reads or writes). Delete the html when done.
 

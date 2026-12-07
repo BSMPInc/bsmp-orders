@@ -613,6 +613,11 @@ tr:hover .del-btn{opacity:1}
 .qp-tb tr.more td{font-size:12px;font-weight:700;color:var(--text2);background:var(--bg);padding:7px 10px}
 .qp-prog{display:inline-flex;align-items:center;gap:2px}.qp-prog .q-qty{width:58px}
 .qp-out{font-size:12px;color:var(--text2)}
+.qp-ord{display:inline-flex;flex-direction:column;align-items:center;gap:1px}
+.qp-ord b{font-size:15px;font-weight:800;color:var(--accent);line-height:1.15;min-height:0}
+.qp-ord button{border:1px solid var(--border2);background:#fff;width:28px;height:20px;line-height:0;cursor:pointer;color:var(--text2);font-size:13px;padding:0}
+.qp-ord button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.qp-ord button:disabled{opacity:.3;cursor:default}
 .qp-free{font-size:12px;color:var(--text3);margin-top:12px}
 .emp-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border2)}
 .emp-head .emp-name{font-size:19px;font-weight:800;line-height:1.15}
@@ -9504,7 +9509,7 @@ window._planPrint=()=>{
 };
 // ── Employee list pop-up (Work Queues) ─────────────────────────────────────────
 // One window per employee: every open step assigned to them, one row per job. A manager
-// sorts the rows (step.seq), types progress, ticks the few that go on the printed sheet
+// sorts the rows (step.eseq - NOT step.seq, which is the step's run order inside its job), types progress, ticks the few that go on the printed sheet
 // (step.sheet) and which drawings print with it, then prints that employee's sheet.
 let _empId=null, _empList=[], _empDrawSel=new Set(), _empDragI=null;
 function empItems(pid){
@@ -9517,7 +9522,7 @@ function empItems(pid){
   return out.sort(empCmp);
 }
 function empCmp(a,b){
-  const sa=typeof a.step.seq==='number'?a.step.seq:1e9, sb=typeof b.step.seq==='number'?b.step.seq:1e9;
+  const sa=typeof a.step.eseq==='number'?a.step.eseq:1e9, sb=typeof b.step.eseq==='number'?b.step.eseq:1e9;
   return (sa-sb) || ((a.ready?0:1)-(b.ready?0:1)) || (_dispDue(a.r)-_dispDue(b.r));
 }
 function renderEmpBar(){
@@ -9574,7 +9579,7 @@ window._empClose=()=>{ _empId=null; document.getElementById('emp-modal').style.d
 function empReorder(from, to){
   if(from===to || from<0 || to<0 || from>=_empList.length || to>=_empList.length) return;
   const arr=_empList.slice(), [m]=arr.splice(from,1); arr.splice(to,0,m);
-  arr.forEach((it,i)=>{ it.step.seq=i; });
+  arr.forEach((it,i)=>{ it.step.eseq=i; });
   saveDB(); empRender();
 }
 window._empMove=(i,dir)=>empReorder(i, i+dir);
@@ -9599,7 +9604,7 @@ window._empPrint=async()=>{
 // operation, qty required, qty done, notes. The numbered rows are the steps ticked for
 // the sheet (step.sheet); everything else assigned to that person sits underneath.
 let _qpMore=new Set(), _qpLess=new Set();     // sheets whose "also assigned" list was opened / closed by hand
-function qpRowHtml(it, n, mgr){
+function qpRowHtml(it, n, mgr, pid, first, last){
   const {r, step, ext, hold, ready, cur}=it, col=PROCESS_COLORS[step.name]||'#888';
   const nJs=step.name.replace(/'/g,"\\'");
   const over=r.due && new Date(r.due+'T00:00:00')<new Date(new Date().toDateString());
@@ -9607,7 +9612,7 @@ function qpRowHtml(it, n, mgr){
   const prog = ext ? `<span class="qp-out"><i class="ti ti-truck-delivery"></i> Outside</span>`
     : `<button class="q-check" title="Mark this step complete" onclick="event.stopPropagation();window._toggleStepDone('${r.id}','${nJs}',event)"><i class="ti ti-circle" style="font-size:22px;color:var(--border2)"></i></button><input type="number" inputmode="numeric" min="0" placeholder="0" value="${step.qtyDone??''}" class="q-qty" aria-label="Parts completed" onclick="event.stopPropagation()" onchange="window._stepQty('${r.id}','${nJs}',this.value)">`;
   return `<tr class="${n?'':'off'}${ready&&!hold?'':' wait'}" onclick="window._qbOpen('${r.id}')" title="Open the job card with the drawing">
-    <td class="c n">${n||''}</td>
+    <td class="c n">${mgr?`<span class="qp-ord"><button type="button" title="Move up" ${first?'disabled':''} onclick="event.stopPropagation();window._qpMove('${pid}','${r.id}','${nJs}',-1)"><i class="ti ti-chevron-up"></i></button><b>${n||''}</b><button type="button" title="Move down" ${last?'disabled':''} onclick="event.stopPropagation();window._qpMove('${pid}','${r.id}','${nJs}',1)"><i class="ti ti-chevron-down"></i></button></span>`:(n||'')}</td>
     <td class="job">${esc2(r.job||'—')}</td>
     <td><b>${esc2(r.part||r.desc||'—')}</b><small>${esc2(r.customer||'')}</small></td>
     <td><span class="qb-step" style="color:${col}">${procIcon(step.name,14)}${esc2(shortProc(step.name))}</span></td>
@@ -9626,13 +9631,13 @@ function renderQueuePeople(){
   const nSheet=busy.reduce((n,x)=>n+x.items.filter(it=>it.step.sheet).length,0);
   let noOne=0;
   orders.forEach(r=>{ if(r.archived||['Completed','Invoiced'].includes(r.status)) return; const c=qbCurStep(r); if(c&&!isExternal(c.name)&&!c.assignee) noOne++; });
-  const head=`<tr><th class="c" style="width:34px">#</th><th style="width:74px">Job</th><th>Part number</th><th style="width:118px">Operation</th><th class="c" style="width:60px">Qty req.</th><th class="c" style="width:122px">Qty done</th><th style="width:104px">Notes</th>${mgr?'<th class="c" style="width:40px" title="On the printed sheet"><i class="ti ti-printer"></i></th>':''}</tr>`;
+  const head=`<tr><th class="c" style="width:${mgr?44:34}px">#</th><th style="width:74px">Job</th><th>Part number</th><th style="width:118px">Operation</th><th class="c" style="width:60px">Qty req.</th><th class="c" style="width:122px">Qty done</th><th style="width:104px">Notes</th>${mgr?'<th class="c" style="width:40px" title="On the printed sheet"><i class="ti ti-printer"></i></th>':''}</tr>`;
   const sheets=busy.map(({p,items})=>{
     const on=items.filter(it=>it.step.sheet), off=items.filter(it=>!it.step.sheet);
     const open = _qpMore.has(p.id) || (!on.length && !_qpLess.has(p.id));
-    const onRows = on.length ? on.map((it,i)=>qpRowHtml(it,i+1,mgr)).join('')
+    const onRows = on.length ? on.map((it,i)=>qpRowHtml(it,i+1,mgr,p.id,i===0,i===on.length-1)).join('')
       : `<tr class="none"><td colspan="${mgr?8:7}">Nothing is on ${esc2(p.name)}’s sheet yet.${mgr?' Tick the printer on a job below, or on the order card.':''}</td></tr>`;
-    const more = off.length ? `<tr class="more" onclick="window._qpToggle('${p.id}',${open?0:1})"><td colspan="${mgr?8:7}"><i class="ti ti-chevron-${open?'down':'right'}"></i> ${off.length} more assigned, not on the sheet</td></tr>`+(open?off.map(it=>qpRowHtml(it,0,mgr)).join(''):'') : '';
+    const more = off.length ? `<tr class="more" onclick="window._qpToggle('${p.id}',${open?0:1})"><td colspan="${mgr?8:7}"><i class="ti ti-chevron-${open?'down':'right'}"></i> ${off.length} more assigned, not on the sheet</td></tr>`+(open?off.map((it,i)=>qpRowHtml(it,0,mgr,p.id,i===0,i===off.length-1)).join(''):'') : '';
     return `<section class="qp-sheet">
       <div class="qp-hd"><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
         <div class="qp-who"><span>Employee</span><b>${esc2(p.name)}</b></div>
@@ -9647,6 +9652,19 @@ function renderQueuePeople(){
     ${sheets?`<div class="qp-grid">${sheets}</div>`:`<div class="empty-state"><i class="ti ti-users"></i><p>No steps are assigned to anyone yet. Open a job on the Board and pick who does each step.</p></div>`}
     ${free.length?`<div class="qp-free">Nothing assigned: ${free.map(x=>esc2(x.p.name)).join(', ')}</div>`:''}`;
 }
+// Move a task one place up or down on its employee's sheet. Sheet rows and the
+// "more assigned" rows each keep to their own group; the order is saved as step.eseq.
+window._qpMove=(pid,id,name,dir)=>{
+  if(userRole==='operator') return;
+  const items=empItems(pid);
+  const list=items.filter(it=>it.step.sheet).concat(items.filter(it=>!it.step.sheet));
+  const i=list.findIndex(it=>String(it.r.id)===String(id) && it.step.name===name), j=i+dir;
+  if(i<0 || j<0 || j>=list.length || !!list[i].step.sheet!==!!list[j].step.sheet) return;
+  [list[i], list[j]]=[list[j], list[i]];
+  list.forEach((it,k)=>{ it.step.eseq=k; });
+  saveDB(); renderQueuePeople();
+  if(_empId===pid) empRender();
+};
 window._qpToggle=(pid,open)=>{ if(open){ _qpMore.add(pid); _qpLess.delete(pid); } else { _qpLess.add(pid); _qpMore.delete(pid); } renderQueuePeople(); };
 window._qpPrint=async(pid)=>{
   const items=(pid?[pid]:team.map(p=>p.id)).flatMap(id=>empItems(id)).filter(it=>it.step.sheet);
