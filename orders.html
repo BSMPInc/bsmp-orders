@@ -580,6 +580,40 @@ tr:hover .del-btn{opacity:1}
 .smc-write input:focus{border-color:var(--accent)}
 @media (max-width:560px){ .smc-facts{grid-template-columns:repeat(2,minmax(0,1fr))} .smc-f:nth-child(2n){border-right:none} .smc-f:nth-last-child(-n+4){border-bottom:1px solid var(--border)} .smc-step{grid-template-columns:16px 96px minmax(0,1fr)} .smc-write{flex-wrap:wrap} }
 .qe-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 12px}
+.modal.bod{width:1120px;max-width:97vw;height:92vh;max-height:92vh;padding:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.bod-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--border2)}
+.bod-t{font-size:15px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.bod-sum{flex:1;min-width:120px;font-size:12.5px;color:var(--text2)}
+.bod-body{flex:1;min-height:0;overflow-y:auto;padding:12px}
+.bod-foot{padding:8px 14px;font-size:12px;color:var(--text2);background:var(--card);border-top:1px solid var(--border2)}
+.ss-sheet{border:1px solid var(--border2);background:#fff;color:var(--text3);width:28px;height:26px;line-height:0;font-size:15px;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ss-sheet:hover{color:var(--accent);border-color:var(--accent)}
+.ss-sheet.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.qp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin:0 0 12px}
+.qp-top .over,.qp-tb .over{color:var(--red);font-weight:700}
+.qp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(620px,100%),1fr));gap:14px;align-items:start}
+.qp-sheet{background:var(--card);border:1px solid var(--border2);border-top:3px solid var(--accent);box-shadow:0 1px 3px rgba(16,24,40,.07);min-width:0}
+.qp-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px}
+.qp-who{display:flex;flex-direction:column;min-width:0}
+.qp-who span{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
+.qp-who b{font-size:20px;font-weight:800;line-height:1.1}
+.qp-hd em{font-style:normal;font-size:12px;color:var(--text2);margin-left:auto}
+.qp-scroll{overflow-x:auto}
+.qp-tb{width:100%;min-width:600px;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.qp-tb th{border:1px solid var(--border2);border-left:0;background:#efece2;padding:5px 7px;text-align:left;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text2)}
+.qp-tb td{border:1px solid var(--border2);border-left:0;padding:6px 7px;font-size:13px;vertical-align:middle;overflow-wrap:anywhere}
+.qp-tb th:last-child,.qp-tb td:last-child{border-right:0}
+.qp-tb td small{display:block;font-size:10.5px;color:var(--text2);font-weight:400}
+.qp-tb .c{text-align:center}.qp-tb .n{font-weight:800;color:var(--accent);font-size:15px}.qp-tb .job{font-weight:700}.qp-tb .q{font-size:15px;font-weight:700}
+.qp-tb .nt{font-size:12px}
+.qp-tb tbody tr{cursor:pointer}.qp-tb tbody tr:hover td{background:#faf8f2}
+.qp-tb tr.wait td{color:var(--text2)}
+.qp-tb tr.off td{background:var(--bg)}
+.qp-tb tr.none td{cursor:default;color:var(--text2);font-size:12.5px;padding:12px 10px;background:#fff}
+.qp-tb tr.more td{font-size:12px;font-weight:700;color:var(--text2);background:var(--bg);padding:7px 10px}
+.qp-prog{display:inline-flex;align-items:center;gap:2px}.qp-prog .q-qty{width:58px}
+.qp-out{font-size:12px;color:var(--text2)}
+.qp-free{font-size:12px;color:var(--text3);margin-top:12px}
 .emp-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border2)}
 .emp-head .emp-name{font-size:19px;font-weight:800;line-height:1.15}
 .emp-head .emp-sub{font-size:12px;color:var(--text2)}
@@ -2015,6 +2049,7 @@ body.sb-hidden .topbar{padding-left:24px}
   <div id="queues-page" style="display:none">
     <div class="qv-bar">
       <div class="qv-toggle" role="group" aria-label="Work Queues view">
+        <button id="qv-people" type="button" onclick="setQueueView('people')"><i class="ti ti-users"></i> By employee</button>
         <button id="qv-board" type="button" onclick="setQueueView('board')"><i class="ti ti-layout-columns"></i> Board</button>
         <button id="qv-list" type="button" onclick="setQueueView('list')"><i class="ti ti-list"></i> List</button>
       </div>
@@ -2023,6 +2058,7 @@ body.sb-hidden .topbar{padding-left:24px}
       <button class="btn sm mgr-only" id="qb-add-btn" type="button" onclick="window._qbAddOpen()"><i class="ti ti-plus"></i> Add jobs to board</button>
     </div>
     <div id="qe-bar"></div>
+    <div id="qp-wrap"></div>
     <div id="qb-wrap"></div>
     <div id="ql-wrap">
     <div id="queue-tabs" class="queue-tabs"></div>
@@ -2839,6 +2875,20 @@ body.sb-hidden .topbar{padding-left:24px}
       <button class="btn" onclick="window._planClose()">Cancel</button>
       <button class="btn primary" onclick="window._planPrint()"><i class="ti ti-printer"></i> Print</button>
     </div>
+  </div>
+</div>
+<!-- Board: order card dialog (same card as Open Orders) -->
+<div class="modal-bg" id="bod-modal" style="display:none;z-index:55" onclick="if(event.target===this)window._bodClose()">
+  <div class="modal bod" role="dialog" aria-modal="true" aria-label="Order card">
+    <div class="bod-bar">
+      <span class="bod-t"><i class="ti ti-clipboard-text"></i> Order card</span>
+      <span class="bod-sum" id="bod-sum"></span>
+      <button class="btn sm" onclick="window._bodGoto('queues')" title="See the employee task sheets"><i class="ti ti-users"></i> Work Queues</button>
+      <button class="btn sm" onclick="window._bodGoto('orders')" title="Show this order on the Open Orders page"><i class="ti ti-external-link"></i> Open Orders</button>
+      <button class="btn sm" onclick="window._bodClose()" title="Close (Esc)"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="bod-body" id="bod-body"></div>
+    <div class="bod-foot"><i class="ti ti-printer"></i> Click a line to see its steps. Pick who does each step, then tick the printer to put it on that person’s task sheet. It shows right away on Work Queues, By employee.</div>
   </div>
 </div>
 <!-- Employee list pop-up (Work Queues): sort a person's jobs, mark progress, pick what prints -->
@@ -3804,9 +3854,20 @@ function renderDashboard(){
       ${attCard('Ready to invoice',readyList,'green',"setFilter('Ready for Invoice')")}
     </div>`;
 }
+let _bodGk=null;   // Board order dialog: the Customer||PO it is showing
 function render(){
   invalidateSched();
   updateNavBadges();
+  // Board page with its order dialog open: paint the card there. The hidden Open Orders
+  // copy is emptied so the same row ids never exist twice on the page.
+  if(_bodGk){
+    if(document.getElementById('board-page')?.style.display==='none'){ bodHide(); }
+    else{
+      const cg0=document.getElementById('cards'), tb0=document.getElementById('tbody');
+      if(cg0) cg0.innerHTML=''; if(tb0) tb0.innerHTML=''; _lastRenderedPO=null;
+      bodRender(); return;
+    }
+  }
   if(document.getElementById('dashboard-page')&&document.getElementById('dashboard-page').style.display!=='none'){try{renderDashboard();}catch(e){}}
   // toggle which view is visible
   const isCard = viewMode==='card';
@@ -3943,7 +4004,12 @@ function poGroups(){
   const map=new Map();
   live.forEach(r=>{const k=r.customer+'||'+(r.po||'verbal');if(!map.has(k))map.set(k,[]);map.get(k).push(r);});
   const groups=[];
-  map.forEach((items,gk)=>{
+  map.forEach((items,gk)=>{ groups.push(poGroupBuild(gk,items)); });
+  return groups;
+}
+// One Customer + PO group with its rollup stats (used by Open Orders and the Board's order dialog)
+function poGroupBuild(gk,items){
+  {
     const gtotal=items.reduce((s,r)=>s+rowTotal(r),0);
     const gqty=items.reduce((s,r)=>s+(parseFloat(r.qty)||0),0);
     const statuses=[...new Set(items.map(r=>r.status||'Confirmed'))];
@@ -3962,11 +4028,10 @@ function poGroups(){
     const allInv=items.length>0 && items.every(r=>r.status==='Invoiced');
     const doneRank=!allDone?0:(allInv?2:1);
     const incompleteItems=items.filter(r=>isIncomplete(r));
-    groups.push({gk,items:sortedItems,customer:items[0].customer||'',po:items[0].po||'verbal',
+    return {gk,items:sortedItems,customer:items[0].customer||'',po:items[0].po||'verbal',
       gtotal,gqty,statuses,overdue,gdue,gdays,dueOverdue,payRoll,newest,doneRank,allInvoiced:isDoneGroup(items),
-      incompleteCount:incompleteItems.length, health:groupHealth(items)});
-  });
-  return groups;
+      incompleteCount:incompleteItems.length, health:groupHealth(items)};
+  }
 }
 
 function sortGroups(groups){
@@ -4596,7 +4661,7 @@ function detailInner(r){
       <span class="ss-ico" style="color:${PROCESS_COLORS[p]}" title="${p}">${procIcon(p,20)}</span>
       <span class="ss-name${done?' done':''}">${p}${anchorIcon}</span>
       <span class="ss-assignee-cell">${team.length?`<select class="ss-assignee" title="Assigned to" onchange="window._stepAssignee('${r.id}','${p}',this.value)" onclick="event.stopPropagation()" ${done?'disabled':''}>${assigneeOptions(p, step.assignee||'')}</select>`:''}</span>
-      <span class="ss-ctl">${rightControls}<span class="ss-spacer"></span><span class="ss-date${done?' done':''}">${dateLabel}</span>${chatBtnStep(r,p)}${holdMiniHtml(r,p,done)}</span>
+      <span class="ss-ctl">${rightControls}<span class="ss-spacer"></span><span class="ss-date${done?' done':''}">${dateLabel}</span>${(!ext&&!done)?`<button type="button" class="ss-sheet${step.sheet?' on':''}" title="${step.sheet?'On the printed task sheet. Click to take it off':'Put this step on the task sheet of the person assigned'}" aria-pressed="${step.sheet?'true':'false'}" onclick="event.stopPropagation();window._stepSheet('${r.id}','${pJs}')"><i class="ti ti-printer"></i></button>`:''}${chatBtnStep(r,p)}${holdMiniHtml(r,p,done)}</span>
       <i class="ti ti-x ss-rm" style="cursor:pointer;color:var(--red);font-size:14px" title="Remove step" onclick="window._toggleStep('${r.id}','${p}',event)"></i>
     </div>${vendorRow}`;
   };
@@ -8351,6 +8416,7 @@ function renderQueues(){
   qbApplyView();
   renderEmpBar();
   if(_queueView==='board'){ renderQueueBoard(); return; }
+  if(_queueView==='people'){ renderQueuePeople(); if(_qbOpenId) renderQbDialog(); return; }
   if(_qbOpenId) renderQbDialog();
   const tabsEl=document.getElementById('queue-tabs'); if(!tabsEl) return;
   const live = orders.filter(r=>!r.archived);
@@ -8531,7 +8597,8 @@ const QB_COLS = [
 ];
 const QB_COL_KEYS = QB_COLS.map(c=>c.k);
 const QB_HIDE_STATUSES = ['Invoiced','Completed','Ready for Invoice'];   // not offered in "Add jobs"
-let _queueView = (()=>{ try{ return localStorage.getItem('bsmp_queue_view')==='list' ? 'list' : 'board'; }catch(e){ return 'board'; } })();
+const QUEUE_VIEWS=['people','board','list'];
+let _queueView = (()=>{ try{ const v=localStorage.getItem('bsmp_queue_view2'); return QUEUE_VIEWS.includes(v) ? v : 'people'; }catch(e){ return 'people'; } })();
 let _qbProc = '';            // board filter: '' all, a step name, or '__done__'
 let _qbOpenId = null;        // order id whose dialog is open
 let _qbDrawKey = null;       // what the dialog's drawing pane is showing (avoid reloading the PDF on every repaint)
@@ -8541,17 +8608,20 @@ let _qPendingRefresh = false;
 let _qbAddQ = '';
 
 window.setQueueView = (v) => {
-  _queueView = v==='list' ? 'list' : 'board';
-  try{ localStorage.setItem('bsmp_queue_view', _queueView); }catch(e){}
+  _queueView = QUEUE_VIEWS.includes(v) ? v : 'people';
+  try{ localStorage.setItem('bsmp_queue_view2', _queueView); }catch(e){}
   renderQueues();
 };
 function qbApplyView(){
-  const board = _queueView==='board';
-  const bw=document.getElementById('qb-wrap'), lw=document.getElementById('ql-wrap');
+  const board = _queueView==='board', people = _queueView==='people';
+  const bw=document.getElementById('qb-wrap'), lw=document.getElementById('ql-wrap'), pw=document.getElementById('qp-wrap');
   if(bw) bw.style.display = board ? '' : 'none';
-  if(lw) lw.style.display = board ? 'none' : '';
+  if(lw) lw.style.display = (board||people) ? 'none' : '';
+  if(pw) pw.style.display = people ? '' : 'none';
+  { const eb=document.getElementById('qe-bar'); if(eb) eb.style.display = people ? 'none' : ''; }
   document.getElementById('qv-board')?.classList.toggle('active', board);
-  document.getElementById('qv-list')?.classList.toggle('active', !board);
+  document.getElementById('qv-people')?.classList.toggle('active', people);
+  document.getElementById('qv-list')?.classList.toggle('active', !board&&!people);
   const add=document.getElementById('qb-add-btn'); if(add) add.style.display = board ? '' : 'none';
   const help=document.getElementById('qv-help'); if(help) help.style.display = board ? '' : 'none';
 }
@@ -9523,6 +9593,67 @@ window._empPrint=async()=>{
   const w=window.open('','_blank'); if(!w){ msg.textContent='Allow pop-ups to print the task sheet.'; return; }
   const dateISO=document.getElementById('emp-date').value||tsLocalISO(new Date());
   await tsPrintCore(items, dateISO, it=>_empDrawSel.has(it.r.id), w, empCmp);
+};
+// ── Work Queues > By employee ──────────────────────────────────────────────────
+// One sheet per employee, laid out like the printed task sheet: #, job, part number,
+// operation, qty required, qty done, notes. The numbered rows are the steps ticked for
+// the sheet (step.sheet); everything else assigned to that person sits underneath.
+let _qpMore=new Set(), _qpLess=new Set();     // sheets whose "also assigned" list was opened / closed by hand
+function qpRowHtml(it, n, mgr){
+  const {r, step, ext, hold, ready, cur}=it, col=PROCESS_COLORS[step.name]||'#888';
+  const nJs=step.name.replace(/'/g,"\\'");
+  const over=r.due && new Date(r.due+'T00:00:00')<new Date(new Date().toDateString());
+  const wait = hold ? 'On hold' : (!ready && cur ? 'Waiting on '+shortProc(cur.name) : '');
+  const prog = ext ? `<span class="qp-out"><i class="ti ti-truck-delivery"></i> Outside</span>`
+    : `<button class="q-check" title="Mark this step complete" onclick="event.stopPropagation();window._toggleStepDone('${r.id}','${nJs}',event)"><i class="ti ti-circle" style="font-size:22px;color:var(--border2)"></i></button><input type="number" inputmode="numeric" min="0" placeholder="0" value="${step.qtyDone??''}" class="q-qty" aria-label="Parts completed" onclick="event.stopPropagation()" onchange="window._stepQty('${r.id}','${nJs}',this.value)">`;
+  return `<tr class="${n?'':'off'}${ready&&!hold?'':' wait'}" onclick="window._qbOpen('${r.id}')" title="Open the job card with the drawing">
+    <td class="c n">${n||''}</td>
+    <td class="job">${esc2(r.job||'—')}</td>
+    <td><b>${esc2(r.part||r.desc||'—')}</b><small>${esc2(r.customer||'')}</small></td>
+    <td><span class="qb-step" style="color:${col}">${procIcon(step.name,14)}${esc2(shortProc(step.name))}</span></td>
+    <td class="c q">${esc2(r.qty||'—')}</td>
+    <td class="c"><span class="qp-prog">${prog}</span></td>
+    <td class="nt"><span class="${over?'over':''}">Due ${r.due?fmtDate(r.due):'—'}</span>${wait?`<small>${esc2(wait)}</small>`:''}</td>
+    ${mgr?`<td class="c"><button type="button" class="ss-sheet${step.sheet?' on':''}" title="${step.sheet?'On the task sheet. Click to take it off':'Put this on the task sheet'}" onclick="event.stopPropagation();window._stepSheet('${r.id}','${nJs}')"><i class="ti ti-printer"></i></button></td>`:''}
+  </tr>`;
+}
+function renderQueuePeople(){
+  const wrap=document.getElementById('qp-wrap'); if(!wrap) return;
+  const mgr=userRole!=='operator';
+  if(!team.length){ wrap.innerHTML=`<div class="empty-state"><i class="ti ti-users"></i><p>No employees yet. Add them on the Team page, then assign steps on the order card.</p></div>`; return; }
+  const all=team.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(p=>({p, items:empItems(p.id)}));
+  const busy=all.filter(x=>x.items.length), free=all.filter(x=>!x.items.length);
+  const nSheet=busy.reduce((n,x)=>n+x.items.filter(it=>it.step.sheet).length,0);
+  let noOne=0;
+  orders.forEach(r=>{ if(r.archived||['Completed','Invoiced'].includes(r.status)) return; const c=qbCurStep(r); if(c&&!isExternal(c.name)&&!c.assignee) noOne++; });
+  const head=`<tr><th class="c" style="width:34px">#</th><th style="width:74px">Job</th><th>Part number</th><th style="width:118px">Operation</th><th class="c" style="width:60px">Qty req.</th><th class="c" style="width:122px">Qty done</th><th style="width:104px">Notes</th>${mgr?'<th class="c" style="width:40px" title="On the printed sheet"><i class="ti ti-printer"></i></th>':''}</tr>`;
+  const sheets=busy.map(({p,items})=>{
+    const on=items.filter(it=>it.step.sheet), off=items.filter(it=>!it.step.sheet);
+    const open = _qpMore.has(p.id) || (!on.length && !_qpLess.has(p.id));
+    const onRows = on.length ? on.map((it,i)=>qpRowHtml(it,i+1,mgr)).join('')
+      : `<tr class="none"><td colspan="${mgr?8:7}">Nothing is on ${esc2(p.name)}’s sheet yet.${mgr?' Tick the printer on a job below, or on the order card.':''}</td></tr>`;
+    const more = off.length ? `<tr class="more" onclick="window._qpToggle('${p.id}',${open?0:1})"><td colspan="${mgr?8:7}"><i class="ti ti-chevron-${open?'down':'right'}"></i> ${off.length} more assigned, not on the sheet</td></tr>`+(open?off.map(it=>qpRowHtml(it,0,mgr)).join(''):'') : '';
+    return `<section class="qp-sheet">
+      <div class="qp-hd"><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
+        <div class="qp-who"><span>Employee</span><b>${esc2(p.name)}</b></div>
+        <em>${on.length} on the sheet · ${items.length} assigned</em>
+        ${mgr?`<button class="btn sm" title="Put the jobs in order, pick drawings to print" onclick="window._empOpen('${p.id}')"><i class="ti ti-arrows-sort"></i> Order</button>
+        <button class="btn sm" title="Print this task sheet" onclick="window._qpPrint('${p.id}')"${on.length?'':' disabled'}><i class="ti ti-printer"></i> Print</button>`:''}
+      </div>
+      <div class="qp-scroll"><table class="qp-tb"><thead>${head}</thead><tbody>${onRows}${more}</tbody></table></div>
+    </section>`; }).join('');
+  wrap.innerHTML=`<div class="qp-top"><span><b>${nSheet}</b> task${nSheet!==1?'s':''} on the sheets${noOne&&mgr?` · <span class="over">${noOne} job${noOne!==1?'s have':' has'} a next step with no one assigned</span>`:''}</span>
+      ${mgr?`<button class="btn sm" style="margin-left:auto" onclick="window._qpPrint('')"${nSheet?'':' disabled'}><i class="ti ti-printer"></i> Print all sheets</button>`:''}</div>
+    ${sheets?`<div class="qp-grid">${sheets}</div>`:`<div class="empty-state"><i class="ti ti-users"></i><p>No steps are assigned to anyone yet. Open a job on the Board and pick who does each step.</p></div>`}
+    ${free.length?`<div class="qp-free">Nothing assigned: ${free.map(x=>esc2(x.p.name)).join(', ')}</div>`:''}`;
+}
+window._qpToggle=(pid,open)=>{ if(open){ _qpMore.add(pid); _qpLess.delete(pid); } else { _qpLess.add(pid); _qpMore.delete(pid); } renderQueuePeople(); };
+window._qpPrint=async(pid)=>{
+  const items=(pid?[pid]:team.map(p=>p.id)).flatMap(id=>empItems(id)).filter(it=>it.step.sheet);
+  if(!items.length){ alert('Nothing is ticked for the sheet yet.'); return; }
+  const w=window.open('','_blank'); if(!w){ alert('Allow pop-ups to print the task sheets.'); return; }
+  let d=new Date(); do{ d=addDays(d,1); }while(isWeekend(d));       // sheets are printed the afternoon before
+  await tsPrintCore(items, tsLocalISO(d), ()=>false, w, empCmp);
 };
 // ── Employee task sheets (Today page) ──────────────────────────────────────────
 // Every ready task stays listed in the app; a manager ticks the few that go on paper
@@ -11107,7 +11238,7 @@ function bItemHtml(it){
     if(!g) return `<div class="b-item b-card b-stale" data-id="${it.id}" style="${pos}${z}"><div class="bc-top">(order gone)</div><div class="bc-sub">${esc2(String(it.gk).split('||')[0]||'')}</div><button class="b-x" onclick="_bDel('${it.id}',event)">×</button></div>`;
     const comp=it.done||g.done;
     const overdue=g.gdays!=null&&g.gdays<0&&!comp;
-    return `<div class="b-item b-card${comp?' b-done':''}" data-id="${it.id}" style="${pos}${z}" title="Click to open in Open Orders">
+    return `<div class="b-item b-card${comp?' b-done':''}" data-id="${it.id}" style="${pos}${z}" title="Click to open the order card">
       <div class="bc-top"><button class="bc-chk${comp?' on':''}" title="${comp?'Un-check':'Check off — done, ready to invoice'}" onclick="_bChk('${it.id}',event)"><i class="ti ti-check"></i></button><span class="bc-name">${esc2(g.customer)}</span>${g.val?`<span class="bc-amt">${bMoney(g.val)}</span>`:''}</div>
       <div class="bc-sub">PO ${esc2(g.po)}${g.parts.length?` · ${esc2(g.parts[0])}${g.parts.length>1?' +'+(g.parts.length-1):''}`:''}</div>
       <div class="bc-sub">${esc2(g.statuses.join(', '))}${g.n>1?' · '+g.n+' items':''}</div>
@@ -11122,7 +11253,7 @@ function bItemHtml(it){
     const d=r.due?daysUntil(r.due):null;
     const overdue=d!=null&&d<0&&!comp;
     const val=rowTotal(r);
-    return `<div class="b-item b-card b-part${comp?' b-done':''}" data-id="${it.id}" style="${pos}${z}" title="Click to open in Open Orders">
+    return `<div class="b-item b-card b-part${comp?' b-done':''}" data-id="${it.id}" style="${pos}${z}" title="Click to open the order card">
       <div class="bc-top"><button class="bc-chk${comp?' on':''}" title="${comp?'Un-check':'Check off — done, ready to invoice'}" onclick="_bChk('${it.id}',event)"><i class="ti ti-check"></i></button><span class="bc-name">${esc2(r.part||r.desc||'(no part #)')}</span>${val?`<span class="bc-amt">${bMoney(val)}</span>`:''}</div>
       <div class="bc-sub">${esc2(r.job||'')}${r.job?' · ':''}${esc2(r.customer||'')} · PO ${esc2(r.po||'verbal')}</div>
       <div class="bc-sub">${esc2(r.status||'Confirmed')}</div>
@@ -11209,11 +11340,61 @@ function bTrayHtml(){
     +'<h4>Purchase orders</h4>'+(prows||`<div class="btr-sub" style="padding:4px 2px">${(q||_bTrayF)?'No POs match.':'No open POs.'}</div>`);
 }
 
+// ── Order dialog on the Board ────────────────────────────────────────────────
+// Clicking a job card opens the same order card Open Orders shows, in a window over the
+// Board, so the planning meeting never leaves the page. Everything in it is the live
+// order: who is assigned to a step and the printer tick feed Work Queues > By employee.
+function bodGroup(gk){
+  const items=orders.filter(r=>!r.archived && (r.customer+'||'+(r.po||'verbal'))===gk);
+  return items.length ? poGroupBuild(gk,items) : null;
+}
+function bodRender(){
+  const body=document.getElementById('bod-body'); if(!body||!_bodGk) return;
+  const g=bodGroup(_bodGk);
+  const top=body.scrollTop;
+  body.innerHTML = g ? poDetailHtml(g) : `<div class="empty-state"><i class="ti ti-clipboard-off"></i><p>This order is no longer open.</p></div>`;
+  body.scrollTop=top;
+  let nSheet=0, nOpen=0, nNoOne=0;
+  if(g) g.items.forEach(r=>enabledOrdered(ensureSchedule(r)).forEach(s=>{ if(s.done||isExternal(s.name)) return; nOpen++; if(s.sheet) nSheet++; if(!s.assignee) nNoOne++; }));
+  document.getElementById('bod-sum').innerHTML = g
+    ? `<b>${nOpen}</b> open shop step${nOpen!==1?'s':''} · <b>${nSheet}</b> on a task sheet${nNoOne?` · <span style="color:var(--red)">${nNoOne} with no one assigned</span>`:''}`
+    : '';
+}
+function bodHide(){
+  _bodGk=null;
+  const m=document.getElementById('bod-modal'); if(m) m.style.display='none';
+  const b=document.getElementById('bod-body'); if(b) b.innerHTML='';
+}
+window._bodOpen=(gk,rowId)=>{
+  if(!bodGroup(gk)) return;
+  _bodGk=gk;
+  if(rowId!=null) expanded.add(rowId);
+  document.getElementById('bod-modal').style.display='flex';
+  render();
+  document.getElementById('bod-body').scrollTop=0;
+};
+window._bodClose=()=>{
+  if(!_bodGk) return;
+  bodHide(); render();
+  if(document.getElementById('board-page')?.style.display!=='none') renderBoardPage();
+};
+window._bodGoto=(page)=>{
+  const gk=_bodGk; bodHide(); showPage(page);
+  if(page==='orders'){ render(); setTimeout(()=>window._selPO&&window._selPO(gk),60); }
+};
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!_bodGk) return;
+  // leave Escape to anything open on top of the order card (pickers, drawing viewer, other dialogs)
+  const others=[...document.querySelectorAll('.modal-bg')].some(m=>m.id!=='bod-modal'&&getComputedStyle(m).display!=='none');
+  const pick=[...document.querySelectorAll('.picker')].some(p=>getComputedStyle(p).display!=='none');
+  if(!others&&!pick) window._bodClose();
+});
+
 function bClick(it){
-  if(it.type==='order'&&it.gk){ showPage('orders'); setTimeout(()=>window._selPO&&window._selPO(it.gk),60); }
+  if(it.type==='order'&&it.gk){ window._bodOpen(it.gk); }
   if(it.type==='part'){
     const r=orders.find(o=>String(o.id)===String(it.refId));
-    if(r){ const gk=r.customer+'||'+(r.po||'verbal'); showPage('orders'); setTimeout(()=>window._selPO&&window._selPO(gk),60); }
+    if(r){ window._bodOpen(r.customer+'||'+(r.po||'verbal'), r.id); }
   }
   if(it.type==='po'){ const p=POS[it.refId]; showPage(p&&(p.status||'')==='open'?'needpo':'issuedpos'); }
 }

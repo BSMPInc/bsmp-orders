@@ -118,6 +118,30 @@ tabs + table, unchanged.
   (board or list) and Today follow other devices' changes; it waits while someone is
   typing in an input or dragging a card.
 
+### Board order dialog + Work Queues "By employee" (added 2026-12-07)
+
+Owner's flow: pick the week's jobs on the freeform Board, open each one there to talk it
+through, and have the decisions land on per-employee task sheets in Work Queues.
+
+- **Board order dialog** (`#bod-modal`, `_bodOpen(gk,rowId)` / `_bodClose` / `_bodGoto`,
+  `bodRender`): clicking an order or part card on the Board opens the same card Open Orders
+  shows (`poDetailHtml`) in a window over the Board. `poGroupBuild(gk,items)` was split out
+  of `poGroups()` so one group can be built without the Open Orders filter boxes.
+  While it is open (`_bodGk` set) `render()` paints the dialog and EMPTIES `#cards` / `#tbody`,
+  so the same row ids never exist twice; closing calls `render()` to put them back.
+- **Printer tick on a step** (`.ss-sheet`, in the order card's step row, in-house steps not
+  done): toggles `step.sheet` through the existing `_stepSheet`. Assignee (`step.assignee`) +
+  this tick are the "decisions" that feed the sheets. No new data, no new rule.
+- **Work Queues > By employee** (`renderQueuePeople`, `qpRowHtml`, `#qp-wrap`; default view,
+  stored at localStorage `bsmp_queue_view2` = people|board|list): one sheet per employee with
+  the printed task sheet's columns (#, job, part number, operation, qty req., qty done, notes).
+  Numbered rows = steps ticked for the sheet; the rest assigned to that person sit under a
+  "N more assigned" row. Row click opens the job card dialog (`_qbOpen`). Print (one person)
+  and Print all sheets go through `tsPrintCore` (`_qpPrint`), dated the next working day.
+  Order button opens the existing employee pop-up (`_empOpen`) for sorting and drawings.
+- Test harness: `dev/build_board_dialog_test.py` writes `_bodtest.html`, the whole app on
+  fake data with Firebase stubbed (no live reads or writes). Delete the html when done.
+
 ### Open Orders feeds the board (added 2026-10-12)
 
 Managers can place parts on the Work Queues board straight from Open Orders:
