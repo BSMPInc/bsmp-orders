@@ -783,6 +783,41 @@ tr:hover .del-btn{opacity:1}
 .cmp-tblnote{font-size:10.5px;color:var(--text3);margin-top:5px;line-height:1.4}
 .cmp-notes{width:100%;box-sizing:border-box;margin-top:5px;font-family:inherit;font-size:12.5px;
   padding:8px 10px;border:1px solid var(--border);border-radius:8px;resize:vertical}
+/* Plan dates (order confirmation) */
+.pd-strip{display:flex;align-items:center;gap:10px;padding:9px 16px;border-top:1px solid var(--border);flex-shrink:0;font-size:12px;font-weight:600}
+.pd-strip .ti{font-size:16px}
+.pd-strip.ok{background:#e7f1ec;color:#1f7d57}
+.pd-strip.warn{background:#f6efdf;color:#9a6212}
+.pd-strip.bad{background:#f7ebeb;color:#a32d2d}
+.pd-strip span{flex:1;min-width:0}
+.pd-strip .btn{height:28px;border-radius:0;flex-shrink:0}
+.pd-modal{width:720px;border-radius:0}
+.pd-modal .btn{border-radius:0}
+.pd-line{border:1px solid var(--border2);margin-top:12px;background:#fff}
+.pd-lhead{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--accent-soft);border-bottom:1px solid var(--border2)}
+.pd-lhead .pd-part{font-weight:800;font-size:13px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-lhead .pd-sub{font-size:11.5px;color:var(--text2);white-space:nowrap}
+.pd-lhead label{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--text2);white-space:nowrap}
+.pd-modal input[type=date],.pd-modal input[type=number]{font:inherit;font-size:12.5px;height:28px;padding:0 6px;border:1px solid var(--border2);border-radius:0;background:#fff;color:var(--text);box-sizing:border-box}
+.pd-modal input[type=date]{width:128px}
+.pd-modal input[type=number]{width:52px;text-align:center}
+.pd-modal input.bad{border-color:#a32d2d;background:#f7ebeb}
+.pd-chips{display:flex;flex-wrap:wrap;gap:5px;padding:8px 10px}
+.pd-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;font:inherit;font-size:11.5px;font-weight:700;border:1px solid var(--border2);background:#fff;color:var(--text2);cursor:pointer}
+.pd-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pd-chip.lock{cursor:default;opacity:.75}
+.pd-grid{display:grid;grid-template-columns:minmax(0,1fr) 62px 134px 134px;gap:6px 8px;align-items:center;padding:2px 10px 10px}
+.pd-grid .pd-h{font-size:10px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--text3)}
+.pd-grid .pd-name{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--text);min-width:0}
+.pd-grid .pd-name small{font-weight:600;color:var(--text3);font-size:11px}
+.pd-grid .pd-ro{font-size:12.5px;color:var(--text2)}
+.pd-flag{grid-column:1/-1;font-size:11.5px;font-weight:600;color:#a32d2d;background:#f7ebeb;padding:5px 8px;margin-top:-2px}
+.pd-flag.info{color:var(--text2);background:var(--bg)}
+.pd-none{padding:2px 10px 10px;font-size:12px;color:var(--text3)}
+.pd-foot{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pd-foot .pd-sum{flex:1;min-width:140px;font-size:12px;font-weight:600}
+.pd-skip{font:inherit;font-size:12px;font-weight:700;color:var(--text2);background:none;border:0;padding:0 4px;cursor:pointer;text-decoration:underline}
+@media(max-width:700px){.pd-grid{grid-template-columns:minmax(0,1fr) 54px 122px 122px}.pd-modal input[type=date]{width:118px}}
 .cto-lbl{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--text2);
   letter-spacing:.3px;text-transform:uppercase;margin-top:9px}
 .cto-lblhint{font-weight:600;letter-spacing:0;text-transform:none;font-size:11px;color:var(--text3)}
@@ -2649,6 +2684,7 @@ body.sb-hidden .topbar{padding-left:24px}
 <div class="modal-bg" id="confirm-modal" style="display:none">
   <div class="modal" style="max-width:640px;padding:0;overflow:hidden;max-height:92vh;display:flex;flex-direction:column">
     <div id="confirm-ticket" style="flex:1;min-height:0;overflow:auto"></div>
+    <div id="confirm-dates-strip" class="pd-strip" style="display:none"></div>
     <div style="padding:10px 16px;border-top:1px solid var(--border);flex-shrink:0">
       <label style="font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.3px;text-transform:uppercase">Notes printed on the confirmation</label>
       <textarea id="confirm-notes-input" rows="2" oninput="window._confirmNotesInput()" placeholder="e.g. Pricing valid 30 days. Material certs included. Partial shipments accepted." style="width:100%;box-sizing:border-box;margin-top:5px;font-family:inherit;font-size:13px;padding:9px 11px;border:1px solid var(--border);border-radius:8px;resize:vertical"></textarea>
@@ -2666,6 +2702,13 @@ body.sb-hidden .topbar{padding-left:24px}
 <div class="modal-bg" id="cto-modal" style="display:none;z-index:120">
   <div class="modal" style="max-width:580px">
     <div id="cto-body"></div>
+  </div>
+</div>
+
+<!-- Plan dates: order-by / back-by for material, hardware and outside work, set before the confirmation goes out -->
+<div class="modal-bg" id="pd-modal" style="display:none;z-index:120">
+  <div class="modal pd-modal">
+    <div id="pd-body"></div>
   </div>
 </div>
 
@@ -5364,6 +5407,7 @@ window._showConfirmation=(id)=>{
   const _ct=document.getElementById('confirm-notes-text'); if(_ct) _ct.textContent=_cnotes;
   const _ci=document.getElementById('confirm-notes-input'); if(_ci) _ci.value=_cnotes;
   _renderConfirmEmailStatus();
+  _pdStrip();
   openModalById('confirm-modal');
 };
 let _confirmItems=[];
@@ -5805,6 +5849,9 @@ window._ctoSendNow=()=>{
 };
 window.emailConfirmation=async ()=>{
   const items=_confirmItems||[]; if(!items.length) return;
+  // Plan dates first (warn only): the dialog offers "Send without dates"
+  if(!window._pdPassed && pdGaps(items).n){ window._pdOpen(true); return; }
+  window._pdPassed=false;
   // best guesses: the customer index first, then whoever emailed the PO in —
   // both are offered at the top of the address book rather than pre-filled, so
   // nothing goes out to a stale address without being looked at
@@ -6469,24 +6516,32 @@ function applyQuoteToOrder(o, q){
 //   hardware:        in QF_BUFFER_DAYS before Hardware/Assembly has to start
 //   material/tooling: in QF_BUFFER_DAYS before the first shop step has to start
 // "Has to start" walks back from the due date through the in-house steps the same way computeMustStart does.
-function setNeedByDates(o){
-  if(!o || !o.due) return 0;
-  const steps=enabledOrdered(ensureSchedule(o)); if(!steps.length) return 0;
-  const due=atWorkStart(new Date(o.due+'T00:00:00'));
-  const ints=steps.filter(s=>!isExternal(s.name)), ms={}; let fin=due;
+// The need-by date for any outside process on this order: returns name => Date. Shared by
+// Fill from quote (setNeedByDates) and the Plan dates step of the order confirmation.
+function needByTargets(o, dueISO){
+  const due=atWorkStart(new Date((dueISO||o.due)+'T00:00:00'));
+  const ints=enabledOrdered(ensureSchedule(o)).filter(s=>!isExternal(s.name)), ms={}; let fin=due;
   for(let i=ints.length-1;i>=0;i--){
     const st=subBusinessDays(fin, Math.max(1, Math.ceil(ints[i].duration ?? defDur(ints[i].name))));
     ms[ints[i].name]=st; fin=st;
   }
   const firstShop=ints.find(s=>!['Inventory Check','Purchasing','Program'].includes(s.name));
+  return name=>{
+    let target;
+    if(/^Outsource-/.test(name)) target=due;
+    else if(name==='Purchasing- Hardware') target=ms['Hardware/Assembly']||ms['Delivery']||due;
+    else target=(firstShop&&ms[firstShop.name])||due;
+    return subBusinessDays(target, QF_BUFFER_DAYS);
+  };
+}
+function setNeedByDates(o){
+  if(!o || !o.due) return 0;
+  const steps=enabledOrdered(ensureSchedule(o)); if(!steps.length) return 0;
+  const nbOf=needByTargets(o);
   let n=0;
   steps.filter(s=>isExternal(s.name)).forEach(s=>{
     if(s.done || s.sentAt || s.receivedAt) return;
-    let target;
-    if(/^Outsource-/.test(s.name)) target=due;
-    else if(s.name==='Purchasing- Hardware') target=ms['Hardware/Assembly']||ms['Delivery']||due;
-    else target=(firstShop&&ms[firstShop.name])||due;
-    const nb=subBusinessDays(target, QF_BUFFER_DAYS);
+    const nb=nbOf(s.name);
     let touched=false;
     if(!s.needBy){ s.needBy=toISO(nb); touched=true; }
     if(!s.start && touched){ s.start=toISO(subBusinessDays(new Date(s.needBy+'T00:00:00'), Math.max(1, Math.ceil(s.duration ?? defDur(s.name))))); }
@@ -6494,6 +6549,183 @@ function setNeedByDates(o){
   });
   return n;
 }
+// ── Plan dates (2026-12-09) ──────────────────────────────────────────────────
+// The order confirmation promises the customer a date, so this is where the buying and outside
+// dates get set: one row per outside step (material, hardware, tooling, plating, paint, ...) with
+// an order-by and an in-by date counted back from the due date. Warn only: the email can still go
+// out without them. Works on a draft (_pd); nothing is written until Save.
+let _pd=null;
+window._pdPassed=false;
+const _pdShort=n=>n.replace(/^(Outsource|Purchasing)-\s*/,'');
+function _pdTodayISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _pdOpenItems(items){ return (items||[]).filter(r=>r && !r.archived && !['Completed','Ready for Invoice','Invoiced'].includes(r.status)); }
+function _pdLead(v){ return Math.max(1, Math.ceil(Number(v)||1)); }
+function _pdBack(nbISO, lead){ return toISO(subBusinessDays(new Date(nbISO+'T00:00:00'), _pdLead(lead))); }
+function _pdStepLocked(s){ return !!(s.done||s.sentAt||s.receivedAt||stepLines(s).some(l=>l.sentAt||l.receivedAt)); }
+// What is still open on these orders. unplanned = a line nobody has looked at (no outside steps and
+// never saved here), missing = an outside step without both dates, late = an order-by date already past.
+function pdGaps(items){
+  const today=_pdTodayISO(); let unplanned=0, missing=0, late=0, set=0, first='';
+  _pdOpenItems(items).forEach(r=>{
+    const all=normList(r.schedule&&r.schedule.steps).filter(s=>s&&s.enabled&&isExternal(s.name));
+    if(!all.length){ if(!r.datesPlanned) unplanned++; return; }
+    all.filter(s=>!_pdStepLocked(s)).forEach(s=>{
+      if(!s.needBy||!s.start){ missing++; return; }
+      set++;
+      if(s.vendorPO) return;
+      if(s.start<today) late++;
+      if(!first||s.start<first) first=s.start;
+    });
+  });
+  return {unplanned, missing, late, set, first, n:unplanned+missing+late};
+}
+function _pdStrip(){
+  const el=document.getElementById('confirm-dates-strip'); if(!el) return;
+  const items=_pdOpenItems(_confirmItems);
+  if(!items.length){ el.style.display='none'; return; }
+  const g=pdGaps(items); let cls='ok', ico='ti-calendar-check', msg, btn='Edit dates';
+  if(g.late){ cls='bad'; ico='ti-alert-triangle'; msg=g.late+' order-by date'+(g.late!==1?'s have':' has')+' already passed. Check the due date before confirming.'; }
+  else if(g.missing||g.unplanned){
+    cls='warn'; ico='ti-calendar-question'; btn='Plan dates';
+    msg='Buying and outside dates are not set'+(g.missing?(' ('+g.missing+' step'+(g.missing!==1?'s':'')+' missing a date)'):'')+'.';
+  }
+  else msg=g.set?('Buying and outside dates are set.'+(g.first?(' First order-by '+fmtDate(g.first)+'.'):'')):'Nothing to buy or send out on this PO.';
+  el.className='pd-strip '+cls; el.style.display='flex';
+  el.innerHTML=`<i class="ti ${ico}"></i><span>${esc2(msg)}</span><button class="btn" onclick="window._pdOpen(false)"><i class="ti ti-calendar-event"></i> ${btn}</button>`;
+}
+function _pdSeedLine(r){
+  const sch=ensureSchedule(r), due=r.due||'';
+  const nbOf=due?needByTargets(r,due):null;
+  const rows=EXTERNAL_PROCESSES.map(name=>{
+    const s=sch.steps.find(x=>x.name===name)||{name};
+    const locked=_pdStepLocked(s);
+    const held=locked||!!s.vendorPO||stepLines(s).some(l=>((l.pn||'')+(l.desc||'')).trim()||l.vendorPO);
+    const w={name, on:!!s.enabled, on0:!!s.enabled, locked, held, lead:_pdLead(s.duration ?? defDur(name)), needBy:s.needBy||'', start:s.start||'', fresh:false, hand:false};
+    if(!locked && nbOf){
+      if(!w.needBy){ w.needBy=toISO(nbOf(name)); w.fresh=true; }
+      if(!w.start){ w.start=_pdBack(w.needBy,w.lead); w.fresh=true; }
+    }
+    return w;
+  });
+  // no in-house steps on the card = the count-back has no shop time in it
+  const noShop=!sch.steps.some(x=>x.enabled && !isExternal(x.name) && !['Inventory Check','Purchasing','Program','Delivery'].includes(x.name));
+  return {id:r.id, due, due0:due, rows, noShop};
+}
+// The warnings on one row of the draft.
+function _pdRowFlags(w, due, today){
+  const f=[]; if(!w.on||w.locked) return f;
+  const buy=/^Purchasing-/.test(w.name);
+  if(!w.start||!w.needBy){ f.push({k:'missing', t:'Needs both dates.'}); return f; }
+  if(w.start<today){
+    const inBy=toISO(addBusinessDays(new Date(), w.lead));
+    f.push({k:'late', t:(buy?'Order-by':'Send-by')+' date has passed. '+(buy?'Ordered':'Sent')+' today with '+w.lead+' working day'+(w.lead!==1?'s':'')+' lead time, it is '+(buy?'in':'back')+' '+fmtDate(inBy)+'.'});
+  }
+  if(w.start>w.needBy) f.push({k:'order', t:(buy?'Order-by':'Send-by')+' is after the '+(buy?'in-by':'back-by')+' date.'});
+  if(due && w.needBy>due) f.push({k:'due', t:(buy?'In':'Back')+' after the due date ('+fmtDate(due)+').'});
+  return f;
+}
+function _pdRender(){
+  const host=document.getElementById('pd-body'); if(!host||!_pd) return;
+  const today=_pdTodayISO(); let late=0, miss=0, on=0;
+  const lines=_pd.lines.map((L,li)=>{
+    const r=orders.find(o=>o.id===L.id)||{};
+    const chips=L.rows.map((w,ri)=>`<button type="button" class="pd-chip${w.on?' on':''}${(w.on&&w.held)?' lock':''}" title="${w.on&&w.held?'Already has purchase lines, a PO or is on its way. Turn it off on the order card.':(w.on?'Not needed on this line':'Add '+esc2(_pdShort(w.name))+' to this line')}" onclick="window._pdTog(${li},${ri})">${procIcon(w.name,14)} ${esc2(_pdShort(w.name))}</button>`).join('');
+    const rows=L.rows.map((w,ri)=>{
+      if(!w.on) return '';
+      on++;
+      const buy=/^Purchasing-/.test(w.name);
+      const fl=_pdRowFlags(w, L.due, today);
+      if(fl.some(x=>x.k==='late')) late++;
+      if(fl.some(x=>x.k==='missing')) miss++;
+      const badS=fl.some(x=>x.k==='late'||x.k==='order'||(x.k==='missing'&&!w.start)), badN=fl.some(x=>x.k==='due'||(x.k==='missing'&&!w.needBy));
+      const tag=w.locked?(buy?'ordered':'sent out'):(w.fresh?'suggested':'');
+      const cells=w.locked
+        ? `<div class="pd-ro">${w.lead}</div><div class="pd-ro">${w.start?fmtDate(w.start):'—'}</div><div class="pd-ro">${w.needBy?fmtDate(w.needBy):'—'}</div>`
+        : `<input type="number" min="1" step="1" value="${w.lead}" title="Lead time in working days" onchange="window._pdSet(${li},${ri},'lead',this.value)">
+           <input type="date" class="${badS?'bad':''}" value="${w.start}" title="${buy?'Place the order by':'Send it out by'}" onchange="window._pdSet(${li},${ri},'start',this.value)">
+           <input type="date" class="${badN?'bad':''}" value="${w.needBy}" title="${buy?'Has to be in by':'Has to be back by'}" onchange="window._pdSet(${li},${ri},'needBy',this.value)">`;
+      return `<div class="pd-name">${procIcon(w.name,16)} <span>${esc2(_pdShort(w.name))}</span>${tag?` <small>${tag}</small>`:''}</div>${cells}`
+        + fl.map(x=>`<div class="pd-flag">${esc2(x.t)}</div>`).join('');
+    }).join('');
+    const grid=rows
+      ? `<div class="pd-grid"><div class="pd-h">Step</div><div class="pd-h">Lead days</div><div class="pd-h">Order / send by</div><div class="pd-h">In / back by</div>${rows}</div>`
+      : `<div class="pd-none">Nothing to buy or send out for this line. Click a step above if that is wrong.</div>`;
+    return `<div class="pd-line">
+      <div class="pd-lhead">
+        <span class="pd-part">${esc2(r.part||r.desc||'(no part number)')}</span>
+        <span class="pd-sub">${r.qty?('qty '+esc2(r.qty)):''}${r.job?(' · job '+esc2(r.job)):''}</span>
+        <label>Due <input type="date" class="${L.due?'':'bad'}" value="${L.due}" onchange="window._pdDue(${li},this.value)"></label>
+      </div>
+      <div class="pd-chips">${chips}</div>
+      ${L.due?'':'<div class="pd-flag" style="margin:0 10px 8px">No due date on this line, so the dates cannot be counted back. Set the due date.</div>'}
+      ${(L.noShop && L.rows.some(w=>w.on&&!w.locked&&/^Purchasing-/.test(w.name)))?'<div class="pd-flag info" style="margin:0 10px 8px">This card has no shop steps yet, so material and hardware are counted straight from the due date with no shop time allowed. Move those dates earlier, or use Fill from quote on the card first.</div>':''}
+      ${grid}
+    </div>`;
+  }).join('');
+  const sum=late?`<span style="color:#a32d2d"><i class="ti ti-alert-triangle"></i> ${late} date${late!==1?'s have':' has'} already passed. Move the due date or accept the risk.</span>`
+    : miss?`<span style="color:#9a6212">${miss} step${miss!==1?'s need':' needs'} a date.</span>`
+    : `<span style="color:#1f7d57"><i class="ti ti-circle-check"></i> ${on?'All dates work with the due date.':'Nothing to buy or send out.'}</span>`;
+  host.innerHTML=`
+    <h3 style="margin:0 0 4px;display:flex;align-items:center;gap:9px"><i class="ti ti-calendar-event"></i> Plan dates</h3>
+    <div style="font-size:12px;color:var(--text3)">PO ${esc2(_confirmMeta.po||'verbal')} · ${esc2(_confirmMeta.customer||'')}. Set when material, hardware and outside work get ordered, before the date is promised.</div>
+    <div class="pd-flag info" style="margin-top:8px">In / back by = ${QF_BUFFER_DAYS} working days before it is needed (outside work: before the due date · hardware: before assembly · material: before the first shop step). Order / send by = that date minus the lead days. Changing the due date recounts every row you have not typed in.</div>
+    ${lines}
+    <div class="pd-foot">
+      <div class="pd-sum">${sum}</div>
+      <button class="btn" onclick="closeModal('pd-modal')">Cancel</button>
+      ${_pd.gate?`<button type="button" class="pd-skip" onclick="window._pdSkip()">Send without dates</button>`:''}
+      <button class="btn green" onclick="window._pdSave()"><i class="ti ti-check"></i> ${_pd.gate?'Save dates and continue':'Save dates'}</button>
+    </div>`;
+}
+window._pdOpen=(gate)=>{
+  const items=_pdOpenItems(_confirmItems); if(!items.length) return;
+  _pd={gate:!!gate, lines:items.map(_pdSeedLine)};
+  document.getElementById('pd-modal').style.display='flex';
+  _pdRender();
+};
+window._pdTog=(li,ri)=>{
+  const w=_pd&&_pd.lines[li]&&_pd.lines[li].rows[ri]; if(!w) return;
+  if(w.on&&w.held) return;
+  w.on=!w.on; _pdRender();
+};
+window._pdSet=(li,ri,field,val)=>{
+  const w=_pd&&_pd.lines[li]&&_pd.lines[li].rows[ri]; if(!w||w.locked) return;
+  if(field==='lead'){ w.lead=_pdLead(val); if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
+  else if(field==='needBy'){ w.needBy=val||''; w.hand=true; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
+  else if(field==='start'){ w.start=val||''; w.hand=true; }
+  w.fresh=false; _pdRender();
+};
+window._pdDue=(li,val)=>{
+  const L=_pd&&_pd.lines[li]; if(!L) return;
+  L.due=val||'';
+  const r=orders.find(o=>o.id===L.id);
+  if(L.due && r){
+    const nbOf=needByTargets(r, L.due);
+    L.rows.forEach(w=>{ if(w.locked||w.hand) return; w.needBy=toISO(nbOf(w.name)); w.start=_pdBack(w.needBy,w.lead); w.fresh=true; });
+  }
+  _pdRender();
+};
+window._pdSave=()=>{
+  if(!_pd) return;
+  const at=Date.now(), by=(auth.currentUser&&auth.currentUser.email)||'';
+  _pd.lines.forEach(L=>{
+    const r=orders.find(o=>o.id===L.id); if(!r) return;
+    if(L.due!==L.due0) r.due=L.due;
+    const sch=ensureSchedule(r);
+    L.rows.forEach(w=>{
+      const s=sch.steps.find(x=>x.name===w.name); if(!s||w.locked) return;
+      if(w.on){ s.enabled=true; s.duration=w.lead; s.needBy=w.needBy||''; s.start=w.start||''; }
+      else if(w.on0 && !w.held) s.enabled=false;
+    });
+    r.datesPlanned={at, by};
+  });
+  const gate=_pd.gate; _pd=null;
+  saveDB(); invalidateSched(); render();
+  closeModal('pd-modal');
+  if(_confirmItems[0]) window._showConfirmation(_confirmItems[0].id);   // the ticket shows the due date
+  if(gate){ window._pdPassed=true; window.emailConfirmation(); }
+};
+window._pdSkip=()=>{ _pd=null; closeModal('pd-modal'); window._pdPassed=true; window.emailConfirmation(); };
 // "Fill from quote" on a card that already exists. One match fills straight away; several (or none) open the quote picker.
 window._fillFromQuote=(id)=>{
   const r=orders.find(x=>x.id===id); if(!r) return;
