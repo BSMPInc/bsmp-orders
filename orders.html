@@ -798,10 +798,13 @@ tr:hover .del-btn{opacity:1}
 .pd-lhead .pd-part{font-weight:800;font-size:13px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pd-lhead .pd-sub{font-size:11.5px;color:var(--text2);white-space:nowrap}
 .pd-lhead label{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--text2);white-space:nowrap}
-.pd-modal input[type=date],.pd-modal input[type=number]{font:inherit;font-size:12.5px;height:28px;padding:0 6px;border:1px solid var(--border2);border-radius:0;background:#fff;color:var(--text);box-sizing:border-box}
+.pd-modal input[type=date],.pd-modal input[type=number],.ai-pd .pd-line input[type=date],.ai-pd .pd-line input[type=number]{font:inherit;font-size:12.5px;height:28px;padding:0 6px;border:1px solid var(--border2);border-radius:0;background:#fff;color:var(--text);box-sizing:border-box}
 .pd-modal input[type=date]{width:128px}
-.pd-modal input[type=number]{width:52px;text-align:center}
-.pd-modal input.bad{border-color:#a32d2d;background:#f7ebeb}
+.pd-modal input[type=number],.ai-pd .pd-line input[type=number]{width:52px;text-align:center}
+.pd-modal input.bad,.ai-pd .pd-line input.bad{border-color:#a32d2d;background:#f7ebeb}
+.ai-pd .pd-line input[type=date]{width:100%;min-width:0}
+.ai-pd .pd-grid{grid-template-columns:minmax(64px,1fr) 52px minmax(104px,128px) minmax(104px,128px)}
+.ai-pd .pd-chips{padding-top:8px}
 .pd-chips{display:flex;flex-wrap:wrap;gap:5px;padding:8px 10px}
 .pd-chip{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;font:inherit;font-size:11.5px;font-weight:700;border:1px solid var(--border2);background:#fff;color:var(--text2);cursor:pointer}
 .pd-chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -6624,42 +6627,68 @@ function _pdRowFlags(w, due, today){
   if(due && w.needBy>due) f.push({k:'due', t:(buy?'In':'Back')+' after the due date ('+fmtDate(due)+').'});
   return f;
 }
+// One line's chips, warnings and date rows. `tog` / `set` are the click-handler call prefixes
+// (e.g. "window._pdTog(3"), so the confirmation dialog and AI Extract draw the same thing.
+function _pdLineInner(L, tog, set, today){
+  let late=0, miss=0, on=0;
+  const chips=L.rows.map((w,ri)=>`<button type="button" class="pd-chip${w.on?' on':''}${(w.on&&w.held)?' lock':''}" title="${w.on&&w.held?'Already has purchase lines, a PO or is on its way. Turn it off on the order card.':(w.on?'Not needed on this line':'Add '+esc2(_pdShort(w.name))+' to this line')}" onclick="${tog},${ri})">${procIcon(w.name,14)} ${esc2(_pdShort(w.name))}</button>`).join('');
+  const rows=L.rows.map((w,ri)=>{
+    if(!w.on) return '';
+    on++;
+    const buy=/^Purchasing-/.test(w.name);
+    const fl=L.due?_pdRowFlags(w, L.due, today):[];
+    if(fl.some(x=>x.k==='late')) late++;
+    if(fl.some(x=>x.k==='missing')) miss++;
+    const badS=fl.some(x=>x.k==='late'||x.k==='order'||(x.k==='missing'&&!w.start)), badN=fl.some(x=>x.k==='due'||(x.k==='missing'&&!w.needBy));
+    const tag=w.locked?(buy?'ordered':'sent out'):(w.fresh?'suggested':'');
+    const cells=w.locked
+      ? `<div class="pd-ro">${w.lead}</div><div class="pd-ro">${w.start?fmtDate(w.start):'—'}</div><div class="pd-ro">${w.needBy?fmtDate(w.needBy):'—'}</div>`
+      : `<input type="number" min="1" step="1" value="${w.lead}" title="Lead time in working days" onchange="${set},${ri},'lead',this.value)">
+         <input type="date" class="${badS?'bad':''}" value="${w.start}" title="${buy?'Place the order by':'Send it out by'}" onchange="${set},${ri},'start',this.value)">
+         <input type="date" class="${badN?'bad':''}" value="${w.needBy}" title="${buy?'Has to be in by':'Has to be back by'}" onchange="${set},${ri},'needBy',this.value)">`;
+    return `<div class="pd-name">${procIcon(w.name,16)} <span>${esc2(_pdShort(w.name))}</span>${tag?` <small>${tag}</small>`:''}</div>${cells}`
+      + fl.map(x=>`<div class="pd-flag">${esc2(x.t)}</div>`).join('');
+  }).join('');
+  const grid=rows
+    ? `<div class="pd-grid"><div class="pd-h">Step</div><div class="pd-h">Lead days</div><div class="pd-h">Order / send by</div><div class="pd-h">In / back by</div>${rows}</div>`
+    : `<div class="pd-none">Nothing to buy or send out for this line. Click a step above if that is wrong.</div>`;
+  const html=`<div class="pd-chips">${chips}</div>
+      ${L.due?'':'<div class="pd-flag" style="margin:0 10px 8px">No due date on this line, so the dates cannot be counted back. Set the due date.</div>'}
+      ${(L.noShop && L.rows.some(w=>w.on&&!w.locked&&/^Purchasing-/.test(w.name)))?'<div class="pd-flag info" style="margin:0 10px 8px">This card has no shop steps yet, so material and hardware are counted straight from the due date with no shop time allowed. Move those dates earlier, or fill the steps from the quote first.</div>':''}
+      ${grid}`;
+  return {html, late, miss, on};
+}
+// Change one row of a draft line (shared by both dialogs).
+function _pdRowSet(w, field, val){
+  if(!w||w.locked) return;
+  if(field==='lead'){ w.lead=_pdLead(val); w.leadHand=true; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
+  else if(field==='needBy'){ w.needBy=val||''; w.hand=true; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
+  else if(field==='start'){ w.start=val||''; w.hand=true; }
+  w.fresh=false;
+}
+// Write a draft line onto an order's steps.
+function _pdApplyLine(L, r){
+  const sch=ensureSchedule(r);
+  L.rows.forEach(w=>{
+    const s=sch.steps.find(x=>x.name===w.name); if(!s||w.locked) return;
+    if(w.on){ s.enabled=true; s.duration=w.lead; s.needBy=w.needBy||''; s.start=w.start||''; }
+    else if(w.on0 && !w.held) s.enabled=false;
+  });
+}
 function _pdRender(){
   const host=document.getElementById('pd-body'); if(!host||!_pd) return;
   const today=_pdTodayISO(); let late=0, miss=0, on=0;
   const lines=_pd.lines.map((L,li)=>{
     const r=orders.find(o=>o.id===L.id)||{};
-    const chips=L.rows.map((w,ri)=>`<button type="button" class="pd-chip${w.on?' on':''}${(w.on&&w.held)?' lock':''}" title="${w.on&&w.held?'Already has purchase lines, a PO or is on its way. Turn it off on the order card.':(w.on?'Not needed on this line':'Add '+esc2(_pdShort(w.name))+' to this line')}" onclick="window._pdTog(${li},${ri})">${procIcon(w.name,14)} ${esc2(_pdShort(w.name))}</button>`).join('');
-    const rows=L.rows.map((w,ri)=>{
-      if(!w.on) return '';
-      on++;
-      const buy=/^Purchasing-/.test(w.name);
-      const fl=_pdRowFlags(w, L.due, today);
-      if(fl.some(x=>x.k==='late')) late++;
-      if(fl.some(x=>x.k==='missing')) miss++;
-      const badS=fl.some(x=>x.k==='late'||x.k==='order'||(x.k==='missing'&&!w.start)), badN=fl.some(x=>x.k==='due'||(x.k==='missing'&&!w.needBy));
-      const tag=w.locked?(buy?'ordered':'sent out'):(w.fresh?'suggested':'');
-      const cells=w.locked
-        ? `<div class="pd-ro">${w.lead}</div><div class="pd-ro">${w.start?fmtDate(w.start):'—'}</div><div class="pd-ro">${w.needBy?fmtDate(w.needBy):'—'}</div>`
-        : `<input type="number" min="1" step="1" value="${w.lead}" title="Lead time in working days" onchange="window._pdSet(${li},${ri},'lead',this.value)">
-           <input type="date" class="${badS?'bad':''}" value="${w.start}" title="${buy?'Place the order by':'Send it out by'}" onchange="window._pdSet(${li},${ri},'start',this.value)">
-           <input type="date" class="${badN?'bad':''}" value="${w.needBy}" title="${buy?'Has to be in by':'Has to be back by'}" onchange="window._pdSet(${li},${ri},'needBy',this.value)">`;
-      return `<div class="pd-name">${procIcon(w.name,16)} <span>${esc2(_pdShort(w.name))}</span>${tag?` <small>${tag}</small>`:''}</div>${cells}`
-        + fl.map(x=>`<div class="pd-flag">${esc2(x.t)}</div>`).join('');
-    }).join('');
-    const grid=rows
-      ? `<div class="pd-grid"><div class="pd-h">Step</div><div class="pd-h">Lead days</div><div class="pd-h">Order / send by</div><div class="pd-h">In / back by</div>${rows}</div>`
-      : `<div class="pd-none">Nothing to buy or send out for this line. Click a step above if that is wrong.</div>`;
+    const b=_pdLineInner(L, 'window._pdTog('+li, 'window._pdSet('+li, today);
+    late+=b.late; miss+=b.miss; on+=b.on;
     return `<div class="pd-line">
       <div class="pd-lhead">
         <span class="pd-part">${esc2(r.part||r.desc||'(no part number)')}</span>
         <span class="pd-sub">${r.qty?('qty '+esc2(r.qty)):''}${r.job?(' · job '+esc2(r.job)):''}</span>
         <label>Due <input type="date" class="${L.due?'':'bad'}" value="${L.due}" onchange="window._pdDue(${li},this.value)"></label>
       </div>
-      <div class="pd-chips">${chips}</div>
-      ${L.due?'':'<div class="pd-flag" style="margin:0 10px 8px">No due date on this line, so the dates cannot be counted back. Set the due date.</div>'}
-      ${(L.noShop && L.rows.some(w=>w.on&&!w.locked&&/^Purchasing-/.test(w.name)))?'<div class="pd-flag info" style="margin:0 10px 8px">This card has no shop steps yet, so material and hardware are counted straight from the due date with no shop time allowed. Move those dates earlier, or use Fill from quote on the card first.</div>':''}
-      ${grid}
+      ${b.html}
     </div>`;
   }).join('');
   const sum=late?`<span style="color:#a32d2d"><i class="ti ti-alert-triangle"></i> ${late} date${late!==1?'s have':' has'} already passed. Move the due date or accept the risk.</span>`
@@ -6690,10 +6719,7 @@ window._pdTog=(li,ri)=>{
 };
 window._pdSet=(li,ri,field,val)=>{
   const w=_pd&&_pd.lines[li]&&_pd.lines[li].rows[ri]; if(!w||w.locked) return;
-  if(field==='lead'){ w.lead=_pdLead(val); if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
-  else if(field==='needBy'){ w.needBy=val||''; w.hand=true; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
-  else if(field==='start'){ w.start=val||''; w.hand=true; }
-  w.fresh=false; _pdRender();
+  _pdRowSet(w, field, val); _pdRender();
 };
 window._pdDue=(li,val)=>{
   const L=_pd&&_pd.lines[li]; if(!L) return;
@@ -6711,12 +6737,7 @@ window._pdSave=()=>{
   _pd.lines.forEach(L=>{
     const r=orders.find(o=>o.id===L.id); if(!r) return;
     if(L.due!==L.due0) r.due=L.due;
-    const sch=ensureSchedule(r);
-    L.rows.forEach(w=>{
-      const s=sch.steps.find(x=>x.name===w.name); if(!s||w.locked) return;
-      if(w.on){ s.enabled=true; s.duration=w.lead; s.needBy=w.needBy||''; s.start=w.start||''; }
-      else if(w.on0 && !w.held) s.enabled=false;
-    });
+    _pdApplyLine(L, r);
     r.datesPlanned={at, by};
   });
   const gate=_pd.gate; _pd=null;
@@ -6726,6 +6747,50 @@ window._pdSave=()=>{
   if(gate){ window._pdPassed=true; window.emailConfirmation(); }
 };
 window._pdSkip=()=>{ _pd=null; closeModal('pd-modal'); window._pdPassed=true; window.emailConfirmation(); };
+// ── Plan dates inside AI Extract ─────────────────────────────────────────────
+// Each PO line shows the same chips and date rows before the order exists. The draft (r._pd) is
+// rebuilt from a scratch order (the picked quote's steps + the line's due date) whenever the part,
+// quote or due date changes; what was ticked or typed by hand is carried over.
+function aiPdLine(r){
+  const q=aiQuoteFor(r);
+  const o={id:'_aipd', qty:aiNum(r.qty), due:r.due||'', desc:'-', notes:'Imported from Quote'};   // notes/desc set so the quote fill leaves them alone
+  if(q){ try{ applyQuoteToOrder(o, q); }catch(e){} }
+  const L=_pdSeedLine(o); L.order=o;
+  const old=r._pd;
+  if(old){
+    L.touched=old.touched;
+    L.rows.forEach(w=>{
+      const p=old.rows.find(x=>x.name===w.name); if(!p||w.locked) return;
+      if(p.tog && !(w.held&&!p.on)){ w.on=p.on; w.tog=true; }
+      if(p.leadHand){ w.lead=p.lead; w.leadHand=true; w.fresh=false; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
+      if(p.hand){ w.needBy=p.needBy; w.start=p.start; w.hand=true; w.fresh=false; }
+    });
+  }
+  r._pd=L; return L;
+}
+function aiPdHtml(r, i){
+  const L=aiPdLine(r);
+  const b=_pdLineInner(L, 'window.aiPdTog('+i, 'window.aiPdSet('+i, _pdTodayISO());
+  return `<div class="form-group full ai-pd" id="ai-pd-${i}"><label>Buying and outside dates <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0">tick what this line needs; dates count back from the due date</span></label><div class="pd-line" style="margin-top:4px">${b.html}</div></div>`;
+}
+function aiPdRefresh(i){ const r=aiParsed[i], d=document.getElementById('ai-pd-'+i); if(r&&d) d.outerHTML=aiPdHtml(r,i); }
+window.aiPdTog=(i,ri)=>{
+  const r=aiParsed[i], w=r&&r._pd&&r._pd.rows[ri]; if(!w) return;
+  if(w.on&&w.held) return;
+  w.on=!w.on; w.tog=true; r._pd.touched=true; aiPdRefresh(i);
+};
+window.aiPdSet=(i,ri,field,val)=>{
+  const r=aiParsed[i], w=r&&r._pd&&r._pd.rows[ri]; if(!w) return;
+  _pdRowSet(w, field, val); r._pd.touched=true; aiPdRefresh(i);
+};
+// On import: put the line's dates on the new order. false = the line never showed the block.
+function aiPdApply(o, r){
+  if(!r._pd) return false;
+  const L=aiPdLine(r);
+  _pdApplyLine(L, o);
+  if(o.due && (L.touched || L.rows.some(w=>w.on))) o.datesPlanned={at:Date.now(), by:(auth.currentUser&&auth.currentUser.email)||''};
+  return true;
+}
 // "Fill from quote" on a card that already exists. One match fills straight away; several (or none) open the quote picker.
 window._fillFromQuote=(id)=>{
   const r=orders.find(x=>x.id===id); if(!r) return;
@@ -6771,7 +6836,7 @@ function aiQuoteHtml(r, i){
     <select onchange="aiSetQuote(${i},this.value)">${ms.map(x=>`<option value="${x.id}"${q&&x.id===q.id?' selected':''}>${esc2(quoteLabel(x))}</option>`).join('')}<option value=""${q?'':' selected'}>No quote — leave the steps blank</option></select>
     <div class="ai-qnote">${q?('Fills the card: '+note):'The card will have no steps yet.'}</div></div>`;
 }
-window.aiSetQuote=(i,v)=>{ const r=aiParsed[i]; if(!r) return; r._q=v; const d=document.getElementById('ai-q-'+i); if(d) d.outerHTML=aiQuoteHtml(r,i); };
+window.aiSetQuote=(i,v)=>{ const r=aiParsed[i]; if(!r) return; r._q=v; const d=document.getElementById('ai-q-'+i); if(d) d.outerHTML=aiQuoteHtml(r,i); aiPdRefresh(i); };
 
 window.closeModal=(id)=>document.getElementById(id).style.display='none';
 
@@ -7372,7 +7437,7 @@ function aiRenderRows(){
         ${f('due','Due','','date')}
         ${f('desc','Material','w3')}${f('poNotes','PO notes','full')}
         ${chg?aiChgRowHtml(r,i,m.rows[i]):''}
-        ${(!chg||!(m.rows[i]||[]).length)?aiQuoteHtml(r,i):''}
+        ${(!chg||!(m.rows[i]||[]).length)?(aiQuoteHtml(r,i)+aiPdHtml(r,i)):''}
         ${aiDrawHtml(r,i)}
       </div>
     </div>`;
@@ -7396,6 +7461,7 @@ window.aiSet=(i,k,el)=>{
   if(k==='qty') el.classList.toggle('miss', !(aiNum(el.value)>0));
   if(k==='qty'||k==='cost'){ const t=document.getElementById('ai-tot-'+i); if(t) t.textContent=aiTot(r); }
   if(['part','rev','qty','cost','customer'].includes(k)){ if(k==='part') delete r._q; const qd=document.getElementById('ai-q-'+i); if(qd) qd.outerHTML=aiQuoteHtml(r,i); }
+  if(['part','rev','customer','due'].includes(k)) aiPdRefresh(i);
   // change mode: refresh this line's old → new without redrawing the input being typed in
   if(_aiChg&&_aiChg.mode==='change'&&['part','rev','qty','cost','due'].includes(k)){
     const m=aiChgMatches(), d=document.getElementById('ai-diff-'+i), t=document.getElementById('ai-mtag-'+i);
@@ -7433,7 +7499,7 @@ function aiNewOrder(r, ordered, drawJobs){
   orders.unshift(o);                 // add first so same-PO siblings get -2, -3…
   maybeAdvanceCounter(o.job);         // advance counter only when a new base is claimed
   if(o.customer) autoIndexCustomer(o.customer, r.poNotes||"");
-  { const q=aiQuoteFor(r); if(q) applyQuoteToOrder(o, q); setNeedByDates(o); }   // steps + purchase lines from the quote, dates from the due date
+  { const q=aiQuoteFor(r); if(q) applyQuoteToOrder(o, q); if(!aiPdApply(o, r)) setNeedByDates(o); }   // steps + purchase lines from the quote, dates from the due date
   expanded.add(o.id);                 // every imported card opens, ready for details
   return o;
 }
