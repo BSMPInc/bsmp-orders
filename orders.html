@@ -585,6 +585,38 @@ tr:hover .del-btn{opacity:1}
 .bod-t{font-size:15px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
 .bod-sum{flex:1;min-width:120px;font-size:12.5px;color:var(--text2)}
 .bod-body{flex:1;min-height:0;overflow-y:auto;padding:12px}
+/* Purchasing to discuss (Board meeting list) */
+.modal.mb{width:780px;max-width:97vw;height:90vh;max-height:90vh;padding:0;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);border-radius:0}
+.mb-chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--border2)}
+.mb-chip{font:inherit;font-size:12px;font-weight:700;padding:4px 10px;border:1px solid var(--border2);background:var(--card);color:var(--text2);cursor:pointer}
+.mb-chip.on{background:#6a1f2e;border-color:#6a1f2e;color:#fff}
+.mb-sec{display:flex;align-items:baseline;gap:8px;margin:14px 0 6px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6a1f2e;border-bottom:2px solid #6a1f2e;padding-bottom:3px}
+.mb-sec:first-child{margin-top:0}
+.mb-sec.late{color:var(--red);border-bottom-color:var(--red)}
+.mb-sec span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--text2);font-size:12px}
+.mb-sec button{margin-left:auto;font:inherit;font-size:12px;font-weight:700;background:none;border:0;color:var(--blue);cursor:pointer;padding:0}
+.mb-row{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--border2);border-left:4px solid #8a93a5;padding:7px 10px;margin-bottom:5px;cursor:pointer}
+.mb-row:hover{border-color:#6a1f2e;border-left-color:#6a1f2e}
+.mb-row.late{border-left-color:var(--red)}.mb-row.risk{border-left-color:#ba7517}
+.mb-date{flex:none;width:92px}
+.mb-date small{display:block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text3)}
+.mb-date b{display:block;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.mb-date em{display:block;font-style:normal;font-size:11px;font-weight:700;color:var(--red)}
+.mb-row.late .mb-date b{color:var(--red)}
+.mb-main{flex:1;min-width:0}
+.mb-l1{font-size:13.5px;font-weight:800;overflow-wrap:anywhere}
+.mb-l1 small{font-size:12px;font-weight:500;color:var(--text2)}
+.mb-l2{font-size:12.5px;color:var(--text);margin-top:2px;overflow-wrap:anywhere}
+.mb-l2 .pb{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;border:1px solid;padding:0 6px;margin-right:6px;vertical-align:1px}
+.mb-l3{font-size:11.5px;color:var(--text2);margin-top:2px}
+.mb-l3 .warn{color:var(--amber);font-weight:700}.mb-l3 .bad{color:var(--red);font-weight:700}
+.mb-st{flex:none;font-size:11px;font-weight:800;padding:2px 8px;border:1px solid;white-space:nowrap}
+.mb-st.need{color:var(--red);border-color:#a32d2d55;background:#f7ebeb}
+.mb-st.stock{color:var(--amber);border-color:#9a621255;background:#f6efdf}
+.mb-st.out{color:var(--blue);border-color:#2c5d8655;background:#e9eff5}
+.mb-empty{border:1px dashed var(--border2);padding:14px;text-align:center;font-size:12.5px;color:var(--text3);margin-bottom:6px}
+.mb-n{display:inline-block;min-width:16px;padding:0 5px;margin-left:2px;background:var(--red);color:#fff;font-size:10.5px;font-weight:800;text-align:center}
+@media(max-width:560px){.mb-row{flex-wrap:wrap}.mb-date{width:auto;display:flex;gap:6px;align-items:baseline}.mb-main{flex-basis:100%;order:3}}
 .bod-foot{padding:8px 14px;font-size:12px;color:var(--text2);background:var(--card);border-top:1px solid var(--border2)}
 .ss-sheet{border:1px solid var(--border2);background:#fff;color:var(--text3);width:28px;height:26px;line-height:0;font-size:15px;cursor:pointer;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .ss-sheet:hover{color:var(--accent);border-color:var(--accent)}
@@ -2185,6 +2217,7 @@ body.sb-hidden .topbar{padding-left:24px}
       <button class="btn" id="b-publish" onclick="bPublish()" title="Stamp the board's top-to-bottom order onto everyone's Today list"><i class="ti ti-send"></i> Publish to Today</button>
       <button class="btn" id="b-closeweek" onclick="bCloseWeek()" title="Save the week's record, clear finished cards, and carry unfinished work into the new week"><i class="ti ti-flag-check"></i> Close out week</button>
       <button class="btn" id="b-weeks" onclick="bShowWeeks()" title="Every closed-out week — invoiced vs target, frame results, and what carried over"><i class="ti ti-history"></i> Past weeks</button>
+      <button class="btn" id="b-buy" onclick="window._mbOpen()" title="What has to be bought, sent out or chased for this week and next. Read from the order cards."><i class="ti ti-shopping-cart"></i> Purchasing<span id="b-buy-n"></span></button>
       <span class="hint" id="board-hint"></span>
     </div>
     <div class="board-shell">
@@ -2951,6 +2984,7 @@ body.sb-hidden .topbar{padding-left:24px}
       <label class="ts-opt"><input type="checkbox" id="plan-cover" checked> Cover page: a copy of the Board</label>
       <div class="plan-fl">A planning page for each job in these Board boxes:</div>
       <div id="plan-frames"></div>
+      <label class="ts-opt"><input type="checkbox" id="plan-buy" checked> Purchasing page: what to buy, send out and chase, filled in from the order cards</label>
     </div>
     <label class="ts-opt"><input type="radio" name="plan-kind" value="day"> Daily afternoon review</label>
     <div id="plan-msg" class="ts-msg"></div>
@@ -2958,6 +2992,20 @@ body.sb-hidden .topbar{padding-left:24px}
       <button class="btn" onclick="window._planClose()">Cancel</button>
       <button class="btn primary" onclick="window._planPrint()"><i class="ti ti-printer"></i> Print</button>
     </div>
+  </div>
+</div>
+<!-- Board: purchasing to discuss at the weekly meeting (read-only list from the order cards) -->
+<div class="modal-bg" id="mb-modal" style="display:none;z-index:54" onclick="if(event.target===this)window._mbClose()">
+  <div class="modal mb" role="dialog" aria-modal="true" aria-label="Purchasing to discuss">
+    <div class="bod-bar">
+      <span class="bod-t"><i class="ti ti-shopping-cart"></i> Purchasing to discuss</span>
+      <span class="bod-sum" id="mb-sum"></span>
+      <button class="btn sm" onclick="window._mbGoto()" title="Make POs and mark things received on the Need PO page"><i class="ti ti-external-link"></i> Need PO</button>
+      <button class="btn sm" onclick="window._mbClose()" title="Close (Esc)"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="mb-chips" id="mb-chips"></div>
+    <div class="bod-body" id="mb-body"></div>
+    <div class="bod-foot"><i class="ti ti-info-circle"></i> Read from the order cards, nothing to type here. Dates are the order-by / send-by and in-by / back-by dates on each buying or outside step (Plan dates). Click a row to open its order.</div>
   </div>
 </div>
 <!-- Board: order card dialog (same card as Open Orders) -->
@@ -3429,6 +3477,7 @@ function startDataListeners(){
     tryRevealDeepOrder();
     if(document.getElementById('archive-page')?.style.display==='block') renderArchive();
     if(document.getElementById('board-page')?.style.display!=='none') renderBoardPage();
+    mbLive();
     queuesLiveRefresh();   // Work Queues (board or list) follows other devices' changes
     if(document.getElementById('shopmap-page')?.style.display==='block') renderShopMap();
     if(window._smCardId) smCardInfo();
@@ -9860,6 +9909,160 @@ function renderDispatch(){
   }).join('');
   renderDailyBrief(); renderTeamLoad();
 }
+// ── Purchasing to discuss (weekly meeting) ─────────────────────────────────────
+// One read-only list for the Friday planning talk: every buying or outside step that is
+// still open on an open order, split by what has to happen next. Nothing is stored; it is
+// rebuilt from the order cards each time, so there is no new data entry.
+//   need  = not on a PO yet (date = order-by / send-by)
+//   stock = "check stock first" is still unanswered (date = look-by, same as order-by)
+//   out   = on a PO or sent, not received (date = in-by / back-by)
+// Lines of one step that share a state, vendor and PO are one row.
+function mbRows(){
+  const today=_pdTodayISO(), rows=[], seen=new Set();
+  const dgap=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
+  orders.filter(r=>!r.archived && !isDoneRow(r)).forEach(r=>{
+    const cds=computeStepDates(r);
+    enabledOrdered(ensureSchedule(r)).forEach(s=>{
+      if(!isExternal(s.name)||s.done||s.receivedAt) return;
+      const cd=cds.find(x=>x.name===s.name), k=extKind(s.name);
+      const orderBy=s.start||(cd?toISO(cd.start):''), backBy=s.needBy||(cd?toISO(cd.end):'');
+      const groups=new Map();
+      stepLines(s).forEach(l=>{
+        if(l.receivedAt) return;
+        const po=String(l.vendorPO||'').trim(), vendor=(l.vendor||s.vendor||'').trim();
+        const state=(po||l.sentAt)?'out':(s.stock==='check'?'stock':'need');
+        const key=state+'|'+vendor.toLowerCase()+'|'+po;
+        if(!groups.has(key)) groups.set(key,{state,vendor,po,sentAt:'',items:[]});
+        const g=groups.get(key), nm=[l.pn,l.desc].filter(Boolean).join(' — '), q=lineBuyQty(l,r.qty);
+        if(nm) g.items.push(nm+(q?' ×'+q:''));
+        if(l.sentAt && l.sentAt>g.sentAt) g.sentAt=l.sentAt;
+        if(po) seen.add((vendor+'|'+po).toLowerCase());
+      });
+      groups.forEach(g=>{
+        // no order-by date on the card = nobody has planned it; the schedule's own date is only
+        // "today", so the row carries no date and goes in its own group instead of a made-up day
+        const out=g.state==='out', guess=!out&&!s.start, date=guess?'':(out?backBy:orderBy);
+        const late=!!date && date<today;
+        const risk=[];
+        if(guess) risk.push('no '+(k.a==='order'?'order-by':'send-by')+' date on the card');
+        else if(backBy && r.due && backBy>r.due) risk.push((k.b==='in'?'in':'back')+' after the order is due');
+        if(guess && r.due && r.due<today) risk.push('order is past due');
+        rows.push({id:r.id, gk:r.customer+'||'+(r.po||'verbal'), state:g.state, proc:s.name, kind:k,
+          date, late, days:late?dgap(date,today):0, risk, guess,
+          orderBy:guess?'':orderBy, backBy:guess?(s.needBy||''):backBy, sentAt:g.sentAt, vendor:g.vendor, vpo:g.po, items:g.items, detail:s.detail||'',
+          customer:r.customer||'', po:r.po||'', job:r.job||'', part:r.part||r.desc||'', qty:r.qty||'', due:r.due||''});
+      });
+    });
+  });
+  // an open PO record whose order is no longer open would otherwise drop out of sight
+  poRecList().forEach(p=>{
+    if(p.status==='received'||p.status==='void') return;
+    if(seen.has(((p.vendor||'')+'|'+p.po).toLowerCase())) return;
+    const it=(p.items||[])[0]||{};
+    rows.push({orphan:true, id:'', gk:'', state:'out', proc:p.proc||'', kind:extKind(p.proc||''), date:'', late:false, days:0,
+      risk:['never marked received, and its order is closed'], guess:false, orderBy:'', backBy:'', sentAt:p.shipDate||'',
+      vendor:p.vendor||'', vpo:p.po, items:normList(p.items).map(x=>x.item).filter(Boolean), detail:p.detail||'',
+      customer:it.customer||'', po:'', job:it.job||'', part:it.part||'', qty:'', due:''});
+  });
+  rows.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999') || (a.due||'9999').localeCompare(b.due||'9999') || a.customer.localeCompare(b.customer) || a.part.localeCompare(b.part));
+  return rows;
+}
+// Late, the rest of this week, next week (Monday to Sunday), later.
+function mbBuckets(rows){
+  const today=_pdTodayISO(), t=new Date();
+  const mon=_sbAddDays(today,-((t.getDay()+6)%7)), sun=_sbAddDays(mon,6), nmon=_sbAddDays(mon,7), nsun=_sbAddDays(mon,13);
+  const b={late:[], week:[], next:[], nodate:[], later:[], old:[], sun, nmon, nsun};
+  rows.forEach(x=>{ (x.orphan?b.old : x.late?b.late : !x.date?b.nodate : x.date<=sun?b.week : x.date<=nsun?b.next : b.later).push(x); });
+  return b;
+}
+const MB_STATE={need:'to buy or send', stock:'check stock', out:'waiting'};
+function mbDateLabel(x){ return x.state==='out' ? (x.kind.b==='in'?'In by':'Back by') : x.state==='stock' ? 'Look by' : (x.kind.a==='order'?'Order by':'Send by'); }
+function mbStateLabel(x){
+  if(x.state==='stock') return 'Check stock first';
+  if(x.state==='need') return x.kind.group==='purchasing'?'Needs a PO':'Needs a PO, not sent';
+  return x.kind.group==='purchasing'?'On order':'At vendor';
+}
+let _mbOn=false, _mbF='all', _mbLater=false, _mbOld=false;
+function mbRowHtml(x){
+  const col=PROCESS_COLORS[x.proc]||'#5b6675', out=x.state==='out';
+  const what=[x.items.length?x.items.slice(0,3).join('; ')+(x.items.length>3?' +'+(x.items.length-3)+' more':''):'', x.detail].filter(Boolean).join(' · ');
+  const other = out ? (x.sentAt?((x.kind.a==='order'?'ordered ':'sent ')+fmtDate(x.sentAt)):'')
+                    : (x.backBy?((x.kind.b==='in'?'in by ':'back by ')+fmtDate(x.backBy)):'');
+  const l3=[other, x.due?('order due '+fmtDate(x.due)):'' ].filter(Boolean).map(esc2)
+    .concat(x.risk.map(t=>`<span class="warn">${esc2(t)}</span>`)).join(' · ');
+  return `<div class="mb-row${x.late?' late':(x.risk.length?' risk':'')}" ${x.gk?`data-gk="${esc2(x.gk)}" data-id="${esc2(x.id)}"`:''} title="${x.gk?'Open the order card':''}">
+    <div class="mb-date"><small>${mbDateLabel(x)}</small><b>${x.date?fmtDate(x.date):'no date'}</b>${x.late?`<em>${x.days} day${x.days!==1?'s':''} late</em>`:''}</div>
+    <div class="mb-main">
+      <div class="mb-l1">${esc2(x.part||'—')}${x.qty?` <small>×${esc2(x.qty)}</small>`:''} <small>· ${esc2(x.customer)}${x.po?' · PO '+esc2(x.po):''}${x.job?' · Job '+esc2(x.job):''}</small></div>
+      <div class="mb-l2"><span class="pb" style="color:${col};border-color:${col}66">${procIcon(x.proc,12)} ${esc2(shortProc(x.proc))}</span>${esc2(what)||'<span style="color:var(--text3)">nothing listed on the step</span>'}${x.vendor?` · <b>${esc2(x.vendor)}</b>`:(x.state==='out'?'':' · <span style="color:var(--text3)">no vendor yet</span>')}${x.vpo?` · PO ${esc2(x.vpo)}`:''}</div>
+      ${l3?`<div class="mb-l3">${l3}</div>`:''}
+    </div>
+    <span class="mb-st ${x.state}">${mbStateLabel(x)}</span>
+  </div>`;
+}
+function mbRender(){
+  const body=document.getElementById('mb-body'); if(!body||!_mbOn) return;
+  const all=mbRows(), cnt=k=>all.filter(x=>x.state===k).length;
+  const rows=_mbF==='all'?all:all.filter(x=>_mbF==='need'?(x.state!=='out'):(x.state==='out'));
+  const b=mbBuckets(rows), ab=mbBuckets(all);
+  document.getElementById('mb-sum').innerHTML = all.length
+    ? `${ab.late.length?`<b style="color:var(--red)">${ab.late.length} late</b> · `:''}<b>${ab.week.length}</b> this week · <b>${ab.next.length}</b> next week${ab.nodate.length?` · <b style="color:var(--amber)">${ab.nodate.length} with no date</b>`:''} · <b>${ab.later.length}</b> later`
+    : '';
+  const chip=(k,t,n)=>`<button type="button" class="mb-chip${_mbF===k?' on':''}" onclick="window._mbFilter('${k}')">${t} (${n})</button>`;
+  document.getElementById('mb-chips').innerHTML = chip('all','All',all.length)+chip('need','To buy or send out',cnt('need')+cnt('stock'))+chip('out','Ordered or out, waiting',cnt('out'));
+  const top=body.scrollTop;
+  const sec=(cls,title,hint,list,always)=> (list.length||always) ? `<div class="mb-sec ${cls}">${title} <span>${hint}</span></div>${list.length?list.map(mbRowHtml).join(''):'<div class="mb-empty">Nothing here.</div>'}` : '';
+  body.innerHTML = !all.length
+    ? `<div class="mb-empty">No open buying or outside steps on any open order.</div>`
+    : sec('late','Late','the date has passed',b.late,false)
+      + sec('','This week',`through ${fmtDate(b.sun)}`,b.week,true)
+      + sec('','Next week',`${fmtDate(b.nmon)} to ${fmtDate(b.nsun)}`,b.next,true)
+      + sec('','No date set','no order-by or send-by date on the order card yet. Set one in Plan dates.',b.nodate,false)
+      + (b.later.length ? `<div class="mb-sec">Later <span>${b.later.length} more after ${fmtDate(b.nsun)}</span><button type="button" onclick="window._mbLaterToggle()">${_mbLater?'Hide':'Show'}</button></div>${_mbLater?b.later.map(mbRowHtml).join(''):''}` : '')
+      + (b.old.length ? `<div class="mb-sec">Old POs to clean up <span>${b.old.length} never marked received, order already closed</span><button type="button" onclick="window._mbOldToggle()">${_mbOld?'Hide':'Show'}</button></div>${_mbOld?b.old.map(mbRowHtml).join(''):''}` : '');
+  body.scrollTop=top;
+}
+// the little red count on the Board's Purchasing button = rows already late
+function mbBadge(){
+  const el=document.getElementById('b-buy-n'); if(!el) return;
+  let n=0; try{ n=mbRows().filter(x=>x.late).length; }catch(e){}
+  el.innerHTML = n?` <span class="mb-n">${n}</span>`:'';
+}
+function mbLive(){ if(_mbOn) mbRender(); }
+window._mbOpen=()=>{ _mbOn=true; document.getElementById('mb-modal').style.display='flex'; mbRender(); document.getElementById('mb-body').scrollTop=0; };
+window._mbClose=()=>{ _mbOn=false; document.getElementById('mb-modal').style.display='none'; document.getElementById('mb-body').innerHTML=''; };
+window._mbFilter=(k)=>{ _mbF=k; mbRender(); };
+window._mbLaterToggle=()=>{ _mbLater=!_mbLater; mbRender(); };
+window._mbOldToggle=()=>{ _mbOld=!_mbOld; mbRender(); };
+window._mbGoto=()=>{ window._mbClose(); showPage('needpo'); };
+document.addEventListener('click',e=>{
+  const row=e.target.closest&&e.target.closest('#mb-body .mb-row[data-gk]'); if(!row) return;
+  const id=row.dataset.id, r=orders.find(o=>String(o.id)===String(id));
+  window._bodOpen(row.dataset.gk, r?r.id:null);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!_mbOn||_bodGk) return;
+  const others=[...document.querySelectorAll('.modal-bg')].some(m=>m.id!=='mb-modal'&&getComputedStyle(m).display!=='none');
+  if(!others) window._mbClose();
+});
+// The same list as a printed page for the weekly packet: late, this week and next week.
+function mbPrintPage(logoHtml, dateStr){
+  const b=mbBuckets(mbRows());
+  const grp=(title,list)=> list.length ? `<tr class="pu-g"><td colspan="5">${title} (${list.length})</td></tr>`+list.map(x=>{
+    const what=[x.items.length?x.items.slice(0,3).join('; ')+(x.items.length>3?' +'+(x.items.length-3)+' more':''):'', x.detail].filter(Boolean).join(' · ');
+    return `<tr><td class="${x.late?'late':''}"><small>${mbDateLabel(x)}</small><b>${x.date?fmtDate(x.date):'no date'}</b>${x.late?`<small class="late">${x.days} day${x.days!==1?'s':''} late</small>`:''}</td>
+      <td><b>${esc2(x.part||'—')}</b><small>${esc2([x.customer, x.po&&('PO '+x.po), x.job&&('Job '+x.job), x.due&&('due '+fmtDate(x.due))].filter(Boolean).join(' · '))}</small></td>
+      <td><b>${esc2(shortProc(x.proc))}${x.vendor?' · '+esc2(x.vendor):''}${x.vpo?' · PO '+esc2(x.vpo):''}</b><small>${esc2(what)}</small>${x.risk.length?`<small class="late">${esc2(x.risk.join(' · '))}</small>`:''}</td>
+      <td>${mbStateLabel(x)}</td><td></td></tr>`; }).join('') : '';
+  const body=grp('Late',b.late)+grp('This week, through '+fmtDate(b.sun),b.week)+grp('Next week, '+fmtDate(b.nmon)+' to '+fmtDate(b.nsun),b.next)+grp('No date set on the order card',b.nodate);
+  return `<section class="pg pu">
+    <div class="hd">${logoHtml}<div><div class="t1">Purchasing to discuss</div><div class="t2">Printed ${esc2(dateStr)}</div></div></div>
+    <div class="cv-note">From the order cards: what still needs a PO, what is ordered or out and not back, with the date each one is needed. Write the decision and who owns it.</div>
+    <table class="pu-t"><thead><tr><th style="width:13%">Date</th><th style="width:27%">Job</th><th style="width:30%">What / vendor</th><th style="width:12%">Status</th><th>Decision / who</th></tr></thead>
+      <tbody>${body||'<tr><td colspan="5">Nothing to buy, send out or chase through next week.</td></tr>'}</tbody></table>
+    ${(b.later.length||b.old.length)?`<div class="cv-note" style="margin-top:6px">Not on this page: ${[b.later.length&&(b.later.length+' due after '+fmtDate(b.nsun)), b.old.length&&(b.old.length+' old POs never marked received')].filter(Boolean).join(', ')}. See Purchasing on the Board.</div>`:''}
+  </section>`;
+}
 // ── Meeting sheet (Work Queues) ────────────────────────────────────────────────
 // A one-page form to WRITE on, not a report: it gives the weekly planning talk and the
 // daily afternoon review a fixed agenda. Only a small line of numbers comes from the app.
@@ -9996,6 +10199,11 @@ window._planPrint=()=>{
     .pi.dn{color:#aaa;border-color:#ddd;background:#f4f4f4}
     .pi.cur{border:2px solid #6a1f2e;color:#6a1f2e}
     .pi-none{font-size:10px;color:#777;line-height:1.4}
+    .pu-t{margin-top:8px}.pu-t th{border-top:1px solid #b9b3a0}
+    .pu-t td{height:auto;font-weight:400;font-size:10.5px;white-space:normal;vertical-align:top;padding:4px 6px}
+    .pu-t td b{display:block;font-size:11px;font-weight:700}.pu-t td small{display:block;font-size:9px;color:#555}
+    .pu-t td.late b,.pu-t small.late{color:#a32d2d;font-weight:700}
+    .pu-t tr{page-break-inside:avoid}.pu-t tr.pu-g td{background:#efece2;font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6a1f2e;padding:3px 6px}
     .jp-key{font-size:9.5px;color:#555;margin-top:6px;display:flex;align-items:center;gap:5px}
     .jp-key .pi{width:20px;height:18px;margin:0 0 0 8px}.jp-key .pi:first-child{margin-left:0}
     .jp-need{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;page-break-inside:avoid}
@@ -10032,6 +10240,7 @@ window._planPrint=()=>{
     ${kind==='week'?week:day}
     <div class="ft"><span>Edgar</span><span>Bert</span></div>
     </section>
+    ${(kind==='week' && document.getElementById('plan-buy').checked) ? mbPrintPage(logoHtml, dateStr) : ''}
     ${jobPages}
     <script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script></body></html>`;
   w.document.open(); w.document.write(doc); w.document.close();
@@ -11924,6 +12133,7 @@ window._bodOpen=(gk,rowId)=>{
 window._bodClose=()=>{
   if(!_bodGk) return;
   bodHide(); render();
+  mbLive();
   if(document.getElementById('board-page')?.style.display!=='none') renderBoardPage();
 };
 window._bodGoto=(page)=>{
@@ -11933,7 +12143,7 @@ window._bodGoto=(page)=>{
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||!_bodGk) return;
   // leave Escape to anything open on top of the order card (pickers, drawing viewer, other dialogs)
-  const others=[...document.querySelectorAll('.modal-bg')].some(m=>m.id!=='bod-modal'&&getComputedStyle(m).display!=='none');
+  const others=[...document.querySelectorAll('.modal-bg')].some(m=>m.id!=='bod-modal'&&m.id!=='mb-modal'&&getComputedStyle(m).display!=='none');
   const pick=[...document.querySelectorAll('.picker')].some(p=>getComputedStyle(p).display!=='none');
   if(!others&&!pick) window._bodClose();
 });
@@ -12056,6 +12266,7 @@ function renderBoardPage(){
   }
   const sbHost=document.getElementById('board-sb');
   if(sbHost){ let h=''; try{h=_sbSectionHtml();}catch(e){} sbHost.innerHTML=h; }
+  mbBadge();
   _bFrameTotals=bFrameTotals();
   cv.innerHTML=Object.values(BOARD).filter(Boolean).map(bItemHtml).join('');
   const tray=document.getElementById('board-tray');
@@ -12077,6 +12288,7 @@ function startPOsListener(){
     POS = snap.val()||{};
     if(document.getElementById('needpo-page')?.style.display!=='none') renderNeedPO();
     if(document.getElementById('board-page')?.style.display!=='none') renderBoardPage();
+    mbLive();
     updateNavBadges&&updateNavBadges();
   }, ()=>{});
 }

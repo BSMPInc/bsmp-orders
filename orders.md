@@ -146,6 +146,27 @@ through, and have the decisions land on per-employee task sheets in Work Queues.
 - Test harness: `dev/build_board_dialog_test.py` writes `_bodtest.html`, the whole app on
   fake data with Firebase stubbed (no live reads or writes). Delete the html when done.
 
+### Purchasing to discuss (weekly meeting, added 2026-12-10)
+
+For the Friday planning meeting: one read-only list of what has to be bought, sent out or
+chased. Nothing is stored and nothing is typed; it is rebuilt from the order cards.
+- **Where:** Board toolbar **Purchasing** button (`#b-buy`, red count = rows already late)
+  opens `#mb-modal`. The weekly Meeting sheet packet prints the same list as its own page
+  (`mbPrintPage`, tick box `#plan-buy` in the Meeting sheet dialog, on by default).
+- **Rows** (`mbRows`): every enabled, not-done buying / outside step on an open order
+  (`!archived && !isDoneRow`, any status, not only Need Purchase Order). Lines of one step
+  that share state + vendor + PO are one row. States: `need` (no PO; date = order-by /
+  send-by `step.start`), `stock` ("check stock first" unanswered), `out` (on a PO or sent,
+  not received; date = in-by / back-by, `step.needBy` or the schedule's end date).
+- **Groups** (`mbBuckets`): Late, This week (through Sunday), Next week (Mon to Sun),
+  No date set (no `step.start` on the card, so no made-up date is shown), Later (folded),
+  Old POs to clean up (open `pos` records whose order is closed; folded, not printed).
+- **Marks:** red = date passed (days late shown); amber = no date on the card, in / back
+  after the order due date, or an unplanned step on an order already past due.
+- Click a row = the Board order dialog on top (`_bodOpen`); the list repaints when it
+  closes and on live order / PO changes (`mbLive`). Filter chips: All / To buy or send
+  out / Ordered or out, waiting.
+
 ### Open Orders feeds the board (added 2026-10-12)
 
 Managers can place parts on the Work Queues board straight from Open Orders:
