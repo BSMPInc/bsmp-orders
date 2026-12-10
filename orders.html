@@ -4708,6 +4708,7 @@ function detailInner(r){
     // Outside / purchasing step = ONE readable line (what, who from, the two dates, PO state).
     // Edit opens the fields under it: dates in the order they happen, the spec, and the items.
     const kk=extKind(p), buyStep=kk.group==='purchasing';
+    const iOpen=!ext && !done && _intOpen.has(slKey);
     const effStart=ext?(step.start||(cd?toISO(cd.start):'')):'', effBack=ext?(step.needBy||(cd?toISO(cd.end):'')):'';
     const extSum = !ext ? '' : (()=>{
       if(done) return esc2((step.receivedAt?((step.stock==='have'?'from stock ':(buyStep?'received ':'back '))+fmtDate(String(step.receivedAt).slice(0,10))):(step.doneAt?('done '+fmtDate(step.doneAt.slice(0,10))):'done')));
@@ -4738,7 +4739,23 @@ function detailInner(r){
     </div>` : '';
     const ctlInner = ext
       ? `<span class="ss-sum" title="${roll?esc2(roll.tip):''}">${extSum}</span>${done?'':`<button type="button" class="ss-editbtn${open?' on':''}" onclick="window._slToggle('${r.id}','${pJs}',event)" title="${open?'Close':'Dates, spec and items for this step'}"><i class="ti ti-${open?'chevron-up':'edit'}"></i> ${open?'Close':'Edit'}</button>`}`
-      : `${rightControls}<span class="ss-spacer"></span><span class="ss-date${done?' done':''}">${dateLabel}</span>`;
+      : (()=>{
+        // in-house step: same idea, one line (dates, count, ready or waiting); Edit opens the fields
+        if(done) return `<span class="ss-sum">${dateLabel}</span>`;
+        const bits=[];
+        const a=ms?`<span class="${msLate?'late':''}">start by ${fmtDate(toISO(ms.mustStart))}${msLate?' (late)':''}</span>`:'';
+        const nbLate=step.needBy && step.needBy<toISO(new Date());
+        const b=step.needBy?`<span class="${nbLate?'late':''}">done by ${fmtDate(step.needBy)}${nbLate?' (late)':''}</span>`:'';
+        if(a||b) bits.push([a,b].filter(Boolean).join(' → '));
+        if(Number(step.qtyDone)>0) bits.push(`<b>${esc2(step.qtyDone)} of ${qtyNeeded||'—'}</b> done`);
+        bits.push(stepStatus(r,p)==='ready'?'<span style="color:#1f7d57;font-weight:700">ready</span>':'<span class="mut">waiting</span>');
+        return `<span class="ss-sum">${bits.join(' <i>·</i> ')}</span><button type="button" class="ss-editbtn${iOpen?' on':''}" onclick="window._intToggle('${r.id}','${pJs}',event)" title="${iOpen?'Close':'Done-by date, days and parts done for this step'}"><i class="ti ti-${iOpen?'chevron-up':'edit'}"></i> ${iOpen?'Close':'Edit'}</button>`;
+      })();
+    const intPanel = iOpen ? `<div class="ss-vwrap" onclick="event.stopPropagation()"><div class="ss-panel"><div class="ss-edit">
+        <div class="f"><span>Done by</span>${sdate('needBy', step.needBy, 'This step has to be done by. Left empty it is counted from the due date.', false, ms?toISO(ms.mustFinish):'')}</div>
+        <div class="f"><span>Days</span><input type="number" min="1" step="1" value="${step.duration??defDur(p)}" title="Working days allowed for this step" onchange="window._stepDuration('${r.id}','${p}',this.value)"></div>
+        <div class="f"><span>Parts done</span><span style="display:flex;align-items:center;gap:6px"><input type="number" min="0" placeholder="0" value="${step.qtyDone??''}" title="Parts completed" onchange="window._stepQty('${r.id}','${p}',this.value)"><span style="font-size:12px;color:var(--text2)">of ${qtyNeeded||'—'}</span>${step.laserAt?`<i class="ti ti-bolt" style="font-size:13px;color:#0066ff" title="Count came from the Laser app${step.laserBy?' ('+esc2(step.laserBy)+')':''}"></i>`:''}</span></div>
+      </div></div></div>` : '';
     return`<div class="sched-step ss-on${done?' ss-done':''}">
       <i class="ti ti-${done?'circle-check-filled':'circle'} ss-check" style="cursor:pointer;color:${done?'var(--text3)':'var(--border2)'}" title="${done?'Mark not done':'Mark complete'}" onclick="window._toggleStepDone('${r.id}','${p}',event)"></i>
       <span class="ss-move">
@@ -4751,7 +4768,7 @@ function detailInner(r){
       <span class="ss-assignee-cell">${team.length?`<select class="ss-assignee" title="Assigned to" onchange="window._stepAssignee('${r.id}','${p}',this.value)" onclick="event.stopPropagation()" ${done?'disabled':''}>${assigneeOptions(p, step.assignee||'')}</select>`:''}</span>
       <span class="ss-ctl">${ctlInner}${(!ext&&!done)?`<button type="button" class="ss-sheet${step.sheet?' on':''}" title="${step.sheet?'On the printed task sheet. Click to take it off':'Put this step on the task sheet of the person assigned'}" aria-pressed="${step.sheet?'true':'false'}" onclick="event.stopPropagation();window._stepSheet('${r.id}','${pJs}')"><i class="ti ti-printer"></i></button>`:''}${chatBtnStep(r,p)}${holdMiniHtml(r,p,done)}</span>
       <i class="ti ti-x ss-rm" style="cursor:pointer;color:var(--red);font-size:14px" title="Remove step" onclick="window._toggleStep('${r.id}','${p}',event)"></i>
-    </div>${vendorRow}`;
+    </div>${vendorRow}${intPanel}`;
   };
   const rowsOf = (pred)=>ord.map((s,i)=>({s,i})).filter(o=>pred(o.s)).map(o=>renderRow(o.s,o.i)).join('');
   const extRows = rowsOf(s=>isExternal(s.name));
@@ -12886,10 +12903,16 @@ function _slStep(id,name){
 // there's something to summarise. Touching a line counts as wanting it open,
 // so the list can't fold up under someone mid-entry.
 const _slOpen=new Map();
+const _intOpen=new Set();   // in-house steps whose Edit panel is open
 function slIsOpen(key, step){
   if(_slOpen.has(key)) return _slOpen.get(key);
   return false;   // closed until Edit is clicked: the summary line already says what is on the step
 }
+window._intToggle=(id,name,e)=>{
+  if(e) e.stopPropagation();
+  const k=id+'|'+name; if(_intOpen.has(k)) _intOpen.delete(k); else _intOpen.add(k);
+  render();
+};
 window._slToggle=(id,name,e)=>{
   if(e) e.stopPropagation();
   const c=_slStep(id,name); if(!c) return;
