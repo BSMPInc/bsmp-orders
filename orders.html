@@ -816,6 +816,12 @@ tr:hover .del-btn{opacity:1}
 .pd-grid .pd-ro{font-size:12.5px;color:var(--text2)}
 .pd-flag{grid-column:1/-1;font-size:11.5px;font-weight:600;color:#a32d2d;background:#f7ebeb;padding:5px 8px;margin-top:-2px}
 .pd-flag.info{color:var(--text2);background:var(--bg)}
+.pd-stock{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:0}
+.pd-stock input{width:13px!important;height:13px!important;margin:0;padding:0}
+.pd-grid .pd-name{flex-wrap:wrap}
+.stk-ask{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;font-weight:700;color:#9a6212;background:#f6efdf;border:1px solid #e6d7b0;padding:4px 8px;margin:2px 0 4px}
+.stk-b{font:inherit;font-size:11px;font-weight:700;height:22px;padding:0 9px;border:1px solid var(--border2);background:#fff;color:var(--text2);cursor:pointer}
+.stk-b.yes{background:#1f7d57;border-color:#1f7d57;color:#fff}
 .pd-none{padding:2px 10px 10px;font-size:12px;color:var(--text3)}
 .pd-foot{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
 .pd-foot .pd-sum{flex:1;min-width:140px;font-size:12px;font-weight:600}
@@ -4632,7 +4638,7 @@ function detailInner(r){
     const ms=msMap[idx];
     const msLate = ms && !done && ms.mustStart.getTime() < todayWS;
     let dateLabel='';
-    if(done){ dateLabel = step.doneAt ? `done ${fmtDate(step.doneAt.slice(0,10))}` : 'done'; }
+    if(done){ dateLabel = (step.doneAt ? `done ${fmtDate(step.doneAt.slice(0,10))}` : 'done') + (step.stock==='have'?' · from stock':''); }
     else if(ms){ dateLabel = `<span style="color:${msLate?'var(--red)':'var(--text2)'};font-weight:${msLate?'700':'400'}" title="Latest this step can start to make the due date">start by ${fmtDate(toISO(ms.mustStart))}</span>`; }
     else if(ext && cd){ dateLabel = `${fmtDate(toISO(cd.start))} → ${fmtDate(toISO(cd.end))}`; }
     else if(!ext){ dateLabel = stepStatus(r,p)==='ready' ? 'ready' : 'waiting'; }
@@ -4696,6 +4702,7 @@ function detailInner(r){
       </button>`;
     })() : '';
     const vendorRow = (ext && !done) ? `<div class="ss-vwrap" onclick="event.stopPropagation()">
+      ${stockAskHtml(r, step)}
       <div class="ss-vrow">
         ${chip}
         <input class="ss-vin grow" placeholder="Process / details — e.g. Type II black" value="${esc2(step.detail||'')}" onchange="window._stepVendorInfo('${r.id}','${pJs}','detail',this.value)">
@@ -6575,6 +6582,48 @@ function _pdTodayISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.
 function _pdOpenItems(items){ return (items||[]).filter(r=>r && !r.archived && !['Completed','Ready for Invoice','Invoiced'].includes(r.status)); }
 function _pdLead(v){ return Math.max(1, Math.ceil(Number(v)||1)); }
 function _pdBack(nbISO, lead){ return toISO(subBusinessDays(new Date(nbISO+'T00:00:00'), _pdLead(lead))); }
+// ── Check stock first (2026-12-09) ───────────────────────────────────────────
+// Stock is not counted in the app, so nothing here knows what is on the shelf. A purchasing step
+// can be flagged step.stock='check': somebody has to look before the order-by date. The answer is
+// recorded on the step: Have it -> stock='have', the step is done "from stock" and never needs a
+// PO; Don't have it -> the flag clears and it is bought as normal, on its original dates.
+// While any step on the order is waiting for a look, the order's Inventory Check step is on,
+// with a need-by of the earliest order-by date, so the look shows up as a task.
+function stockChecks(r){ return normList(r.schedule&&r.schedule.steps).filter(s=>s&&s.enabled&&isExternal(s.name)&&s.stock==='check'&&!s.done&&!s.receivedAt); }
+function syncStockCheck(r){
+  const sch=ensureSchedule(r), ic=sch.steps.find(x=>x.name==='Inventory Check'); if(!ic) return;
+  const open=stockChecks(r);
+  if(open.length){
+    if(!ic.enabled){ ic.enabled=true; ic.autoStock=true; }
+    if(ic.autoStock){ ic.done=false; delete ic.doneAt; const by=open.map(s=>s.start).filter(Boolean).sort()[0]; if(by) ic.needBy=by; }
+  } else if(ic.autoStock && ic.enabled && !ic.done){
+    // every look is answered: the task is finished. Nobody ever looked (flag taken off again) -> take the task back off.
+    if(sch.steps.some(x=>x.stockAt)){ ic.done=true; ic.doneAt=new Date().toISOString(); }
+    else { ic.enabled=false; delete ic.autoStock; }
+  }
+}
+window._stockAnswer=(id, name, have, e)=>{
+  if(e) e.stopPropagation();
+  const r=orders.find(o=>o.id===id), s=_extStep(id,name); if(!r||!s) return;
+  const t=_pdTodayISO(), by=(auth.currentUser&&auth.currentUser.email)||'';
+  s.stockAt=t; s.stockBy=by;
+  if(have){
+    ensureStepLines(s).forEach(l=>{ if(!l.receivedAt){ l.receivedAt=t; l.fromStock=true; } });
+    syncStepFromLines(s, r.qty);
+    s.stock='have'; s.receivedAt=t; s.done=true; s.doneAt=t;
+  } else { s.stock=''; s.stockNone=true; }
+  syncStockCheck(r);
+  if(have) autoAdvanceStatus(r);
+  saveDB(); invalidateSched(); render(); renderSchedule();
+  if(document.getElementById('needpo-body')) renderNeedPO();
+};
+function stockAskHtml(r, s){
+  if(s.stock!=='check' || s.done) return '';
+  const pJs=s.name.replace(/'/g,"\\'");
+  return `<span class="stk-ask" onclick="event.stopPropagation()"><i class="ti ti-eye-search"></i> Check stock first${s.start?(' · look by '+fmtDate(s.start)):''}
+    <button type="button" class="stk-b yes" onclick="window._stockAnswer('${r.id}','${pJs}',true,event)" title="It is on the shelf: no PO, marked from stock">Have it</button>
+    <button type="button" class="stk-b" onclick="window._stockAnswer('${r.id}','${pJs}',false,event)" title="Not on the shelf: buy it as normal, same order-by date">Don't have it</button></span>`;
+}
 function _pdStepLocked(s){ return !!(s.done||s.sentAt||s.receivedAt||stepLines(s).some(l=>l.sentAt||l.receivedAt)); }
 // What is still open on these orders. unplanned = a line nobody has looked at (no outside steps and
 // never saved here), missing = an outside step without both dates, late = an order-by date already past.
@@ -6614,7 +6663,7 @@ function _pdSeedLine(r){
     const s=sch.steps.find(x=>x.name===name)||{name};
     const locked=_pdStepLocked(s);
     const held=locked||!!s.vendorPO||stepLines(s).some(l=>((l.pn||'')+(l.desc||'')).trim()||l.vendorPO);
-    const w={name, on:!!s.enabled, on0:!!s.enabled, locked, held, lead:_pdLead(s.duration ?? defDur(name)), needBy:s.needBy||'', start:s.start||'', fresh:false, hand:false};
+    const w={name, on:!!s.enabled, on0:!!s.enabled, locked, held, stock:s.stock==='check', have:s.stock==='have', lead:_pdLead(s.duration ?? defDur(name)), needBy:s.needBy||'', start:s.start||'', fresh:false, hand:false};
     if(!locked && nbOf){
       if(!w.needBy){ w.needBy=toISO(nbOf(name)); w.fresh=true; }
       if(!w.start){ w.start=_pdBack(w.needBy,w.lead); w.fresh=true; }
@@ -6632,7 +6681,7 @@ function _pdRowFlags(w, due, today){
   if(!w.start||!w.needBy){ f.push({k:'missing', t:'Needs both dates.'}); return f; }
   if(w.start<today){
     const inBy=toISO(addBusinessDays(new Date(), w.lead));
-    f.push({k:'late', t:(buy?'Order-by':'Send-by')+' date has passed. '+(buy?'Ordered':'Sent')+' today with '+w.lead+' working day'+(w.lead!==1?'s':'')+' lead time, it is '+(buy?'in':'back')+' '+fmtDate(inBy)+'.'});
+    f.push({k:'late', t:(w.stock?'Nobody has checked stock yet and the order-by':(buy?'Order-by':'Send-by'))+' date has passed. '+(buy?'Ordered':'Sent')+' today with '+w.lead+' working day'+(w.lead!==1?'s':'')+' lead time, it is '+(buy?'in':'back')+' '+fmtDate(inBy)+'.'});
   }
   if(w.start>w.needBy) f.push({k:'order', t:(buy?'Order-by':'Send-by')+' is after the '+(buy?'in-by':'back-by')+' date.'});
   if(due && w.needBy>due) f.push({k:'due', t:(buy?'In':'Back')+' after the due date ('+fmtDate(due)+').'});
@@ -6651,13 +6700,14 @@ function _pdLineInner(L, tog, set, today){
     if(fl.some(x=>x.k==='late')) late++;
     if(fl.some(x=>x.k==='missing')) miss++;
     const badS=fl.some(x=>x.k==='late'||x.k==='order'||(x.k==='missing'&&!w.start)), badN=fl.some(x=>x.k==='due'||(x.k==='missing'&&!w.needBy));
-    const tag=w.locked?(buy?'ordered':'sent out'):(w.fresh?'suggested':'');
+    const tag=w.locked?(w.have?'from stock':(buy?'ordered':'sent out')):(w.fresh?'suggested':'');
+    const stk=(buy&&!w.locked)?`<label class="pd-stock" title="You may already have this. Someone looks before the order-by date; if it is not there it is bought as normal."><input type="checkbox" ${w.stock?'checked':''} onchange="${set},${ri},'stock',this.checked)"> check stock first</label>`:'';
     const cells=w.locked
       ? `<div class="pd-ro">${w.lead}</div><div class="pd-ro">${w.start?fmtDate(w.start):'—'}</div><div class="pd-ro">${w.needBy?fmtDate(w.needBy):'—'}</div>`
       : `<input type="number" min="1" step="1" value="${w.lead}" title="Lead time in working days" onchange="${set},${ri},'lead',this.value)">
          <input type="date" class="${badS?'bad':''}" value="${w.start}" title="${buy?'Place the order by':'Send it out by'}" onchange="${set},${ri},'start',this.value)">
          <input type="date" class="${badN?'bad':''}" value="${w.needBy}" title="${buy?'Has to be in by':'Has to be back by'}" onchange="${set},${ri},'needBy',this.value)">`;
-    return `<div class="pd-name">${procIcon(w.name,16)} <span>${esc2(_pdShort(w.name))}</span>${tag?` <small>${tag}</small>`:''}</div>${cells}`
+    return `<div class="pd-name">${procIcon(w.name,16)} <span>${esc2(_pdShort(w.name))}</span>${tag?` <small>${tag}</small>`:''}${stk}</div>${cells}`
       + fl.map(x=>`<div class="pd-flag">${esc2(x.t)}</div>`).join('');
   }).join('');
   const grid=rows
@@ -6672,6 +6722,7 @@ function _pdLineInner(L, tog, set, today){
 // Change one row of a draft line (shared by both dialogs).
 function _pdRowSet(w, field, val){
   if(!w||w.locked) return;
+  if(field==='stock'){ w.stock=!!val; w.stockHand=true; return; }
   if(field==='lead'){ w.lead=_pdLead(val); w.leadHand=true; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
   else if(field==='needBy'){ w.needBy=val||''; w.hand=true; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
   else if(field==='start'){ w.start=val||''; w.hand=true; }
@@ -6684,7 +6735,9 @@ function _pdApplyLine(L, r){
     const s=sch.steps.find(x=>x.name===w.name); if(!s||w.locked) return;
     if(w.on){ s.enabled=true; s.duration=w.lead; s.needBy=w.needBy||''; s.start=w.start||''; }
     else if(w.on0 && !w.held) s.enabled=false;
+    if(w.on && w.stock) s.stock='check'; else if(s.stock==='check') s.stock='';
   });
+  syncStockCheck(r);
 }
 function _pdRender(){
   const host=document.getElementById('pd-body'); if(!host||!_pd) return;
@@ -6775,6 +6828,7 @@ function aiPdLine(r){
       if(p.tog && !(w.held&&!p.on)){ w.on=p.on; w.tog=true; }
       if(p.leadHand){ w.lead=p.lead; w.leadHand=true; w.fresh=false; if(w.needBy) w.start=_pdBack(w.needBy,w.lead); }
       if(p.hand){ w.needBy=p.needBy; w.start=p.start; w.hand=true; w.fresh=false; }
+      if(p.stockHand){ w.stock=p.stock; w.stockHand=true; }
     });
   }
   r._pd=L; return L;
@@ -8654,7 +8708,7 @@ function smCardInfo(){
         L.length?L.map(l=>[l.pn,l.desc].filter(Boolean).join(' ')+(lineBuyQty(l,r.qty)?(' ×'+lineBuyQty(l,r.qty)):'')+(l.vendor?(' · '+l.vendor):'')+(l.vendorPO?(' · PO '+l.vendorPO):' · no PO')).join('; '):''].filter(Boolean).join(' · ');
     } else {
       const hold=holdActive(r,s.name);
-      det=[s.done?(s.doneAt?('done '+fmtDate(String(s.doneAt).slice(0,10))):'done'):'', (!s.done&&s.qtyDone)?(s.qtyDone+' of '+(r.qty||'—')+' done'):'', (!s.done&&s.needBy)?('need by '+fmtDate(s.needBy)):'', hold?('on hold'+(hold.reason?': '+hold.reason:'')):''].filter(Boolean).join(' · ');
+      det=[s.done?(s.doneAt?('done '+fmtDate(String(s.doneAt).slice(0,10))):'done'):'', (!s.done&&s.qtyDone)?(s.qtyDone+' of '+(r.qty||'—')+' done'):'', (!s.done&&s.needBy)?('need by '+fmtDate(s.needBy)):'', (!s.done&&s.name==='Inventory Check'&&stockChecks(r).length)?('check stock for: '+stockChecks(r).map(x=>shortProc(x.name)).join(', ')):'', hold?('on hold'+(hold.reason?': '+hold.reason:'')):''].filter(Boolean).join(' · ');
     }
     return `<div class="smc-step ${state}"><i class="smc-mark"></i><span class="smc-sn">${esc2(shortProc(s.name))}${ext?` <small>${extKind(s.name).group==='purchasing'?'buy':'outside'}</small>`:''}</span><span class="smc-sd">${esc2(det)}</span></div>`;
   };
@@ -11921,7 +11975,7 @@ function npPoolItems(){
         if(lineCovered(l)) return;
         items.push({ orderId:r.id, name:s.name, lineId:l.id, vendor:(l.vendor||s.vendor||'').trim(),
           item:[l.pn,l.desc].filter(Boolean).join(' — '), pn:l.pn||'', desc:l.desc||'',
-          qtyPer:l.qtyPer||'', qty:lineBuyQty(l, r.qty)||'', qtyMath:lineQtyMath(l, r.qty), costNote:lineCostNote(l),
+          qtyPer:l.qtyPer||'', qty:lineBuyQty(l, r.qty)||'', qtyMath:lineQtyMath(l, r.qty), costNote:lineCostNote(l), stockAsk:stockAskHtml(r, s),
           ordQty:r.qty||'', detail:s.detail||'',
           customer:r.customer||'', job:r.job||'', part:r.part||r.desc||'', due:r.due||'',
           sendBy:sd?toISO(sd.start):'', backBy:sd?toISO(sd.end):'', lead:s.duration||defDur(s.name),
@@ -11999,6 +12053,7 @@ function renderNeedPO(){
               <input class="npq-in npq-detail" placeholder="Process / spec — e.g. Type II anodize black" value="${esc(x.detail)}" onchange="_npEdit('${x.orderId}','${esc(x.name)}','detail',this.value)">
             </span>
             ${(x.qtyMath||x.costNote)?`<span class="npv-math" title="How the buy qty was worked out, and what the quote priced it at">${esc([x.qtyMath,x.costNote].filter(Boolean).join(' · '))}</span>`:''}
+            ${x.stockAsk||''}
           </span>
           <span class="npv-nums">${x.ordQty?`<span class="npv-num" title="Quantity the order requires"><small>order</small><b>${esc(x.ordQty)}</b></span>`:''}</span>
           <span class="npv-due${over?' over':''}" title="${k.a==='order'?'Order by':'Send by'} → ${k.b==='in'?'in by':'back by'}">${x.sendBy?fmtDate(x.sendBy):'—'}${x.backBy?' → '+fmtDate(x.backBy):''}</span>
