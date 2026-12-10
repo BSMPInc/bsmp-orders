@@ -1073,6 +1073,23 @@ select.ss-vin{width:170px;flex-shrink:0}
 /* purchase lines — one row per thing to buy on an external step */
 /* pulled left of the step row's 94px gutter — five controls per line need the
    room at the owner's ~700px panel width */
+.sched-steps.grp-ext .sched-step{grid-template-columns:18px 16px 14px 22px minmax(64px,max-content) 56px minmax(0,1fr) 16px}
+.ss-sum{flex:1 1 180px;min-width:0;font-size:12px;line-height:1.4;color:var(--text2)}
+.ss-sum b{color:var(--text);font-weight:700}
+.ss-sum i{font-style:normal;color:var(--border2);margin:0 2px}
+.ss-sum .mut{color:var(--text3)}
+.ss-sum .late{color:#a32d2d;font-weight:700}
+.ss-editbtn{font:inherit;font-size:11px;font-weight:700;height:24px;padding:0 9px;border:1px solid var(--border2);border-radius:0;background:#fff;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.ss-editbtn:hover,.ss-editbtn.on{border-color:var(--text2);color:var(--text)}
+.ss-panel{border:1px solid var(--border);background:#fbfaf7;padding:8px 10px;margin:1px 0 4px}
+.ss-edit{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end}
+.ss-edit .f{display:flex;flex-direction:column;gap:3px}
+.ss-edit .f>span,.ss-itemhd>span{font-size:10px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;color:var(--text3)}
+.ss-edit .f.grow{flex:1 1 170px;min-width:0}
+.ss-edit .f input[type=number]{width:62px;font:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--border2);border-radius:0;background:#fff}
+.ss-edit .sdate,.ss-edit .ss-vin,.ss-edit .sdate-input{border-radius:0;min-width:86px}
+.ss-edit .sdate.empty{font-style:italic}
+.ss-itemhd{display:flex;align-items:center;gap:10px;margin-top:10px}
 .ss-vwrap{padding:0 8px 4px 60px;margin-top:-3px}
 .ss-vwrap .ss-vrow{padding:0}
 .ss-lines{display:flex;flex-direction:column;gap:4px;margin-top:4px}
@@ -4653,16 +4670,9 @@ function detailInner(r){
     const anchorIcon = (ext && step.start) ? `<i class="ti ti-pin" style="font-size:12px;color:var(--blue)" title="Manual anchor"></i>` : '';
     // right-side controls differ for internal (qty done) vs external (days + anchor date)
     const pJs=p.replace(/'/g,"\\'");
-    const sdate=(kind,val,title,disabled)=>`<button type="button" class="sdate${val?'':' empty'}" title="${title}" ${disabled?'disabled':''} onclick="window._editStepDate(event,'${r.id}','${pJs}','${kind}')">${val?fmtDate(val):'mm/dd/yy'}</button>`;
+    const sdate=(kind,val,title,disabled,ghost)=>`<button type="button" class="sdate${val?'':' empty'}" title="${title}" ${disabled?'disabled':''} onclick="window._editStepDate(event,'${r.id}','${pJs}','${kind}')">${val?fmtDate(val):(ghost?fmtDate(ghost):'mm/dd/yy')}</button>`;
     const rightControls = (ext
-      ? `<span class="ss-extgrid">
-           <span class="ss-lbl">need by</span>
-           ${sdate('needBy', step.needBy, 'Need this step finished/back by — also shows in Work Queues', false)}
-           <input type="number" min="0" step="1" value="${step.duration??defDur(p)}" title="Lead time in business days" style="width:44px" onchange="window._stepDuration('${r.id}','${p}',this.value)" onclick="event.stopPropagation()" ${done?'disabled':''}>
-           <span style="font-size:10px;color:var(--text3);min-width:24px">days</span>
-           <span class="ss-lbl" title="Optional: pin the start date as a fixed schedule anchor">start</span>
-           ${sdate('start', step.start, 'Pin the start date (optional anchor)', done)}
-         </span>`
+      ? ''
       : `<span style="font-size:10px;color:var(--text3)">need by</span>
          ${sdate('needBy', step.needBy, 'Need this step finished by', false)}
          <input type="number" min="0" placeholder="0" value="${step.qtyDone??''}" title="Parts completed" style="width:52px" onchange="window._stepQty('${r.id}','${p}',this.value)" onclick="event.stopPropagation()">
@@ -4695,29 +4705,40 @@ function detailInner(r){
     // One chip stands in for the whole line list, so a step buying five
     // fasteners is one scannable row until you actually want to work on it.
     const roll=(ext&&!done)?stepLineRoll(step, qtyNeeded, cd?toISO(cd.start):'', toISO(new Date())):null;
-    const chip = roll ? (()=>{
-      const col=LINE_ROLL_COLOR[roll.state]||LINE_ROLL_COLOR.open;
-      const word=isOutStep?'thing':'item';
-      const count=roll.named?`${roll.n} ${word}${roll.n!==1?'s':''}`:'nothing listed yet';
-      const dateBit=(roll.state==='received'||!roll.sendBy)?''
-        : `<span class="slc-due${roll.late?' late':''}">${isOutStep?'send by':'order by'} ${fmtDate(roll.sendBy)}</span>`;
-      return `<button type="button" class="slc${open?' open':''}" style="color:${col};border-color:${col}44;background:${col}12"
-        title="${esc2(roll.tip)}" onclick="window._slToggle('${r.id}','${pJs}',event)">
-        <i class="ti ti-chevron-${open?'down':'right'}"></i>
-        <b>${count}</b>${roll.named?`<span class="slc-sep">·</span><span>${esc2(roll.vendorTxt)}</span>`:''}
-        ${roll.named?`<span class="slc-sep">·</span><span class="slc-prog">${roll.progress}</span>`:''}
-        ${dateBit}
-      </button>`;
-    })() : '';
-    const vendorRow = (ext && !done) ? `<div class="ss-vwrap" onclick="event.stopPropagation()">
+    // Outside / purchasing step = ONE readable line (what, who from, the two dates, PO state).
+    // Edit opens the fields under it: dates in the order they happen, the spec, and the items.
+    const kk=extKind(p), buyStep=kk.group==='purchasing';
+    const effStart=ext?(step.start||(cd?toISO(cd.start):'')):'', effBack=ext?(step.needBy||(cd?toISO(cd.end):'')):'';
+    const extSum = !ext ? '' : (()=>{
+      if(done) return esc2((step.receivedAt?((step.stock==='have'?'from stock ':(buyStep?'received ':'back '))+fmtDate(String(step.receivedAt).slice(0,10))):(step.doneAt?('done '+fmtDate(step.doneAt.slice(0,10))):'done')));
+      const bits=[];
+      if(step.detail) bits.push(`<b>${esc2(step.detail)}</b>`);
+      const word=buyStep?'item':'thing';
+      bits.push(roll.named?`${roll.n} ${word}${roll.n!==1?'s':''}`:`<span class="mut">nothing listed</span>`);
+      if(roll.named) bits.push(esc2(roll.vendorTxt));
+      const went=step.sentAt?String(step.sentAt).slice(0,10):'';
+      const a=went?((buyStep?'ordered ':'sent ')+fmtDate(went)):(effStart?`<span class="${roll.late?'late':''}">${buyStep?'order by':'send by'} ${fmtDate(effStart)}${roll.late?' (late)':''}</span>`:'');
+      const b=effBack?((buyStep?'in by ':'back by ')+fmtDate(effBack)):'';
+      if(a||b) bits.push([a,b].filter(Boolean).join(' → '));
+      if(roll.named||step.vendorPO) bits.push(`<span style="color:${LINE_ROLL_COLOR[roll.state]||LINE_ROLL_COLOR.open}">${roll.progress}</span>`);
+      return bits.join(' <i>·</i> ');
+    })();
+    const vendorRow = (ext && !done && (open || step.stock==='check')) ? `<div class="ss-vwrap" onclick="event.stopPropagation()">
       ${stockAskHtml(r, step)}
-      <div class="ss-vrow">
-        ${chip}
-        <input class="ss-vin grow" placeholder="Process / details — e.g. Type II black" value="${esc2(step.detail||'')}" onchange="window._stepVendorInfo('${r.id}','${pJs}','detail',this.value)">
-        ${open?`<button type="button" class="ss-lnadd" onclick="window._slAdd('${r.id}','${pJs}',event)" title="Another thing to buy on this step — it gets its own vendor and PO"><i class="ti ti-plus"></i> Add item</button>`:''}
-      </div>
-      ${open?`<div class="ss-lines">${lineRows}</div>`:''}
+      ${open?`<div class="ss-panel">
+        <div class="ss-edit">
+          <div class="f"><span>${buyStep?'Order by':'Send by'}</span>${sdate('start', step.start, 'Pin the '+(buyStep?'order-by':'send-by')+' date. Left empty it is counted from the schedule.', false, effStart)}</div>
+          <div class="f"><span>Lead days</span><input type="number" min="0" step="1" value="${step.duration??defDur(p)}" title="Lead time in working days" onchange="window._stepDuration('${r.id}','${p}',this.value)"></div>
+          <div class="f"><span>${buyStep?'In by':'Back by'}</span>${sdate('needBy', step.needBy, 'Has to be '+(buyStep?'in':'back')+' by. Also shows in Work Queues.', false, effBack)}</div>
+          <div class="f grow"><span>Process / spec</span><input class="ss-vin" style="width:100%" placeholder="e.g. Type II black" value="${esc2(step.detail||'')}" onchange="window._stepVendorInfo('${r.id}','${pJs}','detail',this.value)"></div>
+        </div>
+        <div class="ss-itemhd"><span>${buyStep?'Items to buy':'Items sent out'}</span><button type="button" class="ss-lnadd" onclick="window._slAdd('${r.id}','${pJs}',event)" title="Each item gets its own vendor and PO"><i class="ti ti-plus"></i> Add item</button></div>
+        <div class="ss-lines">${lineRows}</div>
+      </div>`:''}
     </div>` : '';
+    const ctlInner = ext
+      ? `<span class="ss-sum" title="${roll?esc2(roll.tip):''}">${extSum}</span>${done?'':`<button type="button" class="ss-editbtn${open?' on':''}" onclick="window._slToggle('${r.id}','${pJs}',event)" title="${open?'Close':'Dates, spec and items for this step'}"><i class="ti ti-${open?'chevron-up':'edit'}"></i> ${open?'Close':'Edit'}</button>`}`
+      : `${rightControls}<span class="ss-spacer"></span><span class="ss-date${done?' done':''}">${dateLabel}</span>`;
     return`<div class="sched-step ss-on${done?' ss-done':''}">
       <i class="ti ti-${done?'circle-check-filled':'circle'} ss-check" style="cursor:pointer;color:${done?'var(--text3)':'var(--border2)'}" title="${done?'Mark not done':'Mark complete'}" onclick="window._toggleStepDone('${r.id}','${p}',event)"></i>
       <span class="ss-move">
@@ -4726,9 +4747,9 @@ function detailInner(r){
       </span>
       <span class="ss-seq">${idx+1}</span>
       <span class="ss-ico" style="color:${PROCESS_COLORS[p]}" title="${p}">${procIcon(p,20)}</span>
-      <span class="ss-name${done?' done':''}">${p}${anchorIcon}</span>
+      <span class="ss-name${done?' done':''}" title="${p}">${ext?esc2(_pdShort(p)):p}${ext?'':anchorIcon}</span>
       <span class="ss-assignee-cell">${team.length?`<select class="ss-assignee" title="Assigned to" onchange="window._stepAssignee('${r.id}','${p}',this.value)" onclick="event.stopPropagation()" ${done?'disabled':''}>${assigneeOptions(p, step.assignee||'')}</select>`:''}</span>
-      <span class="ss-ctl">${rightControls}<span class="ss-spacer"></span><span class="ss-date${done?' done':''}">${dateLabel}</span>${(!ext&&!done)?`<button type="button" class="ss-sheet${step.sheet?' on':''}" title="${step.sheet?'On the printed task sheet. Click to take it off':'Put this step on the task sheet of the person assigned'}" aria-pressed="${step.sheet?'true':'false'}" onclick="event.stopPropagation();window._stepSheet('${r.id}','${pJs}')"><i class="ti ti-printer"></i></button>`:''}${chatBtnStep(r,p)}${holdMiniHtml(r,p,done)}</span>
+      <span class="ss-ctl">${ctlInner}${(!ext&&!done)?`<button type="button" class="ss-sheet${step.sheet?' on':''}" title="${step.sheet?'On the printed task sheet. Click to take it off':'Put this step on the task sheet of the person assigned'}" aria-pressed="${step.sheet?'true':'false'}" onclick="event.stopPropagation();window._stepSheet('${r.id}','${pJs}')"><i class="ti ti-printer"></i></button>`:''}${chatBtnStep(r,p)}${holdMiniHtml(r,p,done)}</span>
       <i class="ti ti-x ss-rm" style="cursor:pointer;color:var(--red);font-size:14px" title="Remove step" onclick="window._toggleStep('${r.id}','${p}',event)"></i>
     </div>${vendorRow}`;
   };
@@ -12867,7 +12888,7 @@ function _slStep(id,name){
 const _slOpen=new Map();
 function slIsOpen(key, step){
   if(_slOpen.has(key)) return _slOpen.get(key);
-  return stepLines(step).every(l=>!((l.pn||'')+(l.desc||'')).trim());
+  return false;   // closed until Edit is clicked: the summary line already says what is on the step
 }
 window._slToggle=(id,name,e)=>{
   if(e) e.stopPropagation();
