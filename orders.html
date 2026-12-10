@@ -816,6 +816,14 @@ tr:hover .del-btn{opacity:1}
 .pd-grid .pd-ro{font-size:12.5px;color:var(--text2)}
 .pd-flag{grid-column:1/-1;font-size:11.5px;font-weight:600;color:#a32d2d;background:#f7ebeb;padding:5px 8px;margin-top:-2px}
 .pd-flag.info{color:var(--text2);background:var(--bg)}
+.pd-sec{font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text2);padding:8px 10px 4px;border-top:1px solid var(--border)}
+.pd-lhead + .pd-sec{border-top:0}
+.pd-grid.shop,.ai-pd .pd-grid.shop{grid-template-columns:minmax(0,1fr) 56px 70px minmax(104px,134px)}
+.pd-grid.shop .pd-name{grid-column:1/-1;margin-top:5px;margin-bottom:-3px}
+.pd-grid.shop .pd-flag{grid-column:1/-1}
+.pd-grid select{width:100%;height:30px;font:inherit;font-size:12.5px;border:1px solid var(--border2);background:#fff;color:var(--text);padding:0 4px;border-radius:0;min-width:0}
+.pd-grid select.empty{color:var(--text3)}
+.pd-grid .pd-ro.bad{color:#a32d2d;font-weight:700}
 .pd-stock{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;white-space:nowrap;text-transform:none;letter-spacing:0}
 .pd-stock input{width:13px!important;height:13px!important;margin:0;padding:0}
 .pd-grid .pd-name{flex-wrap:wrap}
@@ -6631,6 +6639,7 @@ function pdGaps(items){
   const today=_pdTodayISO(); let unplanned=0, missing=0, late=0, set=0, first='';
   _pdOpenItems(items).forEach(r=>{
     const all=normList(r.schedule&&r.schedule.steps).filter(s=>s&&s.enabled&&isExternal(s.name));
+    normList(r.schedule&&r.schedule.steps).forEach(s=>{ if(s&&s.enabled&&!isExternal(s.name)&&!s.done){ if(s.needBy) set++; else missing++; } });
     if(!all.length){ if(!r.datesPlanned) unplanned++; return; }
     all.filter(s=>!_pdStepLocked(s)).forEach(s=>{
       if(!s.needBy||!s.start){ missing++; return; }
@@ -6650,29 +6659,98 @@ function _pdStrip(){
   if(g.late){ cls='bad'; ico='ti-alert-triangle'; msg=g.late+' order-by date'+(g.late!==1?'s have':' has')+' already passed. Check the due date before confirming.'; }
   else if(g.missing||g.unplanned){
     cls='warn'; ico='ti-calendar-question'; btn='Plan dates';
-    msg='Buying and outside dates are not set'+(g.missing?(' ('+g.missing+' step'+(g.missing!==1?'s':'')+' missing a date)'):'')+'.';
+    msg='Dates are not set'+(g.missing?(' ('+g.missing+' step'+(g.missing!==1?'s':'')+' missing a date)'):'')+'.';
   }
-  else msg=g.set?('Buying and outside dates are set.'+(g.first?(' First order-by '+fmtDate(g.first)+'.'):'')):'Nothing to buy or send out on this PO.';
+  else msg=g.set?('Dates are set.'+(g.first?(' First order-by '+fmtDate(g.first)+'.'):'')):'Nothing to buy or send out on this PO.';
   el.className='pd-strip '+cls; el.style.display='flex';
   el.innerHTML=`<i class="ti ${ico}"></i><span>${esc2(msg)}</span><button class="btn" onclick="window._pdOpen(false)"><i class="ti ti-calendar-event"></i> ${btn}</button>`;
 }
 function _pdSeedLine(r){
   const sch=ensureSchedule(r), due=r.due||'';
-  const nbOf=due?needByTargets(r,due):null;
+  const L={id:r.id, due, due0:due};
+  L.shop=enabledOrdered(sch).filter(s=>!isExternal(s.name)).map(s=>({name:s.name, done:!!s.done, days:_pdLead(s.duration ?? defDur(s.name)), needBy:s.needBy||'', saved:!!s.needBy, start:'', fresh:false, hand:false, who:s.assignee||'', whoOff:!!s.assigneeOff}));
+  // only one person can run the step -> pre-fill them (shown in the list, can be changed)
+  L.shop.forEach(w=>{ if(w.who||w.done||w.whoOff) return; const can=team.filter(pp=>(pp.processes||[]).includes(w.name)); if(can.length===1){ w.who=can[0].id; w.whoAuto=true; } });
+  _pdShopCount(L, false);
   const rows=EXTERNAL_PROCESSES.map(name=>{
     const s=sch.steps.find(x=>x.name===name)||{name};
     const locked=_pdStepLocked(s);
     const held=locked||!!s.vendorPO||stepLines(s).some(l=>((l.pn||'')+(l.desc||'')).trim()||l.vendorPO);
     const w={name, on:!!s.enabled, on0:!!s.enabled, locked, held, stock:s.stock==='check', have:s.stock==='have', lead:_pdLead(s.duration ?? defDur(name)), needBy:s.needBy||'', start:s.start||'', fresh:false, hand:false};
-    if(!locked && nbOf){
-      if(!w.needBy){ w.needBy=toISO(nbOf(name)); w.fresh=true; }
+    if(!locked && due){
+      if(!w.needBy){ w.needBy=_pdTarget(L,name); w.fresh=true; }
       if(!w.start){ w.start=_pdBack(w.needBy,w.lead); w.fresh=true; }
     }
     return w;
   });
   // no in-house steps on the card = the count-back has no shop time in it
   const noShop=!sch.steps.some(x=>x.enabled && !isExternal(x.name) && !['Inventory Check','Purchasing','Program','Delivery'].includes(x.name));
-  return {id:r.id, due, due0:due, rows, noShop};
+  L.rows=rows; L.noShop=noShop;
+  return L;
+}
+// Shop steps in the draft: each one has to be done by the time the next one starts, counted back
+// from the due date by its days. A date typed by hand (or already saved on the card) stays put and
+// the steps before it count back from there. all=true recounts the saved ones too (due date moved).
+const _PD_PREP=['Inventory Check','Purchasing','Program'];
+function _pdShopCount(L, all){
+  let fin=L.due;
+  for(let i=L.shop.length-1;i>=0;i--){
+    const w=L.shop[i];
+    if(all && !w.hand) w.saved=false;
+    if(!(w.hand||w.saved)){ w.needBy=fin||''; w.fresh=!!fin; }
+    w.start=w.needBy?_pdBack(w.needBy,w.days):'';
+    fin=w.start||fin;
+  }
+}
+// In / back by for an outside step, from the draft's shop dates (same rule as needByTargets).
+function _pdTarget(L, name){
+  const st=n=>{ const w=L.shop.find(x=>x.name===n); return w&&w.start; };
+  let t;
+  if(/^Outsource-/.test(name)) t=L.due;
+  else if(name==='Purchasing- Hardware') t=st('Hardware/Assembly')||st('Delivery')||L.due;
+  else { const f=L.shop.find(x=>!_PD_PREP.includes(x.name)); t=(f&&f.start)||L.due; }
+  return toISO(subBusinessDays(new Date(t+'T00:00:00'), QF_BUFFER_DAYS));
+}
+function _pdExtCount(L, all){
+  if(!L.due) return;
+  L.rows.forEach(w=>{ if(w.locked||w.hand||(!all&&!w.fresh)) return; w.needBy=_pdTarget(L,w.name); w.start=_pdBack(w.needBy,w.lead); w.fresh=true; });
+}
+function _pdShopSet(L, ri, field, val){
+  const w=L&&L.shop[ri]; if(!w||w.done) return;
+  if(field==='shopWho'){ w.who=val||''; w.whoHand=true; w.whoAuto=false; return; }
+  if(field==='shopDays'){ w.days=_pdLead(val); w.daysHand=true; }
+  else if(field==='shopNeed'){ w.needBy=val||''; w.hand=!!val; w.saved=false; w.fresh=false; }
+  _pdShopCount(L, false); _pdExtCount(L, false);
+}
+function _pdWhoOptions(proc, cur){
+  const by=(a,b)=>a.name.localeCompare(b.name), can=team.filter(pp=>(pp.processes||[]).includes(proc)).sort(by), others=team.filter(pp=>!(pp.processes||[]).includes(proc)).sort(by);
+  const opt=pp=>`<option value="${pp.id}" ${pp.id===cur?'selected':''}>${esc2(pp.name)}</option>`;
+  return `<option value="">not assigned</option>`+(can.length?`<optgroup label="Can run this">${can.map(opt).join('')}</optgroup>`:'')+(others.length?`<optgroup label="Others">${others.map(opt).join('')}</optgroup>`:'');
+}
+function _pdShopHtml(L, set, today){
+  let late=0;
+  if(!L.shop.length) return {late, n:0, html:'<div class="pd-sec">In the shop</div><div class="pd-none">No shop steps on this card yet. Fill them from the quote and their dates are counted here.</div>'};
+  const rows=L.shop.map((w,ri)=>{
+    const fl=[];
+    if(!w.done && L.due && w.needBy){
+      if(w.start<today){ fl.push('Start-by date has passed.'); late++; }
+      if(w.needBy>L.due) fl.push('Done after the due date ('+fmtDate(L.due)+').');
+      const nx=L.shop[ri+1]; if(nx && nx.start && w.needBy>nx.start) fl.push('Done after '+nx.name+' has to start ('+fmtDate(nx.start)+').');
+    }
+    const tag=w.done?'done':(w.hand?'':(w.fresh?'suggested':''));
+    const whoP=personById(w.who);
+    const who=!team.length?'<div class="pd-ro">—</div>'
+      : w.done?`<div class="pd-ro">${whoP?esc2(whoP.name):'—'}</div>`
+      : `<select class="${w.who?'':'empty'}" title="Who does this step. People who can run it are listed first." onchange="${set},${ri},'shopWho',this.value)">${_pdWhoOptions(w.name, w.who)}</select>`;
+    const autoTag=(w.whoAuto&&!w.done)?' <small title="The only person set up to run this step">only one who runs it</small>':'';
+    const cells=who+(w.done
+      ? `<div class="pd-ro">${w.days}</div><div class="pd-ro">—</div><div class="pd-ro">${w.needBy?fmtDate(w.needBy):'—'}</div>`
+      : `<input type="number" min="1" step="1" value="${w.days}" title="Working days allowed for this step" onchange="${set},${ri},'shopDays',this.value)">
+         <div class="pd-ro${(fl.length&&w.start<today)?' bad':''}" title="Done-by date minus the days">${w.start?fmtDate(w.start):'—'}</div>
+         <input type="date" class="${(L.due&&w.needBy>L.due)?'bad':''}" value="${w.needBy}" title="This step has to be done by. Clear it to go back to the counted date." onchange="${set},${ri},'shopNeed',this.value)">`);
+    return `<div class="pd-name">${procIcon(w.name,16)} <span>${esc2(w.name)}</span>${tag?` <small>${tag}</small>`:''}${autoTag}</div>${cells}`+fl.map(t=>`<div class="pd-flag">${esc2(t)}</div>`).join('');
+  }).join('');
+  return {late, n:L.shop.filter(w=>!w.done).length, html:`<div class="pd-sec">In the shop</div><div class="pd-grid shop"><div class="pd-h">Assigned to</div><div class="pd-h">Days</div><div class="pd-h">Start by</div><div class="pd-h">Done by</div>${rows}</div>`};
 }
 // The warnings on one row of the draft.
 function _pdRowFlags(w, due, today){
@@ -6713,10 +6791,11 @@ function _pdLineInner(L, tog, set, today){
   const grid=rows
     ? `<div class="pd-grid"><div class="pd-h">Step</div><div class="pd-h">Lead days</div><div class="pd-h">Order / send by</div><div class="pd-h">In / back by</div>${rows}</div>`
     : `<div class="pd-none">Nothing to buy or send out for this line. Click a step above if that is wrong.</div>`;
-  const html=`<div class="pd-chips">${chips}</div>
+  const sh=_pdShopHtml(L, set, today); late+=sh.late; on+=sh.n;
+  const html=`<div class="pd-sec">Buying and outside</div><div class="pd-chips">${chips}</div>
       ${L.due?'':'<div class="pd-flag" style="margin:0 10px 8px">No due date on this line, so the dates cannot be counted back. Set the due date.</div>'}
       ${(L.noShop && L.rows.some(w=>w.on&&!w.locked&&/^Purchasing-/.test(w.name)))?'<div class="pd-flag info" style="margin:0 10px 8px">This card has no shop steps yet, so material and hardware are counted straight from the due date with no shop time allowed. Move those dates earlier, or fill the steps from the quote first.</div>':''}
-      ${grid}`;
+      ${grid}${sh.html}`;
   return {html, late, miss, on};
 }
 // Change one row of a draft line (shared by both dialogs).
@@ -6736,6 +6815,13 @@ function _pdApplyLine(L, r){
     if(w.on){ s.enabled=true; s.duration=w.lead; s.needBy=w.needBy||''; s.start=w.start||''; }
     else if(w.on0 && !w.held) s.enabled=false;
     if(w.on && w.stock) s.stock='check'; else if(s.stock==='check') s.stock='';
+  });
+  (L.shop||[]).forEach(w=>{
+    const s=sch.steps.find(x=>x.name===w.name); if(!s||w.done) return;
+    if(w.needBy) s.needBy=w.needBy;
+    if(w.daysHand) s.duration=w.days;
+    if(w.whoHand){ if(w.who){ s.assignee=w.who; delete s.assigneeOff; } else { delete s.assignee; s.assigneeOff=true; } }   // assigneeOff = left unassigned on purpose, do not pre-fill again
+    else if(w.whoAuto && w.who && !s.assignee) s.assignee=w.who;
   });
   syncStockCheck(r);
 }
@@ -6757,11 +6843,11 @@ function _pdRender(){
   }).join('');
   const sum=late?`<span style="color:#a32d2d"><i class="ti ti-alert-triangle"></i> ${late} date${late!==1?'s have':' has'} already passed. Move the due date or accept the risk.</span>`
     : miss?`<span style="color:#9a6212">${miss} step${miss!==1?'s need':' needs'} a date.</span>`
-    : `<span style="color:#1f7d57"><i class="ti ti-circle-check"></i> ${on?'All dates work with the due date.':'Nothing to buy or send out.'}</span>`;
+    : `<span style="color:#1f7d57"><i class="ti ti-circle-check"></i> ${on?'All dates work with the due date.':'Nothing to plan on this PO.'}</span>`;
   host.innerHTML=`
     <h3 style="margin:0 0 4px;display:flex;align-items:center;gap:9px"><i class="ti ti-calendar-event"></i> Plan dates</h3>
-    <div style="font-size:12px;color:var(--text3)">PO ${esc2(_confirmMeta.po||'verbal')} · ${esc2(_confirmMeta.customer||'')}. Set when material, hardware and outside work get ordered, before the date is promised.</div>
-    <div class="pd-flag info" style="margin-top:8px">In / back by = ${QF_BUFFER_DAYS} working days before it is needed (outside work: before the due date · hardware: before assembly · material: before the first shop step). Order / send by = that date minus the lead days. Changing the due date recounts every row you have not typed in.</div>
+    <div style="font-size:12px;color:var(--text3)">PO ${esc2(_confirmMeta.po||'verbal')} · ${esc2(_confirmMeta.customer||'')}. Set when material, hardware and outside work get ordered, and when each shop step has to be done, before the date is promised.</div>
+    <div class="pd-flag info" style="margin-top:8px">In / back by = ${QF_BUFFER_DAYS} working days before it is needed (outside work: before the due date · hardware: before assembly · material: before the first shop step). Order / send by = that date minus the lead days. Shop steps count back from the due date one after another, each by its days; type a done-by date and the steps before it follow. Changing the due date recounts every row you have not typed in.</div>
     ${lines}
     <div class="pd-foot">
       <div class="pd-sum">${sum}</div>
@@ -6782,17 +6868,14 @@ window._pdTog=(li,ri)=>{
   w.on=!w.on; _pdRender();
 };
 window._pdSet=(li,ri,field,val)=>{
+  if(String(field).startsWith('shop')){ _pdShopSet(_pd&&_pd.lines[li], ri, field, val); _pdRender(); return; }
   const w=_pd&&_pd.lines[li]&&_pd.lines[li].rows[ri]; if(!w||w.locked) return;
   _pdRowSet(w, field, val); _pdRender();
 };
 window._pdDue=(li,val)=>{
   const L=_pd&&_pd.lines[li]; if(!L) return;
   L.due=val||'';
-  const r=orders.find(o=>o.id===L.id);
-  if(L.due && r){
-    const nbOf=needByTargets(r, L.due);
-    L.rows.forEach(w=>{ if(w.locked||w.hand) return; w.needBy=toISO(nbOf(w.name)); w.start=_pdBack(w.needBy,w.lead); w.fresh=true; });
-  }
+  if(L.due){ _pdShopCount(L, true); _pdExtCount(L, true); }
   _pdRender();
 };
 window._pdSave=()=>{
@@ -6823,6 +6906,13 @@ function aiPdLine(r){
   const old=r._pd;
   if(old){
     L.touched=old.touched;
+    L.shop.forEach(w=>{
+      const p=(old.shop||[]).find(x=>x.name===w.name); if(!p) return;
+      if(p.daysHand){ w.days=p.days; w.daysHand=true; }
+      if(p.whoHand){ w.who=p.who; w.whoHand=true; w.whoAuto=false; }
+      if(p.hand){ w.needBy=p.needBy; w.hand=true; w.fresh=false; }
+    });
+    _pdShopCount(L, false); _pdExtCount(L, false);
     L.rows.forEach(w=>{
       const p=old.rows.find(x=>x.name===w.name); if(!p||w.locked) return;
       if(p.tog && !(w.held&&!p.on)){ w.on=p.on; w.tog=true; }
@@ -6836,7 +6926,7 @@ function aiPdLine(r){
 function aiPdHtml(r, i){
   const L=aiPdLine(r);
   const b=_pdLineInner(L, 'window.aiPdTog('+i, 'window.aiPdSet('+i, _pdTodayISO());
-  return `<div class="form-group full ai-pd" id="ai-pd-${i}"><label>Buying and outside dates <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0">tick what this line needs; dates count back from the due date</span></label><div class="pd-line" style="margin-top:4px">${b.html}</div></div>`;
+  return `<div class="form-group full ai-pd" id="ai-pd-${i}"><label>Dates <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0">tick what this line needs; dates count back from the due date</span></label><div class="pd-line" style="margin-top:4px">${b.html}</div></div>`;
 }
 function aiPdRefresh(i){ const r=aiParsed[i], d=document.getElementById('ai-pd-'+i); if(r&&d) d.outerHTML=aiPdHtml(r,i); }
 window.aiPdTog=(i,ri)=>{
@@ -6845,6 +6935,7 @@ window.aiPdTog=(i,ri)=>{
   w.on=!w.on; w.tog=true; r._pd.touched=true; aiPdRefresh(i);
 };
 window.aiPdSet=(i,ri,field,val)=>{
+  if(String(field).startsWith('shop')){ const x=aiParsed[i]; if(!x||!x._pd) return; _pdShopSet(x._pd, ri, field, val); x._pd.touched=true; aiPdRefresh(i); return; }
   const r=aiParsed[i], w=r&&r._pd&&r._pd.rows[ri]; if(!w) return;
   _pdRowSet(w, field, val); r._pd.touched=true; aiPdRefresh(i);
 };
