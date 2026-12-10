@@ -25,7 +25,16 @@ board = {'b1':{'id':'b1','type':'frame','label':'Absolute Must','x':40,'y':40,'w
          'b2':{'id':'b2','type':'order','gk':'Absolute Mfg||11207','x':70,'y':90,'z':100},
          'b3':{'id':'b3','type':'part','refId':'o3','x':280,'y':90,'z':101},
          'b4':{'id':'b4','type':'order','gk':'NBS||verbal','x':70,'y':210,'z':102}}
-fake = {'orders':{o['id']:o for o in orders}, 'team':team, 'board/items':board}
+quotes = {
+ '1796780969262': {'id':1796780969262,'quoteNo':'Q-2101','date':'2026-12-08','status':'','partNum':'Aluminum Fire Pan 39-1/2 dia (Joey - Newport)','revision':'','customer':'Ernsdorf Design','qty':1,'material':'.125 5052 Aluminum','pricePerPart':235,'breaksSynced':True,'mailKey':'THREAD1',
+   'laborLines':[{'op':'201 Programming','mins':'10'},{'op':'401 SA Laser','mins':'4'},{'op':'504 Time Saver','mins':'5'}]},
+ '1796780970232': {'id':1796780970232,'quoteNo':'Q-2102','date':'2026-12-08','status':'','partNum':'Hillside Fire Pan','revision':'','customer':'Ernsdorf Design','qty':1,'material':'16 ga 304 SS','pricePerPart':360,'breaksSynced':True,
+   'laborLines':[{'op':'401 SA Laser','mins':'6'},{'op':'603 L2 Form','mins':'8'},{'op':'701 TIG','mins':'20'}],
+   'hwLines':[{'desc':'PEM CLS-632-2','q':'4','c':'0.21'}], 'outLines':[{'desc':'Passivate','q':'1','c':'45'}]},
+ '1796780971000': {'id':1796780971000,'quoteNo':'Q-2103','date':'2026-12-08','status':'','partNum':'Custom Ring Burner','revision':'','customer':'Ernsdorf Design','qty':2,'material':'304 SS tube','pricePerPart':90,'breaksSynced':True,'poNumber':'5521',
+   'laborLines':[{'op':'101 Saw','mins':'5'},{'op':'701 TIG','mins':'15'}]},
+}
+fake = {'orders':{o['id']:o for o in orders}, 'team':team, 'board/items':board, 'quotes':quotes}
 stub = u'''
 const __FAKE=%s;
 const __p=r=>(r&&r.path)||'';

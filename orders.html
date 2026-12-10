@@ -6467,15 +6467,26 @@ const QF_BUFFER_DAYS = 3;   // owner, 2026-12-05: hardware lands 3 working days 
 function _qNormCust(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(incorporated|inc|llc|corp|company|co)$/,''); }
 function _qPartKey(pn){ return aiKey(String(pn||'').replace(/\([^)]*\)/g,'')); }   // "VV-03939 (no material)" is still VV-03939
 // Quotes for this part, best first: same customer, then same rev, then newest.
+// A part with no exact match (a described part: "Aluminum Fire Pan" on the PO, "Aluminum Fire Pan
+// 39-1/2 dia" on the quote) falls back to the same customer's quotes whose name contains it, or the
+// other way round.
+function _qSameCust(q, c){ const qc=_qNormCust(q.customer); return !!(c&&qc&&(qc===c||qc.includes(c)||c.includes(qc))); }
 function quoteMatches(part, customer, rev){
-  const k=aiKey(part); if(!k) return [];
+  const k=_qPartKey(part); if(!k) return [];   // the same key on both sides: "(Joey - Newport)" on the PO line must not break the match
   const c=_qNormCust(customer), rv=aiRev(rev).toLowerCase();
-  const score=q=>{
-    const qc=_qNormCust(q.customer);
-    return ((c&&qc&&(qc===c||qc.includes(c)||c.includes(qc)))?4:0) + ((rv&&aiRev(q.revision).toLowerCase()===rv)?2:0) + (q.status==='accepted'?1:0);
-  };
-  return _quoteCache.filter(q=>q && _qPartKey(q.partNum)===k)
-    .map(q=>({q, s:score(q)})).sort((a,b)=> b.s-a.s || (b.q.id||0)-(a.q.id||0)).map(x=>x.q);
+  const score=q=>(_qSameCust(q,c)?4:0) + ((rv&&aiRev(q.revision).toLowerCase()===rv)?2:0) + (q.status==='accepted'?1:0);
+  const rank=L=>L.map(q=>({q, s:score(q)})).sort((a,b)=> b.s-a.s || (b.q.id||0)-(a.q.id||0)).map(x=>x.q);
+  const exact=_quoteCache.filter(q=>q && _qPartKey(q.partNum)===k);
+  if(exact.length) return rank(exact);
+  if(k.length<5 || !c) return [];
+  return rank(_quoteCache.filter(q=>{ if(!q||!_qSameCust(q,c)) return false; const qk=_qPartKey(q.partNum); return qk.length>=5 && (qk.includes(k)||k.includes(qk)); }));
+}
+// The same customer's other recent quotes (120 days), offered in AI Extract so a line whose name
+// did not match can still be given its quote by hand.
+function quoteNear(customer, skip){
+  const c=_qNormCust(customer); if(!c) return [];
+  const no=new Set((skip||[]).map(q=>String(q.id))), since=Date.now()-120*86400000;
+  return _quoteCache.filter(q=>q && !no.has(String(q.id)) && (q.id||0)>since && _qSameCust(q,c)).slice(0,15);
 }
 // The quoted price at this quantity: a matching quantity break, else the quote's own quantity. null = not quoted at this qty.
 function quotePriceAt(q, qty){
@@ -6813,28 +6824,65 @@ function _qFillOrder(r, q){
   el.innerHTML=`<span class="ut-msg"><i class="ti ti-circle-check"></i> ${esc2('Filled from quote'+(q.quoteNo?(' #'+q.quoteNo):'')+': '+msg)}</span>`;
   el.classList.add('show'); clearTimeout(window._qFillT); window._qFillT=setTimeout(()=>el.classList.remove('show'), 6000);
 }
+// Quotes tied to this PO by something other than the part name: made from the same email
+// thread as the PO, the quote number written in the PO email or document, or this PO number typed
+// on the quote. Returns [{q, why}].
+function quoteLinked(po, customer){
+  const txt=[_fromMailSubj, _fromMailText, (_aiSrc&&_aiSrc.text)||''].join(' \n ').toLowerCase();
+  const says=/quot/.test(txt), pk=aiKey(po), c=_qNormCust(customer), out=[];
+  _quoteCache.forEach(q=>{
+    if(!q) return;
+    if(_fromMailKey && q.mailKey && q.mailKey===_fromMailKey){ out.push({q, why:'same email thread'}); return; }
+    if(c && !_qSameCust(q,c)) return;
+    const no=String(q.quoteNo||'').trim().toLowerCase();
+    if(says && no.length>=4 && new RegExp('(^|[^a-z0-9])'+no.replace(/[^a-z0-9]/g,'\\$&')+'([^a-z0-9]|$)').test(txt)){ out.push({q, why:'quote # in the email'}); return; }
+    if(pk && pk.length>=3 && pk!=='verbal' && aiKey(q.poNumber)===pk) out.push({q, why:'PO # on the quote'});
+  });
+  return out;
+}
+// The linked quote for one line when its part name matched nothing: the linked quote sharing the
+// most words with the line, or the only linked quote when the PO has a single line.
+function aiLinkedPick(r, links){
+  if(!links.length) return null;
+  const words=t=>new Set(String(t||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3));
+  const mine=words((r.part||'')+' '+(r.desc||''));
+  const sc=links.map(l=>{ let n=0; words(l.q.partNum).forEach(w=>{ if(mine.has(w)) n++; }); return {l, n}; }).sort((a,b)=>b.n-a.n);
+  if(sc[0].n>0 && (sc.length===1 || sc[0].n>sc[1].n)) return sc[0].l.q;
+  return (links.length===1 && aiParsed.length===1) ? links[0].q : null;
+}
+function aiLinks(r){ return quoteLinked(r.po || (document.getElementById('ai-po')||{}).value, r.customer || (document.getElementById('ai-cust')||{}).value); }
 // AI Extract: the quote picked for a line (r._q undefined = best match, '' = none).
 function aiQuoteList(r){ return quoteMatches(r.part, r.customer || (document.getElementById('ai-cust')||{}).value, r.rev); }
 function aiQuoteFor(r){
   if(r._q==='') return null;
   const ms=aiQuoteList(r);
-  return (r._q!=null && ms.find(q=>String(q.id)===String(r._q))) || ms[0] || null;
+  const hand=r._q!=null && _quoteCache.find(q=>String(q.id)===String(r._q));   // a hand pick can be any quote
+  if(hand) return hand;
+  const links=aiLinks(r), ids=new Set(links.map(l=>String(l.q.id)));
+  // a part-name match that is also tied to this PO's email wins over one that is not
+  return ms.find(q=>ids.has(String(q.id))) || ms[0] || aiLinkedPick(r, links) || null;
 }
 function aiQuoteHtml(r, i){
   const ms=aiQuoteList(r), q=aiQuoteFor(r);
-  if(!ms.length) return `<div class="form-group full" id="ai-q-${i}"><label>Quote</label><div class="ai-qnote">${r.part?'No quote found for this part — the card will have no steps yet.':''}</div></div>`;
+  const links=aiLinks(r).filter(l=>!ms.includes(l.q));
+  const near=quoteNear(r.customer || (document.getElementById('ai-cust')||{}).value, ms.concat(links.map(l=>l.q)));
+  if(q && !ms.includes(q) && !near.includes(q) && !links.some(l=>l.q===q)) near.unshift(q);
+  const linkWhy=q?((aiLinks(r).find(l=>l.q===q)||{}).why||''):'';
+  if(!ms.length && !near.length && !links.length) return `<div class="form-group full" id="ai-q-${i}"><label>Quote</label><div class="ai-qnote">${r.part?'No quote found for this part — the card will have no steps yet.':''}</div></div>`;
   let note='';
   if(q){
     const m=_qMapProcesses(q), nl=normList(q.hwLines).length+normList(q.outLines).length;
-    note=m.enabled.length+' steps'+(nl?(', '+nl+' purchase line'+(nl!==1?'s':'')):'');
+    const shop=m.enabled.filter(x=>!isExternal(x)&&x!=='Delivery');
+    note=m.enabled.length+' steps ('+m.enabled.map(_pdShort).join(', ')+')'+(nl?(', '+nl+' purchase line'+(nl!==1?'s':'')):'');
+    if(!shop.length) note+=' · <b class="ai-qdiff">this quote has no shop operations on it, so no shop steps will be filled</b>';
     const qp=quotePriceAt(q, aiNum(r.qty)), pc=aiNum(r.cost);
     if(qp!=null && pc>0) note+= Math.abs(qp-pc)<0.005 ? ' · price matches the quote' : ` · <b class="ai-qdiff">PO ${fmtMoney(pc)}, quoted ${fmtMoney(qp)} at ${aiNum(r.qty)}</b>`;
     else if(!q.breaksSynced) note+=' · price not checked (older quote copy — re-save the quote to compare)';
     else if(aiNum(r.qty)>0) note+=' · not quoted at qty '+aiNum(r.qty);
   }
   return `<div class="form-group full" id="ai-q-${i}"><label>Quote</label>
-    <select onchange="aiSetQuote(${i},this.value)">${ms.map(x=>`<option value="${x.id}"${q&&x.id===q.id?' selected':''}>${esc2(quoteLabel(x))}</option>`).join('')}<option value=""${q?'':' selected'}>No quote — leave the steps blank</option></select>
-    <div class="ai-qnote">${q?('Fills the card: '+note):'The card will have no steps yet.'}</div></div>`;
+    <select onchange="aiSetQuote(${i},this.value)">${ms.map(x=>`<option value="${x.id}"${q&&x.id===q.id?' selected':''}>${esc2(quoteLabel(x))}</option>`).join('')}${links.length?`<optgroup label="Linked to this PO">${links.map(l=>`<option value="${l.q.id}"${q&&l.q.id===q.id?' selected':''}>${esc2(quoteLabel(l.q)+' · '+l.why)}</option>`).join('')}</optgroup>`:''}${near.length?`<optgroup label="Other quotes for this customer">${near.map(x=>`<option value="${x.id}"${q&&x.id===q.id?' selected':''}>${esc2(quoteLabel(x))}</option>`).join('')}</optgroup>`:''}<option value=""${q?'':' selected'}>No quote — leave the steps blank</option></select>
+    <div class="ai-qnote">${q?((linkWhy?('Matched by '+linkWhy+'. '):'')+'Fills the card: '+note):(ms.length?'The card will have no steps yet.':'<b class="ai-qdiff">No quote matched this part name.</b> Pick the quote from the list to fill the shop steps.')}</div></div>`;
 }
 window.aiSetQuote=(i,v)=>{ const r=aiParsed[i]; if(!r) return; r._q=v; const d=document.getElementById('ai-q-'+i); if(d) d.outerHTML=aiQuoteHtml(r,i); aiPdRefresh(i); };
 
