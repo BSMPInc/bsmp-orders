@@ -12,6 +12,8 @@
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>try{if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}catch(e){}</script>
+<!-- three.js for the 3D-model-over-photo editor: nothing is downloaded until that editor opens (o3Lib) -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
 :root{
   --bg:#f5f2ea; --card:#ffffff; --surface:#ffffff;
@@ -435,6 +437,17 @@ table.tbl.dc-tbl{min-width:660px;font-size:12.5px}
 .ov-status .err{color:#ff8a8a;font-weight:700}
 .ov-status .ov-work{font-variant-numeric:tabular-nums}
 .ov-status .ov-help{margin-left:auto;color:#8a93a0;font-size:11px}
+.ov-status .ov-work.good{color:#7be495}
+#o3-ed{position:fixed;inset:0;z-index:10000;background:#14171b;display:flex;flex-direction:column;color:#e9ecef;touch-action:manipulation}
+#o3-stage{flex:1;min-height:0;position:relative;touch-action:none;overflow:hidden;cursor:grab;user-select:none;-webkit-user-select:none}
+#o3-stage.pick{cursor:crosshair}
+#o3-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#o3-mk{pointer-events:none}
+#o3-busy{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:none;align-items:center;gap:6px;background:#23272e;color:#fff;padding:6px 12px;font-size:12.5px;font-weight:700;z-index:3}
+.o3-chk{display:inline-flex;align-items:center;gap:4px;min-height:30px;color:#cfd5dc;font-weight:700;font-size:11.5px;cursor:pointer;white-space:nowrap}
+.o3-chk input{width:16px;height:16px;margin:0;accent-color:#ffd166}
+.o3-chk .sw{width:10px;height:10px;display:inline-block}
+@media(max-width:820px){ #o3-ed .ov-ttl{display:none} #o3-ed .ov-row input[type=range]{width:84px} #o3-ed .ov-status .ov-help{display:none} }
 .seg{display:inline-flex;border:1px solid var(--border2)}
 .seg button{height:36px;padding:0 14px;background:#fff;border:none;border-right:1px solid var(--border2);cursor:pointer;font-weight:700;color:var(--text2)}
 .seg button:last-child{border-right:none}
@@ -615,6 +628,7 @@ const I18N = {
     'dock:drawcheck':'Drawing Check', 'dock:settings':'Settings', 'nav:coc':'Certs of Conformance', 'nav:car':'Corrective Actions', 'nav:packages':'Ship Packages',
     'nav:materialcerts':'Material Certs', 'nav:resources':'Resources', 'dock:resources':'Resources',
     'msr:hole':'Hole Ø',
+    'o3look:part':'One colour per piece','o3look:#29d3ff':'Cyan','o3look:#ff4fd8':'Magenta','o3look:#ffe14a':'Yellow','o3look:#59f07a':'Green','o3look:#ff4b4b':'Red','o3look:#ffffff':'White',
     'ovlook:red':'Red lines', 'ovlook:blue':'Blue lines', 'ovlook:green':'Green lines', 'ovlook:asis':'As drawn (black)'
   },
   es: {
@@ -1030,6 +1044,39 @@ const I18N = {
     'Overlay added to this page. It is stored when you save the form.':'Superposición agregada a esta página. Se guarda al guardar el formulario.',
     'Overlay saved. It is on this page under Drawing overlays.':'Superposición guardada. Está en esta página, en Planos superpuestos.','Overlay NOT saved:':'Superposición NO guardada:',
     'drawing overlay saved':'plano superpuesto guardado','drawing overlay removed':'plano superpuesto quitado','AI photo check':'Revisión de foto con IA',
+    // 3D model over photo
+    '3D model':'Modelo 3D','3D model over photo':'Modelo 3D sobre la foto','3D model stored for part':'Modelo 3D guardado para la parte',
+    '4 points lock the fit; 6 or more on two different faces (say the base and the top) also work out the lens.':'4 puntos fijan el ajuste; 6 o más en dos caras distintas (por ejemplo la base y la tapa) también calculan el lente.',
+    'Auto':'Auto','Clear points':'Borrar puntos','Could not load the 3D model.':'No se pudo cargar el modelo 3D.','Done matching':'Terminar puntos','Drag':'Arrastrar',
+    'Drag = turn · wheel or pinch = size · right-drag or two fingers = slide':'Arrastrar = girar · rueda o pellizco = tamaño · clic derecho o dos dedos = deslizar','Drag slides the model':'Arrastrar desliza el modelo',
+    'Drag still moves things · tap = place a point':'Arrastrar sigue moviendo · un toque = poner un punto','Drag turns the model':'Arrastrar gira el modelo',
+    'Faint lines for edges that are behind the part':'Líneas tenues para las aristas que quedan detrás de la parte','Fit again':'Ajustar de nuevo','From SolidWorks':'Desde SolidWorks',
+    'Hand: drag moves the picture; wheel or pinch zooms in on it':'Mano: arrastrar mueve la imagen; la rueda o el pellizco la acercan','Hidden edges':'Aristas ocultas',
+    'How wide the camera lens was. A phone main camera is about 26 mm. Wrong lens = the near end fits but the far end does not.':'Qué tan abierto era el lente de la cámara. La cámara principal de un teléfono es de unos 26 mm. Lente equivocado = el extremo cercano coincide pero el lejano no.',
+    'It is stored as the 3D model for part':'Se guarda como el modelo 3D de la parte','Lens':'Lente','Light colour on the faces of the model':'Color claro en las caras del modelo','Loading the 3D model…':'Cargando el modelo 3D…',
+    'Loading the 3D viewer…':'Cargando el visor 3D…','Match points':'Alinear por puntos','Model':'Modelo',
+    'Model bigger or smaller (same as the wheel or a pinch) · Shift-click = big steps':'Modelo más grande o más chico (igual que la rueda o el pellizco) · Shift-clic = pasos grandes',
+    'Model upload timed out — check the connection.':'Se agotó el tiempo al subir el modelo — revisa la conexión.',
+    'No 3D model is stored for this part # — pick one from the Model list if another fits.':'No hay modelo 3D guardado para este n.º de parte — elige uno de la lista Modelo si otro sirve.',
+    'No 3D model stored for this part yet — ask a manager to add it from SolidWorks.':'Aún no hay modelo 3D para esta parte — pide a un gerente que lo agregue desde SolidWorks.',
+    'No 3D model stored yet — open the part in SolidWorks on this PC and press From SolidWorks.':'Aún no hay modelo 3D guardado — abre la parte en SolidWorks en esta PC y presiona Desde SolidWorks.',
+    'Pick a 3D model first.':'Elige primero un modelo 3D.','Placed by hand, no points matched':'Colocado a mano, sin puntos alineados','Point':'Punto',
+    'Puts the model back on the matched points after it was moved by hand':'Regresa el modelo a los puntos alineados después de moverlo a mano','Reading the model from SolidWorks…':'Leyendo el modelo de SolidWorks…',
+    'Show or hide this piece':'Mostrar u ocultar esta pieza','Slide':'Deslizar','SolidWorks did not return a model.':'SolidWorks no devolvió un modelo.','Spin':'Rotar',
+    'Spin the model flat on the screen (same as a two-finger twist) · Shift-click = big steps':'Rota el modelo en el plano de la pantalla (igual que girar con dos dedos) · Shift-clic = pasos grandes',
+    'Storing the 3D model…':'Guardando el modelo 3D…','Take back the last point':'Deshacer el último punto',
+    'Takes the part or assembly that is open in SolidWorks on this PC and stores it as the 3D model for this part':'Toma la parte o el ensamble abierto en SolidWorks en esta PC y lo guarda como el modelo 3D de esta parte',
+    'The 3D viewer could not load — check the internet connection and try again.':'El visor 3D no pudo cargar — revisa la conexión a internet e intenta de nuevo.',
+    'The Model Check helper is not answering on this computer. Use the SolidWorks PC with the helper running.':'El ayudante de Model Check no responde en esta computadora. Usa la PC de SolidWorks con el ayudante encendido.',
+    'The helper on this PC is an older version — restart it (or restart the PC) and try again.':'El ayudante de esta PC es una versión anterior — reinícialo (o reinicia la PC) e intenta de nuevo.',
+    'This 3D model is not stored yet, so the overlay can only be downloaded.':'Este modelo 3D aún no está guardado, así que la superposición solo se puede descargar.','Tint':'Tinte','Turn':'Girar',
+    'Upload a model file made by the export script':'Subir un archivo de modelo hecho por el script de exportación','Use the model that is open in SolidWorks now?':'¿Usar el modelo que está abierto en SolidWorks ahora?',
+    'With 6 or more matched points that are not all on one flat face, the lens is worked out from the points':'Con 6 o más puntos alineados que no estén todos en una misma cara plana, el lente se calcula a partir de los puntos',
+    'average miss':'error promedio','lens':'lente','moved by hand after matching':'movido a mano después de alinear','now tap that same spot on the PHOTO':'ahora toca ese mismo lugar en la FOTO',
+    'points matched':'puntos alineados','tap a dot on the MODEL (a hole centre or a corner)':'toca un punto del MODELO (el centro de un agujero o una esquina)',
+    'this file is not a 3D model made for the overlay':'este archivo no es un modelo 3D hecho para la superposición','worked out from the points':'calculado a partir de los puntos','worst: point':'peor: punto',
+    '— pick a model —':'— elige un modelo —',
+    'o3look:part':'Un color por pieza','o3look:#29d3ff':'Cian','o3look:#ff4fd8':'Magenta','o3look:#ffe14a':'Amarillo','o3look:#59f07a':'Verde','o3look:#ff4b4b':'Rojo','o3look:#ffffff':'Blanco',
     'ovlook:red':'Líneas rojas','ovlook:blue':'Líneas azules','ovlook:green':'Líneas verdes','ovlook:asis':'Como está dibujado (negro)'
   }
 };
@@ -2122,6 +2169,7 @@ function viewStart(){
     <div class="field"><label class="fl">${t('Part photo(s)')}</label>
       <label class="btn sm"><i class="ti ti-camera"></i> ${t('Add photo')}<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="qcPickFiles('sc',this)"></label>
       <button class="btn sm" onclick="qcOverlayFromForm('sc')"><i class="ti ti-layers-intersect"></i> ${t('Overlay drawing')}</button>
+      <button class="btn sm" onclick="qc3dFromForm('sc')"><i class="ti ti-cube"></i> ${t('3D model')}</button>
       <div class="thumbs" id="files-sc">${qcPendingBadges('sc')}</div>
       <div id="ov-strip-sc">${qcOverlayStrip(null,'sc')}</div>
     </div>
@@ -2195,6 +2243,7 @@ function viewSelfCheck(){
     <div class="field"><label class="fl">${t('Part photo(s)')}</label>
       <label class="btn sm"><i class="ti ti-camera"></i> ${t('Add photo')}<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="qcPickFiles('sc',this)"></label>
       <button class="btn sm" onclick="qcOverlayFromForm('sc')"><i class="ti ti-layers-intersect"></i> ${t('Overlay drawing')}</button>
+      <button class="btn sm" onclick="qc3dFromForm('sc')"><i class="ti ti-cube"></i> ${t('3D model')}</button>
       <div class="thumbs" id="files-sc">${qcPendingBadges('sc')}</div>
       ${r?qcPhotoThumbs('rec:'+r.id):''}<div id="ov-strip-sc">${qcOverlayStrip(r&&r.id,'sc')}</div>
     </div>
@@ -2348,7 +2397,7 @@ async function qcPendingOvUpload(bucket){
       const url=await upload(new File([x.blob],x.name,{type:'image/png'}),'inspections');
       if(!url) throw new Error(t('File upload failed:')+' '+x.name);
       const {file:_pf,...photo}=x.photo, {file:_df,...drawing}=x.drawing;
-      x.entry={ id:x.id, url, name:x.name, at:x.at, by:x.by, photo:{...photo,url:photoUrl}, drawing:{...drawing,url:drawUrl}, align:x.align, work:x.work };
+      x.entry={ id:x.id, url, name:x.name, at:x.at, by:x.by, photo:{...photo,url:photoUrl}, drawing:{...drawing,url:drawUrl}, align:x.align, work:x.work, ...(x.extra||{}) };   // extra = {kind:'3d', pose} from the 3D editor
     }
     out[x.id]=x.entry;
   }
@@ -2399,7 +2448,7 @@ function pvRender(){
       <div class="pv-ttl"><b>${esc(it.name||t('Photo'))}</b>${n>1?` <span>${_pv.i+1} / ${n}</span>`:''}${meta?` <span>· ${esc(meta)}</span>`:''}</div>
       <button class="btn sm" onclick="qcPhotoZoom()"><i class="ti ti-${_pv.zoom?'zoom-out':'zoom-in'}"></i> ${_pv.zoom?t('Fit'):'100%'}</button>
       ${ov?`<button class="btn sm primary" onclick="qcOvReopen()"><i class="ti ti-adjustments"></i> ${t('Re-align')}</button>${isMgr()?`<button class="btn sm" style="color:var(--red)" title="${esc(t('Remove this overlay from the inspection?'))}" onclick="qcOvDelete()"><i class="ti ti-trash"></i></button>`:''}`
-          :(it.pov?`<button class="btn sm" style="color:var(--red)" onclick="qcPovDrop()"><i class="ti ti-trash"></i> ${t('Remove')}</button>`:`<button class="btn sm primary" onclick="qcPhotoToOverlay()"><i class="ti ti-layers-intersect"></i> ${t('Overlay drawing')}</button>`)}
+          :(it.pov?`<button class="btn sm" style="color:var(--red)" onclick="qcPovDrop()"><i class="ti ti-trash"></i> ${t('Remove')}</button>`:`<button class="btn sm primary" onclick="qcPhotoToOverlay()"><i class="ti ti-layers-intersect"></i> ${t('Overlay drawing')}</button><button class="btn sm" onclick="qcPhotoTo3d()"><i class="ti ti-cube"></i> ${t('3D model')}</button>`)}
       ${it.file?`<button class="btn sm" style="color:var(--red)" onclick="qcPendDrop()"><i class="ti ti-trash"></i> ${t('Remove')}</button>`:''}
       <a class="btn sm" href="${esc(it.url)}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i> ${t('Open original')}</a>
       <button class="btn sm" onclick="qcPhotoClose()" title="${esc(t('Close'))} (Esc)"><i class="ti ti-x"></i></button>
@@ -2434,7 +2483,8 @@ window.qcOverlayFromForm=(bucket)=>{ qcOverlayOpen({recId:(page==='selfcheck'||p
 window.qcOvReopen=()=>{
   if(!_pv) return; const it=_pv.items[_pv.i], ov=it&&it.ov; if(!ov) return;
   const ctx=qcOvCtxFromKey('rec:'+_pv.key.slice(4)); qcPhotoClose();
-  qcOverlayOpen(ctx,{url:ov.photo&&ov.photo.url, ov});
+  if(ov.kind==='3d') qc3dOpen(ctx,{url:ov.photo&&ov.photo.url, ov});      // a 3D model overlay goes back to its own editor
+  else qcOverlayOpen(ctx,{url:ov.photo&&ov.photo.url, ov});
 };
 window.qcOvDelete=async ()=>{
   if(!_pv||!isMgr()) return; const it=_pv.items[_pv.i], ov=it&&it.ov, id=_pv.key.slice(4);
@@ -2479,7 +2529,7 @@ function qcOvDrawCands(ctx,rec){
     if(bu) add({url:bu, name:(b&&b.name)||'ballooned.jpg', type:(b&&b.type)||'image/jpeg', src:'record', label:t('Ballooned drawing')});
   }
   const pn=qcOvInfoFor(ctx,rec).part, norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  if(norm(pn)) vals(DRAWINGS).filter(d=>d.url&&norm(d.partNum)===norm(pn)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))
+  if(norm(pn)) vals(DRAWINGS).filter(d=>d.url&&!qcIsModel3d(d)&&norm(d.partNum)===norm(pn)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))
     .forEach(d=>add({url:d.url, name:d.name||'', type:d.type||'', src:'library', label:(d.name||d.partNum)+(d.rev?(' · Rev '+d.rev):'')+' · '+t('library')}));
   return out;
 }
@@ -3104,6 +3154,627 @@ document.addEventListener('keydown',e=>{
     else if(e.key==='ArrowRight') qcPhotoStep(1);
   }
 });
+
+/* =================== 3D MODEL OVER PHOTO (2026-12-11) ===================
+   The SolidWorks model drawn as see-through edges on a part photo, to check where things sit and which
+   way they face (a plate clocked wrong, a piece welded on backwards). A visual check, never a measurement.
+   Its own editor (#o3-ed, _o3) beside the drawing-over-photo one; it saves into the SAME overlays list
+   (qc/inspections/<id>/overlays/<ovId>, kind:'3d', pose{...}) so thumbnails, the viewer, the pending-form
+   path, delete and the audit line are shared.
+   Model = a small JSON mesh made by tools/modelcheck/export_mesh.py (helper GET /mesh on the SolidWorks PC),
+   kept in the drawing library as qc/drawings/<id> {kind:'model3d', type:'model/json'} with the file in
+   Storage qc/drawings/ (the one qc prefix with no image/pdf type check). Operators only pick stored models.
+   Camera: a pinhole at the origin looking down -Z, y up (three.js default), focal length f in PHOTO pixels,
+   optical centre = middle of the photo; the model sits at t, turned by q:
+     photo x = W/2 + f·X/−Z      photo y = H/2 − f·Y/−Z
+   Match points: tap a model dot (hole centre / corner), then the same spot on the photo; the pose is a
+   least-squares fit of the miss in photo pixels (o3Solve), and with 6+ points on more than one flat face
+   the lens is worked out too. three.js is loaded only when the editor opens (import map in <head>). */
+const O3_COLORS=['#29d3ff','#ff4fd8','#ffe14a','#59f07a','#ff9a3d','#b69cff'];
+const O3_LOOKS=['part','#29d3ff','#ff4fd8','#ffe14a','#59f07a','#ff4b4b','#ffffff'];
+const O3_SHARP_DEG=25, O3_SNAP_PX=30;
+let _o3=null, _o3LibP=null;
+const _o3Models={};          // Storage URL → parsed model, so a model is downloaded once per session
+// number lists as stored (RTDB can hand an array back object-shaped). NOT vals(): that drops a 0, and a coordinate can be 0
+const o3Nums=a=>(Array.isArray(a)?a:Object.keys(a||{}).sort((x,y)=>x-y).map(k=>a[k])).map(Number);
+function qcIsModel3d(d){ return !!d&&(d.kind==='model3d'||d.type==='model/json'); }
+function o3Lib(){
+  return _o3LibP||(_o3LibP=Promise.all([import('three'),import('three/addons/lines/LineSegments2.js'),import('three/addons/lines/LineMaterial.js'),import('three/addons/lines/LineSegmentsGeometry.js')])
+    .then(([T,a,b,c])=>({THREE:T,LineSegments2:a.LineSegments2,LineMaterial:b.LineMaterial,LineSegmentsGeometry:c.LineSegmentsGeometry}))
+    .catch(e=>{ _o3LibP=null; throw e; }));
+}
+// stored models, this part's first (part # compared without spaces or dashes), then the rest, newest first
+function o3ModelCands(ctx,rec){
+  const pn=qcOvInfoFor(ctx,rec).part, norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  return vals(DRAWINGS).filter(d=>qcIsModel3d(d)&&d.url)
+    .map(d=>({id:d.id, url:d.url, name:d.name||'', partNum:d.partNum||'', same:!!norm(pn)&&norm(d.partNum)===norm(pn), at:d.createdAt||0}))
+    .sort((a,b)=>(b.same-a.same)||(b.at-a.at));
+}
+async function qc3dOpen(ctx,want){
+  const rec=ctx.recId?INSPECTIONS[ctx.recId]:null;
+  const photos=(rec?qcPhotoItems('rec:'+ctx.recId):[]).concat(ctx.withPend?qcPhotoItems('pend:'+ctx.bucket):[]);
+  if(want&&want.url&&!photos.some(p=>p.url===want.url)) photos.push({name:(want.ov&&want.ov.photo&&want.ov.photo.name)||t('Photo'), url:want.url, type:''});
+  if(!photos.length){ qcToast(t('Add a part photo first.'),'err'); return; }
+  let pi=0; if(want&&want.url){ const j=photos.findIndex(p=>p.url===want.url); if(j>=0) pi=j; }
+  const ov=want&&want.ov, ps=(ov&&ov.pose)||null;
+  _o3={ ctx, rec, photos, pi, cands:o3ModelCands(ctx,rec), mi:-1, model:null, centre:[0,0,0], radius:8, parts:[], snaps:[],
+    img:null, tainted:false, W:0, H:0, f:1000, q:null, t:null, view:{z:1,ox:0,oy:0,fit:1}, tool:'rot', pick:null, pairs:[],
+    fitted:false, lensFitted:false, autoLens:ps?ps.autoLens!==false:true,
+    look:(ps&&ps.look)||'part', op:(ps&&ps.op!=null)?+ps.op:1, tint:!!(ps&&ps.tint), hidden:ps?ps.hidden!==false:true,
+    ptrs:new Map(), tap:null, raf:0, msg:null, g:null, saving:false };
+  const o=_o3;
+  o3Build(); o3Busy(t('Loading the 3D viewer…'));
+  try{ const L=await o3Lib(); if(_o3!==o) return; o3InitGL(L); }
+  catch(e){ console.error('3D viewer load failed', e); if(_o3===o){ o3Busy(''); o.msg={text:t('The 3D viewer could not load — check the internet connection and try again.'), kind:'err'}; o3Status(); } return; }
+  await o3LoadPhoto(pi, null); if(_o3!==o) return;
+  let mi=o.cands.findIndex(c=>c.same);
+  if(ov&&ov.drawing&&ov.drawing.url){
+    mi=o.cands.findIndex(c=>c.url===ov.drawing.url);
+    if(mi<0){ o.cands.push({id:ov.drawing.id||'', url:ov.drawing.url, name:ov.drawing.name||'', partNum:'', same:true, at:0}); mi=o.cands.length-1; }
+  }
+  if(mi>=0) await o3LoadModel(mi, ps);
+  else { o.msg={text:o.cands.length?t('No 3D model is stored for this part # — pick one from the Model list if another fits.')
+      :(isMgr()?t('No 3D model stored yet — open the part in SolidWorks on this PC and press From SolidWorks.'):t('No 3D model stored for this part yet — ask a manager to add it from SolidWorks.')), kind:'pick'}; o3Fill(); o3Draw(); }
+}
+window.qc3dOpen=qc3dOpen;
+window.qc3dClose=()=>{
+  const o=_o3; if(!o) return;
+  if(o.raf) cancelAnimationFrame(o.raf); if(o.ro) o.ro.disconnect();
+  try{ o3DropParts(); if(o.g){ o.g.renderer.dispose(); o.g.renderer.forceContextLoss(); } }catch(e){}
+  _o3=null; const el=$('o3-ed'); if(el) el.remove();
+};
+window.qcPhotoTo3d=()=>{ if(!_pv) return; const it=_pv.items[_pv.i], ctx=qcOvCtxFromKey(_pv.key); qcPhotoClose(); qc3dOpen(ctx,{url:it.url}); };
+window.qc3dFromForm=(bucket)=>{ qc3dOpen({recId:(page==='selfcheck'||page==='fair')?(editId||null):null, bucket, withPend:true}); };
+function o3Build(){
+  let el=$('o3-ed'); if(el) el.remove();
+  el=document.createElement('div'); el.id='o3-ed'; document.body.appendChild(el);
+  const o=_o3, fair=o.ctx.bucket==='frphoto', mgr=isMgr();
+  el.innerHTML=`<div class="ov-row ov-top">
+      <b class="ov-ttl"><i class="ti ti-cube"></i> ${t('3D model over photo')}</b>
+      <span class="ov-grp" id="o3-photo-grp"></span>
+      <span class="ov-grp"><label>${t('Model')}</label><select class="in" id="o3-model" onchange="o3PickModel(this.value)"></select>
+        ${mgr?`<button class="btn sm" title="${esc(t('Takes the part or assembly that is open in SolidWorks on this PC and stores it as the 3D model for this part'))}" onclick="o3FromSW()"><i class="ti ti-cube-send"></i> ${t('From SolidWorks')}</button>
+        <label class="btn sm ov-ic" title="${esc(t('Upload a model file made by the export script'))}"><i class="ti ti-file-upload"></i><input type="file" accept=".json,application/json" style="display:none" onchange="o3Upload(this)"></label>`:''}</span>
+      <span style="flex:1"></span>
+      <button class="btn sm primary" id="o3-save-btn" title="${esc(t(fair?'Keeps the picture with this first article, with the date and time stamped on it':'Keeps the picture with this self-check, with the date and time stamped on it'))}" onclick="o3Save()"><i class="ti ti-device-floppy"></i> ${t(fair?'Save to first article':'Save to self-check')}</button>
+      <button class="btn sm ov-ic" title="${esc(t('Download a copy to this device'))}" onclick="o3Download()"><i class="ti ti-download"></i></button>
+      <button class="btn sm ov-ic" onclick="qc3dClose()" title="${esc(t('Close'))} (Esc)"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="ov-row">
+      <span class="ov-grp"><label>${t('Drag')}</label>
+        <button class="btn sm" data-o3tool="rot" title="${esc(t('Drag turns the model'))}" onclick="o3Set('tool','rot')"><i class="ti ti-rotate-360"></i> ${t('Turn')}</button>
+        <button class="btn sm" data-o3tool="move" title="${esc(t('Drag slides the model'))}" onclick="o3Set('tool','move')"><i class="ti ti-arrows-move"></i> ${t('Slide')}</button>
+        <button class="btn sm" data-o3tool="view" title="${esc(t('Hand: drag moves the picture; wheel or pinch zooms in on it'))}" onclick="o3Set('tool','view')"><i class="ti ti-hand-stop"></i></button></span>
+      <span class="ov-grp" title="${esc(t('Model bigger or smaller (same as the wheel or a pinch) · Shift-click = big steps'))}"><label>${t('Size')}</label><button class="btn sm ov-ic" onclick="o3Nudge('size',-1,event)">−</button><button class="btn sm ov-ic" onclick="o3Nudge('size',1,event)">+</button></span>
+      <span class="ov-grp" title="${esc(t('Spin the model flat on the screen (same as a two-finger twist) · Shift-click = big steps'))}"><label>${t('Spin')}</label><button class="btn sm ov-ic" onclick="o3Nudge('roll',-1,event)"><i class="ti ti-rotate-2"></i></button><button class="btn sm ov-ic" onclick="o3Nudge('roll',1,event)"><i class="ti ti-rotate-clockwise-2"></i></button></span>
+      <span class="ov-grp" title="${esc(t('How wide the camera lens was. A phone main camera is about 26 mm. Wrong lens = the near end fits but the far end does not.'))}"><label>${t('Lens')}</label><input type="range" id="o3-lens" min="14" max="80" step="0.5" oninput="o3Set('lens',this.value)"><span id="o3-lens-v" class="ov-val"></span>
+        <button class="btn sm" id="o3-auto" title="${esc(t('With 6 or more matched points that are not all on one flat face, the lens is worked out from the points'))}" onclick="o3Set('autoLens',!_o3.autoLens)">${t('Auto')}</button></span>
+      <span class="ov-grp"><label>${t('Opacity')}</label><input type="range" id="o3-op" min="10" max="100" step="1" oninput="o3Set('op',this.value/100)"></span>
+      <span class="ov-grp"><label>${t('Lines')}</label><select class="in" id="o3-look" onchange="o3Set('look',this.value)">${O3_LOOKS.map(l=>`<option value="${l}">${t('o3look:'+l)}</option>`).join('')}</select></span>
+      <label class="o3-chk" title="${esc(t('Light colour on the faces of the model'))}"><input type="checkbox" id="o3-tint" onchange="o3Set('tint',this.checked)"> ${t('Tint')}</label>
+      <label class="o3-chk" title="${esc(t('Faint lines for edges that are behind the part'))}"><input type="checkbox" id="o3-hidden" onchange="o3Set('hidden',this.checked)"> ${t('Hidden edges')}</label>
+      <span class="ov-grp" id="o3-parts"></span>
+    </div>
+    <div class="ov-row">
+      <button class="btn sm" id="o3-pick-btn" onclick="o3PickToggle()"></button>
+      <button class="btn sm ov-ic" title="${esc(t('Take back the last point'))}" onclick="o3Undo()"><i class="ti ti-arrow-back-up"></i></button>
+      <button class="btn sm" id="o3-refit" title="${esc(t('Puts the model back on the matched points after it was moved by hand'))}" onclick="o3Refit()"><i class="ti ti-magnet"></i> ${t('Fit again')}</button>
+      <button class="btn sm" id="o3-clear" onclick="o3Clear()">${t('Clear points')}</button>
+      <button class="btn sm" onclick="o3Reset()"><i class="ti ti-refresh"></i> ${t('Reset')}</button>
+      <span style="flex:1"></span>
+      <span class="ov-grp"><button class="btn sm ov-ic" onclick="o3Zoom(1/1.25)"><i class="ti ti-zoom-out"></i></button><button class="btn sm" onclick="o3FitView();o3Draw()">${t('Fit')}</button><button class="btn sm ov-ic" onclick="o3Zoom(1.25)"><i class="ti ti-zoom-in"></i></button></span>
+    </div>
+    <div id="o3-stage"><canvas id="o3-bg"></canvas><canvas id="o3-gl"></canvas><canvas id="o3-mk"></canvas><div id="o3-busy"></div></div>
+    <div class="ov-status" id="o3-status"></div>`;
+  // iPad: Safari would zoom the whole page on a pinch; the stage handles its own pinch
+  const noPageZoom=e=>e.preventDefault();
+  el.addEventListener('gesturestart',noPageZoom); el.addEventListener('gesturechange',noPageZoom);
+  const st=$('o3-stage');
+  st.addEventListener('contextmenu',e=>e.preventDefault());
+  st.addEventListener('pointerdown',o3PDown); st.addEventListener('pointermove',o3PMove);
+  st.addEventListener('pointerup',o3PUp); st.addEventListener('pointercancel',o3PUp);
+  st.addEventListener('wheel',o3Wheel,{passive:false});
+  o.ro=new ResizeObserver(()=>{ if(_o3!==o||!o.img) return; if(!o.viewTouched) o3FitView(); o3Draw(); });
+  o.ro.observe(st);
+  o3Fill(); o3Status();
+}
+function o3Busy(msg){ const b=$('o3-busy'); if(!b) return; b.style.display=msg?'flex':'none'; b.innerHTML=msg?`<i class="ti ti-loader-2 spin"></i> ${esc(msg)}`:''; }
+function o3Fill(){
+  const o=_o3; if(!o) return;
+  const pg=$('o3-photo-grp');
+  if(pg) pg.innerHTML=o.photos.length>1?`<label>${t('Photo')}</label><select class="in" onchange="o3PickPhoto(this.value)">${o.photos.map((p,i)=>`<option value="${i}" ${i===o.pi?'selected':''}>${i+1}. ${esc(p.name||t('Photo'))}${p.file?' · '+esc(t('not saved yet')):''}</option>`).join('')}</select>`:'';
+  const ms=$('o3-model');
+  if(ms) ms.innerHTML=(o.mi<0?`<option value="">${esc(o.cands.length?t('— pick a model —'):t('— none —'))}</option>`:'')
+    +o.cands.map((c,i)=>`<option value="${i}" ${i===o.mi?'selected':''}>${esc(c.name||t('3D model'))}${c.partNum&&!c.same?' · '+esc(c.partNum):''}</option>`).join('');
+  const pp=$('o3-parts');
+  if(pp) pp.innerHTML=o.parts.length>1?o.parts.map((p,i)=>`<label class="o3-chk" title="${esc(t('Show or hide this piece'))}"><input type="checkbox" ${p.show?'checked':''} onchange="o3Part(${i},this.checked)"><i class="sw" style="background:${O3_COLORS[i%O3_COLORS.length]}"></i>${esc(p.label)}</label>`).join(''):'';
+}
+
+/* ---- three.js scene ---- */
+function o3InitGL(L){
+  const o=_o3, T=L.THREE;
+  const renderer=new T.WebGLRenderer({canvas:$('o3-gl'), alpha:true, antialias:true});
+  renderer.setClearColor(0x000000,0);
+  const scene=new T.Scene(), cam=new T.PerspectiveCamera(40,1,0.1,1000), root=new T.Group();
+  root.matrixAutoUpdate=false; scene.add(root);
+  o.g={L, T, renderer, scene, cam, root, one:new T.Vector3(1,1,1), v:new T.Vector3(), qq:new T.Quaternion()};
+  o.q=new T.Quaternion(); o.t=new T.Vector3(0,0,-30);
+}
+function o3DropParts(){
+  const o=_o3; if(!o||!o.g) return;
+  o.parts.forEach(P=>{ o.g.root.remove(P.grp); P.fill.geometry.dispose(); P.lines.geometry.dispose(); P.fillMat.dispose(); P.lineMat.dispose(); P.hidMat.dispose(); });
+  o.parts=[]; o.snaps=[];
+}
+function o3BuildPart(p,i,c){
+  const o=_o3, {T,L}=o.g;
+  // weld vertices so each mesh edge knows its two triangles
+  const key=new Map(), V=[], Tr=[], src=p.tris;
+  const vid=(x,y,z)=>{ const k=Math.round(x*1000)+'_'+Math.round(y*1000)+'_'+Math.round(z*1000); let id=key.get(k);
+    if(id===undefined){ id=V.length/3; key.set(k,id); V.push(x-c[0],y-c[1],z-c[2]); } return id; };
+  for(let j=0;j+8<src.length;j+=9){ const a=vid(src[j],src[j+1],src[j+2]), b=vid(src[j+3],src[j+4],src[j+5]), d=vid(src[j+6],src[j+7],src[j+8]);
+    if(a!==b&&b!==d&&a!==d) Tr.push(a,b,d); }
+  const nT=Tr.length/3, N=new Float32Array(nT*3), pos=new Float32Array(nT*9);
+  for(let k=0;k<nT;k++){ const a=Tr[k*3]*3,b=Tr[k*3+1]*3,d=Tr[k*3+2]*3;
+    const ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2], vx=V[d]-V[a],vy=V[d+1]-V[a+1],vz=V[d+2]-V[a+2];
+    let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz)||1; N[k*3]=nx/l; N[k*3+1]=ny/l; N[k*3+2]=nz/l;
+    pos.set([V[a],V[a+1],V[a+2],V[b],V[b+1],V[b+2],V[d],V[d+1],V[d+2]],k*9); }
+  const em=new Map();
+  for(let k=0;k<nT;k++) for(let e=0;e<3;e++){ const a=Tr[k*3+e], b=Tr[k*3+(e+1)%3], kk=a<b?a+'_'+b:b+'_'+a; const r=em.get(kk); if(r) r.t.push(k); else em.set(kk,{a,b,t:[k]}); }
+  const cosSharp=Math.cos(O3_SHARP_DEG*Math.PI/180), sharp=[], smooth=[];
+  em.forEach(e=>{ if(e.t.length!==2){ sharp.push(e.a,e.b); return; }
+    const i1=e.t[0]*3,i2=e.t[1]*3, d=N[i1]*N[i2]+N[i1+1]*N[i2+1]+N[i1+2]*N[i2+2];
+    if(d<cosSharp) sharp.push(e.a,e.b); else smooth.push(e.a,e.b,e.t[0],e.t[1]); });
+  const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.BufferAttribute(pos,3));
+  // faces always write depth, so edges behind the part are hidden; they only show colour when Tint is on
+  const fillMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.16,polygonOffset:true,polygonOffsetFactor:1.5,polygonOffsetUnits:2,side:T.DoubleSide});
+  const fill=new T.Mesh(geo,fillMat); fill.renderOrder=0;
+  const lineMat=new L.LineMaterial({color:0xffffff,linewidth:2,transparent:true,depthTest:true});
+  const hidMat=new L.LineMaterial({color:0xffffff,linewidth:1.2,transparent:true,opacity:0.25,depthTest:false,depthWrite:false});
+  const lines=new L.LineSegments2(new L.LineSegmentsGeometry(),lineMat); lines.renderOrder=2; lines.frustumCulled=false;
+  const hid=new L.LineSegments2(lines.geometry,hidMat); hid.renderOrder=1; hid.frustumCulled=false;
+  const grp=new T.Group(); grp.add(fill,hid,lines); o.g.root.add(grp);
+  return {name:p.name, label:String(p.name||('#'+(i+1))).replace(/-\d+$/,''), V, N, sharp, smooth, grp, fill, fillMat, lines, lineMat, hid, hidMat, show:true};
+}
+// sharp edges plus, for the current view, the outline of rounded faces (a tube has no sharp edge down its side)
+function o3Edges(){
+  const o=_o3, {L}=o.g, inv=o.g.qq.copy(o.q).invert(), eye=o.g.v.copy(o.t).negate().applyQuaternion(inv), ex=eye.x, ey=eye.y, ez=eye.z;
+  for(const P of o.parts){
+    const V=P.V,N=P.N,out=[];
+    for(let k=0;k<P.sharp.length;k+=2){ const a=P.sharp[k]*3,b=P.sharp[k+1]*3; out.push(V[a],V[a+1],V[a+2],V[b],V[b+1],V[b+2]); }
+    const sm=P.smooth;
+    for(let k=0;k<sm.length;k+=4){ const a=sm[k]*3,b=sm[k+1]*3,t1=sm[k+2]*3,t2=sm[k+3]*3, dx=ex-V[a],dy=ey-V[a+1],dz=ez-V[a+2];
+      if((N[t1]*dx+N[t1+1]*dy+N[t1+2]*dz)*(N[t2]*dx+N[t2+1]*dy+N[t2+2]*dz)<0) out.push(V[a],V[a+1],V[a+2],V[b],V[b+1],V[b+2]); }
+    const old=P.lines.geometry, g=new L.LineSegmentsGeometry(); g.setPositions(out.length?out:[0,0,0,0,0,0]);
+    P.lines.geometry=g; P.hid.geometry=g; old.dispose();
+  }
+}
+function o3Look(lw,W,H){
+  const o=_o3, T=o.g.T;
+  o.parts.forEach((P,i)=>{ const c=new T.Color(o.look==='part'?O3_COLORS[i%O3_COLORS.length]:o.look);
+    P.lineMat.color.copy(c); P.hidMat.color.copy(c); P.fillMat.color.copy(c);
+    P.lineMat.opacity=o.op; P.hidMat.opacity=0.28*o.op; P.fillMat.opacity=0.18*o.op;
+    P.fillMat.colorWrite=o.tint; P.hid.visible=o.hidden; P.grp.visible=P.show;
+    P.lineMat.resolution.set(W,H); P.hidMat.resolution.set(W,H); P.lineMat.linewidth=2.2*lw; P.hidMat.linewidth=1.2*lw; });
+}
+function o3Camera(vw,vh,full){
+  const o=_o3, cam=o.g.cam;
+  cam.fov=2*Math.atan(o.H/(2*o.f))*180/Math.PI; cam.aspect=o.W/o.H;
+  const d=o.t.length(); cam.near=Math.max(0.05,d/200); cam.far=d*10+o.radius*10;
+  if(full) cam.clearViewOffset(); else cam.setViewOffset(o.W*o3Scl(),o.H*o3Scl(),-o.view.ox,-o.view.oy,vw,vh);
+  cam.updateProjectionMatrix();
+  o.g.root.matrix.compose(o.t,o.q,o.g.one); o.g.root.matrixWorldNeedsUpdate=true;
+}
+
+/* ---- photo ⇄ screen ⇄ model ---- */
+function o3ToPhoto(p,q,t,f){ const o=_o3; q=q||o.q; t=t||o.t; f=f||o.f; const c=o.g.v.set(p[0],p[1],p[2]).applyQuaternion(q).add(t); if(c.z>-1e-6) return null; return {u:o.W/2+f*c.x/-c.z, v:o.H/2-f*c.y/-c.z, d:-c.z}; }
+function o3Scl(){ return _o3.view.fit*_o3.view.z; }
+function o3P2S(u,v){ const o=_o3; return {x:o.view.ox+u*o3Scl(), y:o.view.oy+v*o3Scl()}; }
+function o3S2P(x,y){ const o=_o3; return {u:(x-o.view.ox)/o3Scl(), v:(y-o.view.oy)/o3Scl()}; }
+function o3LensMM(){ const o=_o3; return o.f/Math.max(o.W,o.H)*36; }      // 35 mm-equivalent: long side = 36 mm
+
+/* ---- painting ---- */
+function o3Draw(){ const o=_o3; if(!o||o.raf) return; o.raf=requestAnimationFrame(()=>{ if(_o3!==o) return; o.raf=0; o3Paint(); }); }
+function o3Paint(){
+  const o=_o3; if(!o) return; o3Status();
+  const st=$('o3-stage'); if(!st||!o.img||!o.g) return;
+  const w=st.clientWidth, h=st.clientHeight, dpr=Math.min(window.devicePixelRatio||1,2), bg=$('o3-bg'), mk=$('o3-mk');
+  for(const c of [bg,mk]){ if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){ c.width=Math.round(w*dpr); c.height=Math.round(h*dpr); } }
+  const b=bg.getContext('2d'); b.setTransform(dpr,0,0,dpr,0,0); b.clearRect(0,0,w,h); b.imageSmoothingQuality='high';
+  b.drawImage(o.img,o.view.ox,o.view.oy,o.W*o3Scl(),o.H*o3Scl());
+  const R=o.g.renderer; R.setPixelRatio(dpr); R.setSize(w,h,false);
+  if(o.parts.length){ o3Camera(w,h,false); o3Edges(); o3Look(1,w,h); R.render(o.g.scene,o.g.cam); } else R.clear();
+  const m=mk.getContext('2d'); m.setTransform(dpr,0,0,dpr,0,0); m.clearRect(0,0,w,h);
+  if(o.parts.length) o3Marks(m,o3P2S,1,true);
+}
+function o3Marks(m,map,k,dots){
+  const o=_o3;
+  if(dots&&o.pick){                          // the dots an operator can tap on the model
+    o.snaps.forEach((s,i)=>{ if(!o.parts[s.pi].show) return; const pp=o3ToPhoto(s.p); if(!pp) return; const a=map(pp.u,pp.v), hot=o.pick.cur===i||o.pick.hover===i;
+      m.beginPath(); if(s.kind==='corner') m.rect(a.x-3*k,a.y-3*k,6*k,6*k); else m.arc(a.x,a.y,(hot?6:4)*k,0,7);
+      m.fillStyle=hot?'#ffd166':'rgba(255,255,255,.9)'; m.strokeStyle='#000'; m.lineWidth=1.5*k; m.fill(); m.stroke(); });
+  }
+  o.pairs.forEach((pr,i)=>{ const a=map(pr.u,pr.v), pp=o3ToPhoto(pr.p), b=pp&&map(pp.u,pp.v);
+    if(b){ m.beginPath(); m.moveTo(a.x,a.y); m.lineTo(b.x,b.y); m.strokeStyle='#ff4b4b'; m.lineWidth=2*k; m.stroke();
+      m.beginPath(); m.arc(b.x,b.y,3.5*k,0,7); m.fillStyle='#ffd166'; m.strokeStyle='#000'; m.lineWidth=1.5*k; m.fill(); m.stroke(); }
+    m.beginPath(); m.arc(a.x,a.y,8*k,0,7); m.moveTo(a.x-12*k,a.y); m.lineTo(a.x+12*k,a.y); m.moveTo(a.x,a.y-12*k); m.lineTo(a.x,a.y+12*k);
+    m.strokeStyle='#000'; m.lineWidth=3.5*k; m.stroke(); m.strokeStyle='#fff'; m.lineWidth=1.5*k; m.stroke();
+    m.font=`800 ${12*k}px "Hanken Grotesk", Arial, sans-serif`; m.textBaseline='alphabetic'; m.textAlign='left'; m.lineWidth=3*k; m.strokeStyle='#000'; m.strokeText(String(i+1),a.x+11*k,a.y-9*k); m.fillStyle='#fff'; m.fillText(String(i+1),a.x+11*k,a.y-9*k); });
+}
+// the numbers behind the picture, always measured on the model as it sits right now (show the work)
+function o3Miss(){
+  const o=_o3, n=o.pairs.length; if(!n||!o.g) return null;
+  const miss=o.pairs.map(pr=>{ const pp=o3ToPhoto(pr.p); return pp?Math.hypot(pp.u-pr.u,pp.v-pr.v):1e4; });
+  const rms=Math.sqrt(miss.reduce((s,x)=>s+x*x,0)/n), worst=Math.max(...miss);
+  return {n, rms, worst, worstI:miss.indexOf(worst), inch:rms*o.t.length()/o.f, ok:rms<=Math.max(o.W,o.H)/160};
+}
+function o3WorkText(){
+  const o=_o3, F=o3Miss(), lens=t('lens')+' '+o3LensMM().toFixed(0)+' mm'+(o.lensFitted?' ('+t('worked out from the points')+')':'');
+  if(!F) return t('Placed by hand, no points matched')+' · '+lens;
+  return F.n+' '+t('points matched')+' · '+t('average miss')+' '+F.rms.toFixed(1)+' px ≈ '+F.inch.toFixed(3)+' in · '+t('worst: point')+' '+(F.worstI+1)+' ('+F.worst.toFixed(1)+' px) · '+lens+(o.fitted?'':' · '+t('moved by hand after matching'));
+}
+function o3Status(){
+  const o=_o3, el=$('o3-status'); if(!o||!el) return;
+  let h='';
+  if(o.msg) h+=`<span class="${o.msg.kind==='err'?'err':'pick'}">${esc(o.msg.text)}</span>`;
+  if(o.pick){ const n=o.pairs.length+1;
+    h+=`<span class="pick">${esc(t('Point')+' '+n+': '+(o.pick.stage==='model'?t('tap a dot on the MODEL (a hole centre or a corner)'):t('now tap that same spot on the PHOTO')))}</span>`;
+    if(o.pairs.length<6) h+=`<span>${esc(t('4 points lock the fit; 6 or more on two different faces (say the base and the top) also work out the lens.'))}</span>`; }
+  if(o.parts.length&&o.img){ const F=o3Miss(); h+=`<span class="ov-work ${F?(F.ok?'good':'err'):''}">${esc(o3WorkText())}</span>`; }
+  h+=`<span class="ov-help">${esc(o.pick?t('Drag still moves things · tap = place a point'):t('Drag = turn · wheel or pinch = size · right-drag or two fingers = slide'))}</span>`;
+  el.innerHTML=h;
+  const set=(id,f)=>{ const x=$(id); if(x) f(x); };
+  if(o.img){ set('o3-lens',x=>{ if(document.activeElement!==x) x.value=o3LensMM(); }); set('o3-lens-v',x=>x.textContent=o3LensMM().toFixed(0)+' mm'); }
+  set('o3-op',x=>{ if(document.activeElement!==x) x.value=Math.round(o.op*100); }); set('o3-look',x=>x.value=o.look);
+  set('o3-tint',x=>x.checked=o.tint); set('o3-hidden',x=>x.checked=o.hidden); set('o3-auto',x=>x.classList.toggle('on',o.autoLens));
+  document.querySelectorAll('#o3-ed [data-o3tool]').forEach(b=>b.classList.toggle('on',b.dataset.o3tool===o.tool));
+  set('o3-pick-btn',x=>{ x.classList.toggle('on',!!o.pick); x.disabled=!o.parts.length; x.innerHTML=o.pick?`<i class="ti ti-check"></i> ${t('Done matching')}`:`<i class="ti ti-target-arrow"></i> ${t('Match points')}`; });
+  set('o3-refit',x=>x.disabled=!o.pairs.length); set('o3-clear',x=>x.disabled=!o.pairs.length);
+  set('o3-stage',x=>x.classList.toggle('pick',!!o.pick));
+}
+
+/* ---- view and model placement ---- */
+function o3FitView(){ const o=_o3, st=$('o3-stage'); if(!o||!st||!o.W) return; const w=st.clientWidth,h=st.clientHeight; o.view.fit=Math.min(w/o.W,h/o.H)||1; o.view.z=1; o.view.ox=(w-o.W*o.view.fit)/2; o.view.oy=(h-o.H*o.view.fit)/2; o.viewTouched=false; }
+window.o3FitView=o3FitView;
+function o3ZoomAt(k,x,y){ const o=_o3, st=$('o3-stage'); x=x==null?st.clientWidth/2:x; y=y==null?st.clientHeight/2:y; const z=Math.min(12,Math.max(0.5,o.view.z*k)); k=z/o.view.z;
+  o.view.ox=x-(x-o.view.ox)*k; o.view.oy=y-(y-o.view.oy)*k; o.view.z=z; o.viewTouched=true; }
+window.o3Zoom=(k)=>{ if(!_o3||!_o3.img) return; o3ZoomAt(k); o3Draw(); };
+function o3ResetPose(){ const o=_o3, T=o.g.T; o.q.setFromEuler(new T.Euler(28*Math.PI/180,-20*Math.PI/180,0,'XYZ')); o.t.set(0,0,-o.f*(o.radius*2)/(0.95*Math.min(o.W,o.H))); o.fitted=false; }
+function o3Moved(){ _o3.fitted=false; }
+function o3SetLens(mm){ const o=_o3, f=mm/36*Math.max(o.W,o.H), k=f/o.f; o.t.z*=k; o.f=f; }    // keeps the model the same size on screen
+function o3Turn(dx,dy){ const o=_o3, T=o.g.T; o.q.premultiply(new T.Quaternion().setFromEuler(new T.Euler(dy*0.008,dx*0.008,0,'XYZ'))).normalize(); o3Moved(); }
+function o3Roll(rad){ const o=_o3, T=o.g.T; o.q.premultiply(new T.Quaternion().setFromAxisAngle(o.t.clone().normalize().negate(),rad)).normalize(); o3Moved(); }   // about the line from the camera to the model
+function o3Slide(dx,dy){ const o=_o3, k=-o.t.z/(o.f*o3Scl()); o.t.x+=dx*k; o.t.y-=dy*k; o3Moved(); }
+function o3Size(k){ _o3.t.multiplyScalar(1/k); o3Moved(); }
+window.o3Set=(k,v)=>{
+  const o=_o3; if(!o) return;
+  if(k==='lens'){ if(!o.img||!o.g) return; o.autoLens=false; o.lensFitted=false; o3SetLens(+v); o3Moved(); }
+  else if(k==='autoLens'){ o.autoLens=!!v; if(o.autoLens&&o.pairs.length>=3) o3Solve(); }
+  else o[k]=v;
+  o3Draw();
+};
+window.o3Nudge=(k,dir,e)=>{ const o=_o3; if(!o||!o.parts.length) return; const big=e&&e.shiftKey?5:1; if(k==='size') o3Size(Math.pow(1.03,dir*big)); else o3Roll(dir*big*Math.PI/180); o3Draw(); };
+window.o3Part=(i,on)=>{ const o=_o3; if(!o||!o.parts[i]) return; o.parts[i].show=!!on; o3Draw(); };
+window.o3Reset=()=>{ const o=_o3; if(!o||!o.parts.length) return; o3ResetPose(); o3Draw(); };
+window.o3PickPhoto=(i)=>o3LoadPhoto(+i||0,null);
+window.o3PickModel=(v)=>{ if(v!=='') o3LoadModel(+v,null); };
+
+/* ---- pointer input: mouse, pen, one and two fingers ---- */
+function o3Pt(e){ const r=$('o3-stage').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
+function o3PDown(e){ const o=_o3; if(!o||!o.img) return; try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(_){} const p=o3Pt(e);
+  o.ptrs.set(e.pointerId,{x:p.x,y:p.y,btn:e.button,shift:e.shiftKey}); o.tap=o.ptrs.size===1?{x:p.x,y:p.y,at:performance.now(),moved:false}:null; }
+function o3PMove(e){
+  const o=_o3; if(!o||!o.img) return; const p=o3Pt(e), a=o.ptrs.get(e.pointerId);
+  if(!a){ if(o.pick&&o.pick.stage==='model'){ const hv=o3NearSnap(p.x,p.y); if(hv!==o.pick.hover){ o.pick.hover=hv; o3Draw(); } } return; }
+  if(o.ptrs.size===1){
+    const dx=p.x-a.x, dy=p.y-a.y; if(o.tap&&Math.hypot(p.x-o.tap.x,p.y-o.tap.y)>6) o.tap.moved=true;
+    if(o.tap&&!o.tap.moved) return;
+    const mode=(a.btn===2||a.shift)?'move':o.tool;
+    if(mode==='view'){ o.view.ox+=dx; o.view.oy+=dy; o.viewTouched=true; } else if(o.parts.length){ if(mode==='move') o3Slide(dx,dy); else o3Turn(dx,dy); }
+    a.x=p.x; a.y=p.y; o3Draw(); return;
+  }
+  if(o.ptrs.size===2){
+    const ids=[...o.ptrs.keys()], b=o.ptrs.get(ids[0]===e.pointerId?ids[1]:ids[0]);
+    const c0={x:(a.x+b.x)/2,y:(a.y+b.y)/2}, c1={x:(p.x+b.x)/2,y:(p.y+b.y)/2}, d0=Math.hypot(a.x-b.x,a.y-b.y)||1, d1=Math.hypot(p.x-b.x,p.y-b.y)||1;
+    if(o.tool==='view'){ o.view.ox+=c1.x-c0.x; o.view.oy+=c1.y-c0.y; o3ZoomAt(d1/d0,c1.x,c1.y); }
+    else if(o.parts.length){ let da=Math.atan2(p.y-b.y,p.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x); if(da>Math.PI) da-=2*Math.PI; if(da<-Math.PI) da+=2*Math.PI;
+      o3Slide(c1.x-c0.x,c1.y-c0.y); o3Size(d1/d0); o3Roll(-da); }
+    a.x=p.x; a.y=p.y; o3Draw();
+  }
+}
+function o3PUp(e){ const o=_o3; if(!o) return; const had=o.ptrs.has(e.pointerId); o.ptrs.delete(e.pointerId); const tp=o.tap; o.tap=null;
+  if(had&&e.type==='pointerup'&&tp&&!tp.moved&&performance.now()-tp.at<600&&o.pick) o3PickTap(tp.x,tp.y); }
+function o3Wheel(e){ const o=_o3; if(!o||!o.img) return; e.preventDefault(); const p=o3Pt(e), k=Math.min(1.25,Math.max(0.8,Math.exp(-e.deltaY*0.0015)));   // one wheel event never jumps the size
+  if(o.tool==='view'||e.ctrlKey) o3ZoomAt(k,p.x,p.y); else if(o.parts.length) o3Size(k); o3Draw(); }
+
+/* ---- matching points ---- */
+window.o3PickToggle=()=>{ const o=_o3; if(!o||!o.parts.length) return; o.pick=o.pick?null:{stage:'model',cur:-1,hover:-1}; o.msg=null; o3Draw(); };
+window.o3Undo=()=>{ const o=_o3; if(!o) return; if(o.pick&&o.pick.stage==='photo'){ o.pick.stage='model'; o.pick.cur=-1; } else if(o.pairs.length){ o.pairs.pop(); if(!o.pairs.length) o.lensFitted=false; } o3Draw(); };
+window.o3Clear=()=>{ const o=_o3; if(!o) return; o.pairs=[]; o.fitted=false; o.lensFitted=false; if(o.pick) o.pick={stage:'model',cur:-1,hover:-1}; o3Draw(); };
+window.o3Refit=()=>{ const o=_o3; if(!o||!o.pairs.length) return; o3Solve(); o3Draw(); };
+function o3NearSnap(x,y){
+  const o=_o3, near=[];
+  o.snaps.forEach((s,i)=>{ if(!o.parts[s.pi].show) return; const pp=o3ToPhoto(s.p); if(!pp) return; const a=o3P2S(pp.u,pp.v), d=Math.hypot(a.x-x,a.y-y); if(d<O3_SNAP_PX) near.push({i,d,z:pp.d}); });
+  if(!near.length) return -1;
+  // two dots nearly on top of each other (top and bottom of a hole): take the one nearer the camera
+  const dmin=Math.min(...near.map(c=>c.d));
+  return near.filter(c=>c.d<=dmin+6).sort((a,b)=>a.z-b.z)[0].i;
+}
+function o3PickTap(x,y){
+  const o=_o3;
+  if(o.pick.stage==='model'){ const i=o3NearSnap(x,y); if(i<0) return; o.pick.cur=i; o.pick.stage='photo'; }
+  else { const pp=o3S2P(x,y), s=o.snaps[o.pick.cur]; o.pairs.push({p:s.p.slice(), u:pp.u, v:pp.v}); o.pick.cur=-1; o.pick.stage='model'; o3Solve(); }
+  o3Draw();
+}
+// Pose from matched points: least squares on the miss in photo pixels (Levenberg-Marquardt, numeric slopes).
+// Unknowns: 3 turns, 3 slides. Tried from where the model sits now and from many random turns; the nearby answer
+// is kept unless another one fits clearly better.
+function o3Res(q,t,f){ const o=_o3, r=[]; for(const pr of o.pairs){ const pp=o3ToPhoto(pr.p,q,t,f); if(!pp){ r.push(1e4,1e4); continue; } r.push(pp.u-pr.u,pp.v-pr.v); } return r; }
+function o3Gauss(A,b){ const n=b.length; for(let i=0;i<n;i++){ let m=i; for(let k=i+1;k<n;k++) if(Math.abs(A[k][i])>Math.abs(A[m][i])) m=k;
+    if(Math.abs(A[m][i])<1e-14) return null; [A[i],A[m]]=[A[m],A[i]]; [b[i],b[m]]=[b[m],b[i]];
+    for(let k=i+1;k<n;k++){ const c=A[k][i]/A[i][i]; for(let j=i;j<n;j++) A[k][j]-=c*A[i][j]; b[k]-=c*b[i]; } }
+  const x=new Array(n); for(let i=n-1;i>=0;i--){ let s=b[i]; for(let j=i+1;j<n;j++) s-=A[i][j]*x[j]; x[i]=s/A[i][i]; } return x; }
+function o3Step(q,t,d){ const T=_o3.g.T, w=new T.Vector3(d[0],d[1],d[2]), a=w.length(), dq=new T.Quaternion(); if(a>1e-12) dq.setFromAxisAngle(w.multiplyScalar(1/a),a);
+  return {q:dq.multiply(q).normalize(), t:new T.Vector3(t.x+d[3],t.y+d[4],t.z+d[5])}; }
+function o3LM(q0,t0,f,iters){
+  const cost=r=>r.reduce((s,x)=>s+x*x,0);
+  let q=q0.clone(), t=t0.clone(), r=o3Res(q,t,f), c=cost(r), lam=1e-2;
+  for(let it=0;it<iters;it++){
+    const eR=1e-5, eT=1e-4*Math.max(1,t.length()), J=[];
+    for(let k=0;k<6;k++){ const d=[0,0,0,0,0,0]; d[k]=k<3?eR:eT; const s=o3Step(q,t,d), r2=o3Res(s.q,s.t,f); J.push(r2.map((x,i)=>(x-r[i])/d[k])); }
+    const A=[], g=[]; for(let i=0;i<6;i++){ A.push([]); for(let j=0;j<6;j++){ let s=0; for(let k=0;k<r.length;k++) s+=J[i][k]*J[j][k]; A[i].push(s); } let s=0; for(let k=0;k<r.length;k++) s+=J[i][k]*r[k]; g.push(-s); }
+    let done=false;
+    for(let tries=0;tries<8;tries++){
+      const d=o3Gauss(A.map((row,i)=>row.map((x,j)=>i===j?x*(1+lam)+1e-12:x)),g.slice());
+      if(d){ const s=o3Step(q,t,d), r2=o3Res(s.q,s.t,f), c2=cost(r2); if(c2<c){ done=c-c2<1e-10*c; q=s.q; t=s.t; r=r2; c=c2; lam=Math.max(lam/3,1e-9); break; } }
+      lam*=4; if(tries===7) done=true;
+    }
+    if(done) break;
+  }
+  return {q,t,c};
+}
+function o3SolvePose(){
+  const o=_o3, T=o.g.T, P=o.pairs, n=P.length; if(!n) return;
+  if(n<3){ // 1 or 2 points: just slide the model so the points meet on average
+    let du=0,dv=0,k=0; for(const pr of P){ const pp=o3ToPhoto(pr.p); if(pp){ du+=pr.u-pp.u; dv+=pr.v-pp.v; k++; } }
+    if(k){ const s=-o.t.z/o.f; o.t.x+=du/k*s; o.t.y-=dv/k*s; } return; }
+  let best=o3LM(o.q,o.t,o.f,60);
+  if(n>=4){
+    // starts: random turns, each placed so the middle of the matched points lands on the middle of the taps at today's distance
+    const mid=[0,0,0]; let mu=0,mv=0; for(const pr of P){ mid[0]+=pr.p[0]/n; mid[1]+=pr.p[1]/n; mid[2]+=pr.p[2]/n; mu+=pr.u/n; mv+=pr.v/n; }
+    const d=o.t.length(), tgt=new T.Vector3((mu-o.W/2)/o.f*d,-(mv-o.H/2)/o.f*d,-d);
+    let seed=12345; const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
+    let alt=null;
+    for(let k=0;k<80;k++){ const u1=rnd(),u2=rnd()*2*Math.PI,u3=rnd()*2*Math.PI;
+      const q=new T.Quaternion(Math.sqrt(1-u1)*Math.sin(u2),Math.sqrt(1-u1)*Math.cos(u2),Math.sqrt(u1)*Math.sin(u3),Math.sqrt(u1)*Math.cos(u3));
+      const s=o3LM(q,tgt.clone().sub(new T.Vector3(mid[0],mid[1],mid[2]).applyQuaternion(q)),o.f,25); if(s.t.z<0&&(!alt||s.c<alt.c)) alt=s; }
+    if(alt){ alt=o3LM(alt.q,alt.t,o.f,60); if(alt.c<best.c*0.6) best=alt; }
+  }
+  o.q.copy(best.q); o.t.copy(best.t);
+}
+// are the matched model points spread in depth (not all on one flat face)? Only then can the lens be worked out
+function o3Spread(){
+  const o=_o3, T=o.g.T, P=o.pairs; if(P.length<6) return false;
+  const pts=P.map(pr=>new T.Vector3(pr.p[0],pr.p[1],pr.p[2])), a=pts[0]; let b=pts[1]; for(const p of pts) if(p.distanceTo(a)>b.distanceTo(a)) b=p;
+  const ab=b.clone().sub(a); let n=null, area=0; for(const p of pts){ const c=ab.clone().cross(p.clone().sub(a)); if(c.length()>area){ area=c.length(); n=c; } }
+  if(!n||area<1e-6) return false; n.normalize();
+  return Math.max(...pts.map(p=>Math.abs(p.clone().sub(a).dot(n))))>0.15*ab.length();
+}
+function o3Solve(){
+  const o=_o3; if(!o||!o.pairs.length||!o.g) return;
+  o3SolvePose(); o.fitted=true; o.lensFitted=false;
+  if(o.autoLens&&o3Spread()){
+    // golden-section search on the lens: each try re-solves the pose; the lens with the smallest miss wins
+    const q0=o.q.clone(), t0=o.t.clone(), f0=o.f, tryMM=mm=>{ o.q.copy(q0); o.t.copy(t0); o.f=f0; o3SetLens(mm); o3SolvePose(); const F=o3Miss(); return F?F.rms:1e9; };
+    let lo=16, hi=70; const g=0.618; let x1=hi-g*(hi-lo), x2=lo+g*(hi-lo), c1=tryMM(x1), c2=tryMM(x2);
+    for(let i=0;i<14;i++){ if(c1<c2){ hi=x2; x2=x1; c2=c1; x1=hi-g*(hi-lo); c1=tryMM(x1); } else { lo=x1; x1=x2; c1=c2; x2=lo+g*(hi-lo); c2=tryMM(x2); } }
+    tryMM(Math.round(lo+hi)/2); o.lensFitted=true;
+  }
+}
+
+/* ---- loading the photo and the model ---- */
+async function o3LoadPhoto(pi,ps){
+  const o=_o3, p=o.photos[pi]; if(!p) return; o.pi=pi;
+  o3Busy(t('Loading photo…'));
+  try{
+    const r=await ovLoadImage(p.url, !p.file); if(_o3!==o) return;
+    const lens=o.img?o3LensMM():27;
+    o.img=r.img; o.tainted=r.tainted; o.W=r.img.naturalWidth; o.H=r.img.naturalHeight;
+    o.f=lens/36*Math.max(o.W,o.H); o.pairs=[]; o.fitted=false; o.lensFitted=false; if(o.pick) o.pick={stage:'model',cur:-1,hover:-1};
+    if(o.msg&&o.msg.kind==='err') o.msg=null;
+  }catch(e){ o.msg={text:t('Could not load the photo.')+' '+((e&&e.message)||''), kind:'err'}; }
+  finally{ o3Busy(''); }
+  if(_o3!==o) return;
+  o3FitView(); if(o.parts.length&&o.img) o3ResetPose();
+  o3Fill(); o3Draw();
+}
+async function o3FetchModel(c){
+  if(_o3Models[c.url]) return _o3Models[c.url];
+  const r=await fetch(c.url); if(!r.ok) throw new Error('HTTP '+r.status);
+  const m=await r.json(); if(!o3ModelOk(m)) throw new Error(t('this file is not a 3D model made for the overlay'));
+  return (_o3Models[c.url]=m);
+}
+function o3ModelOk(m){ return !!m&&Array.isArray(m.parts)&&m.parts.length>0&&Array.isArray(m.bbox)&&m.parts.every(p=>p&&Array.isArray(p.tris)); }
+async function o3LoadModel(mi,ps){
+  const o=_o3, c=o.cands[mi]; if(!c) return;
+  o3Busy(t('Loading the 3D model…'));
+  try{
+    const m=await o3FetchModel(c); if(_o3!==o) return;
+    o.mi=mi; o3UseModel(m,c,ps); o.msg=null;
+  }catch(e){ console.error('3D model load failed', e); if(_o3===o) o.msg={text:t('Could not load the 3D model.')+' '+((e&&e.message)||''), kind:'err'}; }
+  finally{ o3Busy(''); }
+  if(_o3!==o) return;
+  o3Fill(); o3Draw();
+}
+function o3UseModel(m,c,ps){
+  const o=_o3, T=o.g.T;
+  o3DropParts();
+  o.model={id:c.id||'', url:c.url||'', name:c.name||m.name||t('3D model')};
+  o.centre=[0,1,2].map(i=>(m.bbox[0][i]+m.bbox[1][i])/2); o.radius=Math.hypot(...[0,1,2].map(i=>m.bbox[1][i]-m.bbox[0][i]))/2||1;
+  const ce=o.centre;
+  o.parts=m.parts.map((p,i)=>o3BuildPart(p,i,ce));
+  const idx={}; o.parts.forEach((p,i)=>{ idx[p.name]=i; });
+  o.snaps=vals(m.snaps).filter(s=>s&&s.kind!=='arc'&&Array.isArray(s.p)).map(s=>({p:[s.p[0]-ce[0],s.p[1]-ce[1],s.p[2]-ce[2]], kind:s.kind, pi:idx[s.part]||0}));
+  o.pairs=[]; o.fitted=false; o.lensFitted=false; o.pick=null;
+  if(ps&&o.img&&o3Nums(ps.q).length===4&&o3Nums(ps.t).length===3){
+    // a saved overlay: the pose was stored against the model's own coordinates, so a re-exported model still lands right
+    const q=o3Nums(ps.q), tt=o3Nums(ps.t), k=ps.pw?o.W/ps.pw:1;
+    o.q.set(+q[0],+q[1],+q[2],+q[3]).normalize(); o.f=(+ps.f||o.f)*k;
+    const rc=new T.Vector3(ce[0],ce[1],ce[2]).applyQuaternion(o.q); o.t.set(+tt[0]+rc.x,+tt[1]+rc.y,+tt[2]+rc.z);
+    o.pairs=vals(ps.pairs).filter(x=>x&&o3Nums(x.p).length===3).map(x=>{ const p=o3Nums(x.p); return {p:[p[0]-ce[0],p[1]-ce[1],p[2]-ce[2]], u:+x.u*k, v:+x.v*k}; });
+    o.fitted=!!ps.fitted; o.lensFitted=!!ps.lensFitted;
+    const hide=vals(ps.hide); o.parts.forEach(P=>{ if(hide.indexOf(P.name)>=0) P.show=false; });
+  } else if(o.img) o3ResetPose();
+}
+function o3Pose(){
+  const o=_o3, T=o.g.T, ce=o.centre, rc=new T.Vector3(ce[0],ce[1],ce[2]).applyQuaternion(o.q), r=(x,n)=>+(+x).toFixed(n);
+  return { q:o.q.toArray().map(x=>r(x,6)), t:[o.t.x-rc.x,o.t.y-rc.y,o.t.z-rc.z].map(x=>r(x,4)), f:r(o.f,2), lensMM:r(o3LensMM(),1), pw:o.W, ph:o.H,
+    autoLens:!!o.autoLens, fitted:!!o.fitted, lensFitted:!!o.lensFitted, look:o.look, op:r(o.op,2), tint:!!o.tint, hidden:!!o.hidden,
+    hide:o.parts.filter(P=>!P.show).map(P=>P.name),
+    pairs:o.pairs.map(pr=>({p:[pr.p[0]+ce[0],pr.p[1]+ce[1],pr.p[2]+ce[2]].map(x=>r(x,4)), u:r(pr.u,1), v:r(pr.v,1)})) };
+}
+// keep a model in the drawing library (Storage qc/drawings + qc/drawings/<id>) so every device can use it
+async function o3StoreModel(m,fileName){
+  const o=_o3, inf=qcOvInfoFor(o.ctx,o.rec), base=String(fileName||m.name||'model').replace(/\.[a-z0-9]+$/i,'');
+  const file=new File([JSON.stringify(m)], base+'.3d.json', {type:'application/json'});
+  const url=await withTimeout(upload(file,'drawings'),120000,t('Model upload timed out — check the connection.'));
+  if(!url) throw new Error(t('File upload failed:')+' '+file.name);
+  const id=newId('drw');
+  const rec={ id, kind:'model3d', name:m.name||base, type:'model/json', url, thumbUrl:'', partNum:inf.part||base, rev:inf.rev||'', customer:inf.customer||'',
+    pieces:m.parts.length, triangles:m.parts.reduce((s,p)=>s+Math.floor(p.tris.length/9),0), uploadedBy:(QC_USER&&QC_USER.email)||'', createdAt:Date.now() };
+  qcFormKeep();
+  await dbSet('qc/drawings/'+id, rec);
+  _o3Models[url]=m;
+  if(_o3!==o) return;
+  o.cands.unshift({id, url, name:rec.name, partNum:rec.partNum, same:true, at:rec.createdAt});
+  o.mi=0; o3UseModel(m,o.cands[0],null); o.msg=null; o3Fill(); o3Draw();
+  qcToast(t('3D model stored for part')+' '+rec.partNum+'.','ok');
+}
+window.o3FromSW=async ()=>{
+  const o=_o3; if(!o||!o.g||!isMgr()) return;
+  o3Busy(t('Reading the model from SolidWorks…'));
+  try{
+    let j;
+    try{ const r=await fetch(MC_HELPER+'/mesh'); if(r.status===404) throw new Error('old'); j=await r.json(); }
+    catch(e){ throw new Error((e&&e.message)==='old'?t('The helper on this PC is an older version — restart it (or restart the PC) and try again.')
+      :t('The Model Check helper is not answering on this computer. Use the SolidWorks PC with the helper running.')); }
+    if(!j||!j.ok) throw new Error((j&&j.error)||t('SolidWorks did not return a model.'));
+    if(!o3ModelOk(j.model)) throw new Error(t('SolidWorks did not return a model.'));
+    if(_o3!==o) return;
+    const inf=qcOvInfoFor(o.ctx,o.rec);
+    if(!confirm(t('Use the model that is open in SolidWorks now?')+'\n\n'+j.model.name+(inf.part?('\n'+t('It is stored as the 3D model for part')+' '+inf.part+'.'):''))) return;
+    o3Busy(t('Storing the 3D model…'));
+    await o3StoreModel(j.model, j.model.name);
+  }catch(e){ console.error('3D model from SolidWorks failed', e); qcToast((e&&e.message)||String(e),'err'); }
+  finally{ o3Busy(''); }
+};
+window.o3Upload=async (inp)=>{
+  const o=_o3, f=inp.files&&inp.files[0]; inp.value=''; if(!o||!o.g||!f||!isMgr()) return;
+  o3Busy(t('Storing the 3D model…'));
+  try{
+    let m; try{ m=JSON.parse(await f.text()); }catch(e){ m=null; }
+    if(!o3ModelOk(m)) throw new Error(t('this file is not a 3D model made for the overlay'));
+    await o3StoreModel(m, f.name.replace(/\.3d\.json$/i,''));
+  }catch(e){ qcToast(t('Could not load the 3D model.')+' '+((e&&e.message)||e),'err'); }
+  finally{ o3Busy(''); }
+};
+
+/* ---- the flattened picture: photo + model + a caption strip with the numbers ---- */
+function o3Caption(){
+  const o=_o3, inf=qcOvInfoFor(o.ctx,o.rec), p=o.photos[o.pi]||{};
+  return [
+    ['BSMP — '+t('3D model over photo'), inf.part?(t('Part')+' '+inf.part+(inf.rev?(' Rev '+inf.rev):'')):'', inf.customer, inf.job?(t('Job #')+' '+inf.job):''].filter(Boolean).join('  ·  '),
+    t('Photo')+': '+(p.name||'—')+'  ·  '+t('Model')+': '+((o.model&&o.model.name)||'—'),
+    o3WorkText(),
+    [((QC_USER&&QC_USER.email)||'').split('@')[0], t('Visual comparison only — not a measurement.')].filter(Boolean).join('  ·  ')
+  ];
+}
+function o3Compose(){
+  const o=_o3; if(!o||!o.img||!o.parts.length) return null;
+  const e=Math.min(1, OV_MAX_SIDE/Math.max(o.W,o.H)), W=Math.round(o.W*e), H=Math.round(o.H*e);
+  const fs=Math.max(14,Math.round(W/95)), lh=Math.round(fs*1.4), pad=Math.round(fs*0.7), font=b=>(b?'bold ':'')+fs+'px "Hanken Grotesk", Arial, sans-serif';
+  const m=document.createElement('canvas').getContext('2d'), lines=[];
+  o3Caption().forEach((txt,i)=>{ m.font=font(i===0); let cur='';
+    String(txt).split(' ').forEach(w=>{ const tryS=cur?cur+' '+w:w; if(cur&&m.measureText(tryS).width>W-pad*2){ lines.push([cur,i===0]); cur=w; } else cur=tryS; });
+    if(cur) lines.push([cur,i===0]); });
+  const band=lines.length*lh+pad*2;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H+band;
+  const g=cv.getContext('2d'); g.imageSmoothingQuality='high';
+  g.drawImage(o.img,0,0,W,H);
+  // the model, drawn again at the picture's own size (not the screen's)
+  const R=o.g.renderer, k=Math.max(1,W/700);
+  R.setPixelRatio(1); R.setSize(W,H,false); o3Camera(W,H,true); o3Edges(); o3Look(k,W,H); R.render(o.g.scene,o.g.cam);
+  g.drawImage(R.domElement,0,0,W,H);
+  o3Marks(g,(u,v)=>({x:u*e,y:v*e}),k,false);
+  const stamp=ovStampText(o.shotAt), sf=Math.max(22,Math.round(W/42)), sp=Math.round(sf*0.5);
+  g.font='bold '+sf+'px "Hanken Grotesk", Arial, sans-serif'; g.textBaseline='middle'; g.textAlign='left';
+  const sw=Math.ceil(g.measureText(stamp).width)+sp*2, sh=Math.round(sf*1.6);
+  g.fillStyle='rgba(20,23,27,.85)'; g.fillRect(W-sw-sp,H-sh-sp,sw,sh);
+  g.fillStyle='#ffffff'; g.fillText(stamp,W-sw,H-sp-sh/2);
+  g.fillStyle='#23272e'; g.fillRect(0,H,W,band); g.fillStyle='#ffffff'; g.textBaseline='top';
+  lines.forEach(([txt,b],i)=>{ g.font=font(b); g.fillText(txt,pad,H+pad+i*lh); });
+  o3Draw();        // put the screen picture back
+  return cv;
+}
+async function o3Blob(){
+  const o=_o3; if(!o||!o.img) return null;
+  if(!o.parts.length){ qcToast(t('Pick a 3D model first.'),'err'); return null; }
+  if(o.tainted){ qcToast(t('The browser was not allowed to copy this photo or drawing into a picture — open the app from the BSMP site and try again.'),'err'); return null; }
+  o.shotAt=new Date();
+  try{ const cv=o3Compose(); return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('PNG could not be made')),'image/png')); }
+  catch(e){ console.error('3D overlay compose failed', e); qcToast(t('Could not make the PNG:')+' '+((e&&e.message)||e),'err'); return null; }
+}
+function o3FileName(o){
+  const inf=qcOvInfoFor(o.ctx,o.rec), d=o.shotAt;
+  const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+  return ((inf.part||'part')+'_3d-overlay_'+ds).replace(/[^A-Za-z0-9._-]+/g,'_')+'.png';
+}
+window.o3Download=async ()=>{
+  const o=_o3, b=await o3Blob(); if(!b) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=o3FileName(o);
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  qcToast(t('Copy downloaded, stamped')+' '+ovStampText(o.shotAt),'ok');
+};
+window.o3Save=async ()=>{
+  const o=_o3; if(!o||o.saving||!o.g) return; const id=o.ctx.recId, rec=id&&INSPECTIONS[id], p=o.photos[o.pi]||{};
+  if(!o.parts.length){ qcToast(t('Pick a 3D model first.'),'err'); return; }
+  if(!o.model||!o.model.url){ qcToast(t('This 3D model is not stored yet, so the overlay can only be downloaded.'),'err'); return; }
+  // the numbers as they are right now, when the picture is flattened
+  const pose=o3Pose(), work=o3WorkText(), mdl={url:o.model.url, id:o.model.id||'', name:o.model.name||'', type:'model/json', src:'model3d'};
+  const btn=$('o3-save-btn'), lbl=btn?btn.innerHTML:'';
+  o.saving=true; if(btn){ btn.disabled=true; btn.innerHTML='<i class="ti ti-loader-2 spin"></i> '+t('Saving…'); }
+  const blob=await o3Blob();
+  if(!blob){ o.saving=false; if(btn){ btn.disabled=false; btn.innerHTML=lbl; } return; }
+  // the form or this photo isn't saved yet: hold it on the form until the form's Save (same path as a drawing overlay)
+  if(!rec||p.file){
+    const b=o.ctx.bucket; o.saving=false;
+    _pendingOvs[b]=_pendingOvs[b]||[];
+    _pendingOvs[b].push({ id:newId('ovl'), blob, thumb:URL.createObjectURL(blob), name:o3FileName(o), at:o.shotAt.getTime(), by:(QC_USER&&QC_USER.email)||'',
+      photo:{file:p.file||null, url:p.file?'':p.url, name:p.name||'', w:o.W, h:o.H}, drawing:{file:null, ...mdl}, align:null, work, extra:{kind:'3d', pose} });
+    if(_o3===o) qc3dClose();
+    qcOverlayStripSync(b);
+    qcToast(t('Overlay added to this page. It is stored when you save the form.'),'ok');
+    return;
+  }
+  try{
+    const name=o3FileName(o);
+    const url=await withTimeout(upload(new File([blob],name,{type:'image/png'}),'inspections'),120000,t('Photo upload timed out — check the connection.'));
+    if(!url) throw new Error(t('File upload failed:')+' '+name);
+    const ovId=newId('ovl');
+    const entry={ id:ovId, kind:'3d', url, name, at:o.shotAt.getTime(), by:(QC_USER&&QC_USER.email)||'', photo:{url:p.url, name:p.name||'', w:o.W, h:o.H}, drawing:mdl, pose, work };
+    qcFormKeep();
+    await dbSet('qc/inspections/'+id+'/overlays/'+ovId, entry);
+    try{ await qcLogAudit([{ inspectionId:id, partNum:rec.partNum||'', field:'overlay', action:'overlay-saved', note:'3D '+(mdl.name||'model')+' on '+(p.name||'photo')+' · '+work }]); }
+    catch(e){ console.error('audit log failed', e); }
+    if(_o3===o) qc3dClose();
+    qcToast(t('Overlay saved. It is on this page under Drawing overlays.'),'ok');
+  }catch(e){ console.error('3D overlay save failed', e); qcToast(t('Overlay NOT saved:')+' '+((e&&e.message)||e),'err'); }
+  finally{ o.saving=false; if(btn){ btn.disabled=false; btn.innerHTML=lbl; } }
+};
+document.addEventListener('keydown',e=>{
+  if(!_o3||!$('o3-ed')||e.key!=='Escape') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if(_o3.pick) o3PickToggle(); else qc3dClose();
+},true);
 
 /* =================== DRAWING CHECK ===================
    Compare OUR drawing (made from our SolidWorks model) against the CUSTOMER's
@@ -4927,7 +5598,7 @@ function drawExt(name){ const m=String(name||'').match(/\.([a-z0-9]+)$/i); retur
 function drawFolderOf(d){ return String(d.customer||'').trim(); }
 function drawThumbHtml(d,cls){
   const ext=drawExt(d.name);
-  const ic=ext==='dxf'||ext==='dwg'?'ti-vector':(ext==='pdf'?'ti-file-type-pdf':'ti-photo');
+  const ic=qcIsModel3d(d)?'ti-cube':(ext==='dxf'||ext==='dwg'?'ti-vector':(ext==='pdf'?'ti-file-type-pdf':'ti-photo'));
   if(d.thumbUrl) return `<img class="${cls}" src="${esc(d.thumbUrl)}" loading="lazy" alt="">`;
   if(String(d.type||'').startsWith('image/')) return `<img class="${cls}" src="${esc(d.url)}" loading="lazy" alt="">`;
   return `<span class="${cls} drw-noprev"><i class="ti ${ic}"></i></span>`;
@@ -5034,7 +5705,7 @@ window.qcDrawPickOpen=(key)=>{
 };
 window.qcDrawPickList=(key)=>{
   const q=($('dl-q')&&$('dl-q').value)||'';
-  const list=vals(DRAWINGS).filter(d=>drawMatches(d,q)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,60);
+  const list=vals(DRAWINGS).filter(d=>!qcIsModel3d(d)&&drawMatches(d,q)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).slice(0,60);
   const el=$('dl-list'); if(!el) return;
   el.innerHTML=list.length?list.map(d=>`<div class="ordpick-item" style="display:flex;gap:10px;align-items:center" onclick="qcDrawPick('${key}','${esc(d.id)}')">
       ${drawThumbHtml(d,'drw-thumb sm')}
@@ -5276,7 +5947,7 @@ function pkgDrawCands(){
   lines.forEach(o=>add(pkgPart(o), cocGuessRev(o), 'order', o.drawing));
   fairs.forEach(r=>add(r.partNum, r.rev, 'first article', r.drawing));
   (_pkg.savedDraws||[]).forEach(d=>add(d.part, d.rev, 'this package', d));   // an edited package keeps the drawings it went out with
-  vals(DRAWINGS).filter(d=>{ const n=pkgLow(d.partNum); return [...parts].some(p=>n===p||n.startsWith(p+' ')); })
+  vals(DRAWINGS).filter(d=>{ if(qcIsModel3d(d)) return false; const n=pkgLow(d.partNum); return [...parts].some(p=>n===p||n.startsWith(p+' ')); })
     .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(d=>add(d.partNum, d.rev, 'drawing library', d));
   return out;
 }
@@ -5884,6 +6555,7 @@ function viewFair(){
             <label class="btn sm"><i class="ti ti-camera"></i> ${t('Add photo')}<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="qcPickFiles('frphoto',this)"></label>
             <button class="btn sm primary" id="fr-aicheck-btn" onclick="qcFairPhotoCheck()"><i class="ti ti-sparkles"></i> ${t('Check photo against drawing (AI)')}</button>
             <button class="btn sm" onclick="qcOverlayFromForm('frphoto')"><i class="ti ti-layers-intersect"></i> ${t('Overlay drawing')}</button>
+      <button class="btn sm" onclick="qc3dFromForm('frphoto')"><i class="ti ti-cube"></i> ${t('3D model')}</button>
           </div>
           <div class="thumbs" id="files-frphoto">${qcPendingBadges('frphoto')}</div>
           ${r?qcPhotoThumbs('rec:'+r.id):''}<div id="ov-strip-frphoto">${qcOverlayStrip(r&&r.id,'frphoto')}</div>

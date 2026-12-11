@@ -4,6 +4,7 @@
 # the Firebase module swapped for an in-memory stub (fake manager sign-in, RTDB writes
 # logged to window.__writes and fed back through qcOnData like the real listeners,
 # uploads become blob: URLs) plus a saved self-check and first article that use them.
+# With dev/overlay3d/ present it also seeds a stored 3D model + self-check insp_t5 for the 3D-model-over-photo editor.
 # Serve the repo (launch config "bsmp-apps", port 8123) and open
 #   http://localhost:8123/dev/_ovtest/qc_test.html
 # dev/_ovtest/ is scratch — don't commit it.
@@ -105,6 +106,7 @@ __put('qc/inspections/insp_t3', {id:'insp_t3', type:'self', createdAt:Date.now()
 __put('qc/inspections/insp_t4', {id:'insp_t4', type:'self', createdAt:Date.now()-30e3, createdBy:'ops.luis@bertsmp.com', partNum:'10-4471', customer:'Test Co', job:'2617', rev:'B', qty:'10', result:'Pass', status:'Logged',
   photos:[{name:'photo3.jpg', url:B+'photo3.jpg', type:'image/jpeg'}], drawing:{name:'drawing.png', url:B+'drawing.png', type:'image/png'}, drawings:[{name:'drawing.png', url:B+'drawing.png', type:'image/png'}]});
 window.__tilt=__TILT__;
+__M3D__
 __put('qc/drawings/drw_1', {id:'drw_1', name:'10-4471 flat.png', url:B+'drawing.png', type:'image/png', partNum:'10-4471', rev:'B', customer:'Test Co', createdAt:Date.now()-86400e3});
 __put('qc/drawings/drw_2', {id:'drw_2', name:'10-4471.DXF', url:B+'x.dxf', type:'', partNum:'10-4471', createdAt:Date.now()-86400e3});
 window.addEventListener('load', ()=>{
@@ -116,6 +118,14 @@ window.addEventListener('load', ()=>{
 window.__file=async (n,tp)=>new File([await (await fetch(B+n)).blob()], n, {type:tp});
 </script>'''
 stub = stub.replace('__TILT__', json.dumps(tilt_truth))
+# 3D model over photo: only when the local scratch model + frame exist (dev/overlay3d/ is not committed:
+# the model is a customer part and the frames show the office)
+m3d = ''
+if os.path.exists(ROOT + 'dev/overlay3d/136145.json') and os.path.exists(ROOT + 'dev/overlay3d/frame1.jpg'):
+    m3d = """__put('qc/drawings/drw_m1', {id:'drw_m1', kind:'model3d', name:'136145.SLDASM', type:'model/json', url:'/dev/overlay3d/136145.json', partNum:'136145', customer:'Test Co', createdAt:Date.now()-3600e3});
+__put('qc/inspections/insp_t5', {id:'insp_t5', type:'self', createdAt:Date.now()-10e3, createdBy:'ops.luis@bertsmp.com', partNum:'136145', customer:'Test Co', job:'2701', qty:'1', result:'Pass', status:'Logged',
+  photos:[{name:'frame1.jpg', url:'/dev/overlay3d/frame1.jpg', type:'image/jpeg'}, {name:'frame3.jpg', url:'/dev/overlay3d/frame3.jpg', type:'image/jpeg'}]});"""
+stub = stub.replace('__M3D__', m3d)
 out = re.sub(r'<script type="module">.*?</script>', lambda m: stub, src, count=1, flags=re.S)
 assert out != src
 io.open(OUT + 'qc_test.html', 'w', encoding='utf-8', newline='').write(out)

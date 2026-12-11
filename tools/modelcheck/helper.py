@@ -4,14 +4,15 @@
 #   GET  /status  -> {ok, solidworks, version}
 #   GET  /parts   -> parts open in SolidWorks [{title, path}]
 #   POST /check   {ours:{path} | {name,b64}, theirs:{path} | {name,b64}} -> compare.compare()
+#   GET  /mesh    -> the ACTIVE part or assembly as a mesh for the QC 3D photo overlay (export_mesh.export_active)
 #
 # Start it with "Start Model Check helper.bat" (or pythonw helper.py). One request at a
 # time on purpose: SolidWorks does one thing at a time anyway.
 import json, os, sys, traceback, http.server
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import compare
+import compare, export_mesh
 
-VERSION = 1
+VERSION = 2       # 2 = has /mesh
 PORT = 8767
 ORIGINS = ('https://bsmpinc.github.io', 'http://localhost:8123', 'http://127.0.0.1:8123')
 LOG = os.path.join(os.environ.get('LOCALAPPDATA', '.'), 'BSMP', 'ModelCheck.log')
@@ -55,6 +56,13 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self._json(200, {'ok': True, 'solidworks': sw, 'version': VERSION})
             if self.path.startswith('/parts'):
                 return self._json(200, {'ok': True, 'parts': compare.open_parts()})
+            if self.path.startswith('/mesh'):
+                try:
+                    data = export_mesh.export_active()
+                except RuntimeError as e:
+                    return self._json(200, {'ok': False, 'error': str(e)})
+                log('mesh: %s, %d pieces' % (data['name'], len(data['parts'])))
+                return self._json(200, {'ok': True, 'model': data})
             self._json(404, {'ok': False, 'error': 'not found'})
         except Exception as e:
             log('GET %s failed: %s' % (self.path, traceback.format_exc()))
