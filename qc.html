@@ -1072,10 +1072,19 @@ const I18N = {
     'This 3D model is not stored yet, so the overlay can only be downloaded.':'Este modelo 3D aún no está guardado, así que la superposición solo se puede descargar.','Tint':'Tinte','Turn':'Girar',
     'Upload a model file made by the export script':'Subir un archivo de modelo hecho por el script de exportación','Use the model that is open in SolidWorks now?':'¿Usar el modelo que está abierto en SolidWorks ahora?',
     'With 6 or more matched points that are not all on one flat face, the lens is worked out from the points':'Con 6 o más puntos alineados que no estén todos en una misma cara plana, el lente se calcula a partir de los puntos',
-    'average miss':'error promedio','lens':'lente','moved by hand after matching':'movido a mano después de alinear','now tap that same spot on the PHOTO':'ahora toca ese mismo lugar en la FOTO',
+    'average miss':'error promedio','lens':'lente','moved by hand after matching':'movido a mano después de alinear','now press that same spot on the PHOTO, slide to aim with the magnifier, then lift':'ahora presiona ese mismo lugar en la FOTO, desliza para apuntar con la lupa y suelta',
     'points matched':'puntos alineados','tap a dot on the MODEL (a hole centre or a corner)':'toca un punto del MODELO (el centro de un agujero o una esquina)',
     'this file is not a 3D model made for the overlay':'este archivo no es un modelo 3D hecho para la superposición','worked out from the points':'calculado a partir de los puntos','worst: point':'peor: punto',
     '— pick a model —':'— elige un modelo —',
+    'Fit to edges':'Ajustar a los bordes','Snap to photo':'Pegar a la foto','Slides and turns the model until its edges sit on the edges found in the photo. Match a few points first so it starts close.':'Desliza y gira el modelo hasta que sus aristas queden sobre los bordes encontrados en la foto. Alinea primero unos puntos para que empiece cerca.',
+    'A point placed inside a hole on the photo jumps to the centre of that hole. Corners stay where you place them.':'Un punto puesto dentro de un agujero en la foto salta al centro de ese agujero. Las esquinas se quedan donde las pones.',
+    'worked out from the edges':'calculado a partir de los bordes','fitted to the edges in the photo':'ajustado a los bordes de la foto','edge points':'puntos de borde','No points matched':'Sin puntos alineados','snapped to the photo':'pegados a la foto',
+    'Press and slide = aim · lift = place the point · two fingers still slide and size':'Presionar y deslizar = apuntar · soltar = poner el punto · dos dedos siguen deslizando y cambiando el tamaño',
+    'on the hole centre':'en el centro del agujero','placed where you point':'se pone donde apuntas',
+    'The browser was not allowed to read this photo, so its edges cannot be found.':'El navegador no pudo leer esta foto, así que no se pueden encontrar sus bordes.',
+    'Not enough clear edges were found in the photo. Match a few points first, or use a photo with a plainer background.':'No se encontraron suficientes bordes claros en la foto. Alinea primero unos puntos, o usa una foto con un fondo más liso.',
+    'The edges pulled the model away from your matched points, so the point fit was kept.':'Los bordes alejaron el modelo de tus puntos alineados, así que se conservó el ajuste por puntos.',
+    'Finding the edges in the photo…':'Buscando los bordes en la foto…','The edge fit did not work on this photo.':'El ajuste a los bordes no funcionó con esta foto.',
     'o3look:part':'Un color por pieza','o3look:#29d3ff':'Cian','o3look:#ff4fd8':'Magenta','o3look:#ffe14a':'Amarillo','o3look:#59f07a':'Verde','o3look:#ff4b4b':'Rojo','o3look:#ffffff':'Blanco',
     'ovlook:red':'Líneas rojas','ovlook:blue':'Líneas azules','ovlook:green':'Líneas verdes','ovlook:asis':'Como está dibujado (negro)'
   }
@@ -3169,7 +3178,10 @@ document.addEventListener('keydown',e=>{
      photo x = W/2 + f·X/−Z      photo y = H/2 − f·Y/−Z
    Match points: tap a model dot (hole centre / corner), then the same spot on the photo; the pose is a
    least-squares fit of the miss in photo pixels (o3Solve), and with 6+ points on more than one flat face
-   the lens is worked out too. three.js is loaded only when the editor opens (import map in <head>). */
+   the lens is worked out too. three.js is loaded only when the editor opens (import map in <head>).
+   Accuracy (2026-12-11): placing a point on the photo shows a magnifier and a point placed in a hole jumps to
+   the hole centre found in the photo (o3PhotoSnap; corners are not snapped); Fit to edges (o3EdgeFit) then lines the model's edges up with the
+   edges in the photo. Both read the photo's pixels, so they need a photo the browser may read (CORS). */
 const O3_COLORS=['#29d3ff','#ff4fd8','#ffe14a','#59f07a','#ff9a3d','#b69cff'];
 const O3_LOOKS=['part','#29d3ff','#ff4fd8','#ffe14a','#59f07a','#ff4b4b','#ffffff'];
 const O3_SHARP_DEG=25, O3_SNAP_PX=30;
@@ -3201,7 +3213,7 @@ async function qc3dOpen(ctx,want){
     img:null, tainted:false, W:0, H:0, f:1000, q:null, t:null, view:{z:1,ox:0,oy:0,fit:1}, tool:'rot', pick:null, pairs:[],
     fitted:false, lensFitted:false, autoLens:ps?ps.autoLens!==false:true,
     look:(ps&&ps.look)||'part', op:(ps&&ps.op!=null)?+ps.op:1, tint:!!(ps&&ps.tint), hidden:ps?ps.hidden!==false:true,
-    ptrs:new Map(), tap:null, raf:0, msg:null, g:null, saving:false };
+    ptrs:new Map(), tap:null, raf:0, msg:null, g:null, saving:false, aim:null, snapOn:true, gim:undefined, noRead:false, edge:null, lensEdges:false };
   const o=_o3;
   o3Build(); o3Busy(t('Loading the 3D viewer…'));
   try{ const L=await o3Lib(); if(_o3!==o) return; o3InitGL(L); }
@@ -3259,6 +3271,8 @@ function o3Build(){
       <button class="btn sm" id="o3-pick-btn" onclick="o3PickToggle()"></button>
       <button class="btn sm ov-ic" title="${esc(t('Take back the last point'))}" onclick="o3Undo()"><i class="ti ti-arrow-back-up"></i></button>
       <button class="btn sm" id="o3-refit" title="${esc(t('Puts the model back on the matched points after it was moved by hand'))}" onclick="o3Refit()"><i class="ti ti-magnet"></i> ${t('Fit again')}</button>
+      <button class="btn sm" id="o3-edges" title="${esc(t('Slides and turns the model until its edges sit on the edges found in the photo. Match a few points first so it starts close.'))}" onclick="o3FitEdges()"><i class="ti ti-wand"></i> ${t('Fit to edges')}</button>
+      <label class="o3-chk" title="${esc(t('A point placed inside a hole on the photo jumps to the centre of that hole. Corners stay where you place them.'))}"><input type="checkbox" id="o3-snap" onchange="o3Set('snapOn',this.checked)"> ${t('Snap to photo')}</label>
       <button class="btn sm" id="o3-clear" onclick="o3Clear()">${t('Clear points')}</button>
       <button class="btn sm" onclick="o3Reset()"><i class="ti ti-refresh"></i> ${t('Reset')}</button>
       <span style="flex:1"></span>
@@ -3273,6 +3287,7 @@ function o3Build(){
   st.addEventListener('contextmenu',e=>e.preventDefault());
   st.addEventListener('pointerdown',o3PDown); st.addEventListener('pointermove',o3PMove);
   st.addEventListener('pointerup',o3PUp); st.addEventListener('pointercancel',o3PUp);
+  st.addEventListener('pointerleave',()=>{ if(_o3===o&&o.aim&&!o.aim.down){ o.aim=null; o3Draw(); } });
   st.addEventListener('wheel',o3Wheel,{passive:false});
   o.ro=new ResizeObserver(()=>{ if(_o3!==o||!o.img) return; if(!o.viewTouched) o3FitView(); o3Draw(); });
   o.ro.observe(st);
@@ -3320,10 +3335,12 @@ function o3BuildPart(p,i,c){
     pos.set([V[a],V[a+1],V[a+2],V[b],V[b+1],V[b+2],V[d],V[d+1],V[d+2]],k*9); }
   const em=new Map();
   for(let k=0;k<nT;k++) for(let e=0;e<3;e++){ const a=Tr[k*3+e], b=Tr[k*3+(e+1)%3], kk=a<b?a+'_'+b:b+'_'+a; const r=em.get(kk); if(r) r.t.push(k); else em.set(kk,{a,b,t:[k]}); }
-  const cosSharp=Math.cos(O3_SHARP_DEG*Math.PI/180), sharp=[], smooth=[];
-  em.forEach(e=>{ if(e.t.length!==2){ sharp.push(e.a,e.b); return; }
+  const cosSharp=Math.cos(O3_SHARP_DEG*Math.PI/180), sharp=[], sharpT=[], smooth=[];
+  em.forEach(e=>{ if(e.t.length!==2){ sharp.push(e.a,e.b); sharpT.push(e.t[0],-1); return; }
     const i1=e.t[0]*3,i2=e.t[1]*3, d=N[i1]*N[i2]+N[i1+1]*N[i2+1]+N[i1+2]*N[i2+2];
-    if(d<cosSharp) sharp.push(e.a,e.b); else smooth.push(e.a,e.b,e.t[0],e.t[1]); });
+    if(d<cosSharp){ sharp.push(e.a,e.b); sharpT.push(e.t[0],e.t[1]); } else smooth.push(e.a,e.b,e.t[0],e.t[1]); });
+  // do the faces point out of the solid (volume > 0) or in? The edge fit needs to know which faces look at the camera
+  let vol=0; for(let k=0;k<nT;k++){ const a=Tr[k*3]*3,b=Tr[k*3+1]*3,d=Tr[k*3+2]*3; vol+=V[a]*(V[b+1]*V[d+2]-V[b+2]*V[d+1])-V[a+1]*(V[b]*V[d+2]-V[b+2]*V[d])+V[a+2]*(V[b]*V[d+1]-V[b+1]*V[d]); }
   const geo=new T.BufferGeometry(); geo.setAttribute('position',new T.BufferAttribute(pos,3));
   // faces always write depth, so edges behind the part are hidden; they only show colour when Tint is on
   const fillMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.16,polygonOffset:true,polygonOffsetFactor:1.5,polygonOffsetUnits:2,side:T.DoubleSide});
@@ -3333,7 +3350,7 @@ function o3BuildPart(p,i,c){
   const lines=new L.LineSegments2(new L.LineSegmentsGeometry(),lineMat); lines.renderOrder=2; lines.frustumCulled=false;
   const hid=new L.LineSegments2(lines.geometry,hidMat); hid.renderOrder=1; hid.frustumCulled=false;
   const grp=new T.Group(); grp.add(fill,hid,lines); o.g.root.add(grp);
-  return {name:p.name, label:String(p.name||('#'+(i+1))).replace(/-\d+$/,''), V, N, sharp, smooth, grp, fill, fillMat, lines, lineMat, hid, hidMat, show:true};
+  return {name:p.name, label:String(p.name||('#'+(i+1))).replace(/-\d+$/,''), V, N, Tr, flip:vol<0?-1:1, sharp, sharpT, smooth, grp, fill, fillMat, lines, lineMat, hid, hidMat, show:true};
 }
 // sharp edges plus, for the current view, the outline of rounded faces (a tube has no sharp edge down its side)
 function o3Edges(){
@@ -3385,6 +3402,7 @@ function o3Paint(){
   if(o.parts.length){ o3Camera(w,h,false); o3Edges(); o3Look(1,w,h); R.render(o.g.scene,o.g.cam); } else R.clear();
   const m=mk.getContext('2d'); m.setTransform(dpr,0,0,dpr,0,0); m.clearRect(0,0,w,h);
   if(o.parts.length) o3Marks(m,o3P2S,1,true);
+  if(o.aim&&o.pick&&o.pick.stage==='photo'){ const pp=o3S2P(o.aim.x,o.aim.y); o.aim.snap=o3PhotoSnap(pp.u,pp.v,o.snaps[o.pick.cur]); o3Loupe(m); }
 }
 function o3Marks(m,map,k,dots){
   const o=_o3;
@@ -3408,19 +3426,21 @@ function o3Miss(){
   return {n, rms, worst, worstI:miss.indexOf(worst), inch:rms*o.t.length()/o.f, ok:rms<=Math.max(o.W,o.H)/160};
 }
 function o3WorkText(){
-  const o=_o3, F=o3Miss(), lens=t('lens')+' '+o3LensMM().toFixed(0)+' mm'+(o.lensFitted?' ('+t('worked out from the points')+')':'');
-  if(!F) return t('Placed by hand, no points matched')+' · '+lens;
-  return F.n+' '+t('points matched')+' · '+t('average miss')+' '+F.rms.toFixed(1)+' px ≈ '+F.inch.toFixed(3)+' in · '+t('worst: point')+' '+(F.worstI+1)+' ('+F.worst.toFixed(1)+' px) · '+lens+(o.fitted?'':' · '+t('moved by hand after matching'));
+  const o=_o3, F=o3Miss(), lens=t('lens')+' '+o3LensMM().toFixed(0)+' mm'+(o.lensFitted?' ('+t(o.lensEdges?'worked out from the edges':'worked out from the points')+')':'');
+  const E=o.edge, edge=E?' · '+t('fitted to the edges in the photo')+': '+E.found+' / '+E.of+' '+t('edge points')+', '+t('average miss')+' '+(+E.rms).toFixed(1)+' px ≈ '+(+E.inch).toFixed(3)+' in':'';
+  if(!F) return (E?t('No points matched'):t('Placed by hand, no points matched'))+edge+' · '+lens;
+  const sn=o.pairs.filter(p=>p.s).length;
+  return F.n+' '+t('points matched')+(sn?' ('+sn+' '+t('snapped to the photo')+')':'')+' · '+t('average miss')+' '+F.rms.toFixed(1)+' px ≈ '+F.inch.toFixed(3)+' in · '+t('worst: point')+' '+(F.worstI+1)+' ('+F.worst.toFixed(1)+' px)'+edge+' · '+lens+((o.fitted||E)?'':' · '+t('moved by hand after matching'));
 }
 function o3Status(){
   const o=_o3, el=$('o3-status'); if(!o||!el) return;
   let h='';
   if(o.msg) h+=`<span class="${o.msg.kind==='err'?'err':'pick'}">${esc(o.msg.text)}</span>`;
   if(o.pick){ const n=o.pairs.length+1;
-    h+=`<span class="pick">${esc(t('Point')+' '+n+': '+(o.pick.stage==='model'?t('tap a dot on the MODEL (a hole centre or a corner)'):t('now tap that same spot on the PHOTO')))}</span>`;
+    h+=`<span class="pick">${esc(t('Point')+' '+n+': '+(o.pick.stage==='model'?t('tap a dot on the MODEL (a hole centre or a corner)'):t('now press that same spot on the PHOTO, slide to aim with the magnifier, then lift')))}</span>`;
     if(o.pairs.length<6) h+=`<span>${esc(t('4 points lock the fit; 6 or more on two different faces (say the base and the top) also work out the lens.'))}</span>`; }
   if(o.parts.length&&o.img){ const F=o3Miss(); h+=`<span class="ov-work ${F?(F.ok?'good':'err'):''}">${esc(o3WorkText())}</span>`; }
-  h+=`<span class="ov-help">${esc(o.pick?t('Drag still moves things · tap = place a point'):t('Drag = turn · wheel or pinch = size · right-drag or two fingers = slide'))}</span>`;
+  h+=`<span class="ov-help">${esc(o.pick?(o.pick.stage==='photo'&&o.tool!=='view'?t('Press and slide = aim · lift = place the point · two fingers still slide and size'):t('Drag still moves things · tap = place a point')):t('Drag = turn · wheel or pinch = size · right-drag or two fingers = slide'))}</span>`;
   el.innerHTML=h;
   const set=(id,f)=>{ const x=$(id); if(x) f(x); };
   if(o.img){ set('o3-lens',x=>{ if(document.activeElement!==x) x.value=o3LensMM(); }); set('o3-lens-v',x=>x.textContent=o3LensMM().toFixed(0)+' mm'); }
@@ -3429,6 +3449,7 @@ function o3Status(){
   document.querySelectorAll('#o3-ed [data-o3tool]').forEach(b=>b.classList.toggle('on',b.dataset.o3tool===o.tool));
   set('o3-pick-btn',x=>{ x.classList.toggle('on',!!o.pick); x.disabled=!o.parts.length; x.innerHTML=o.pick?`<i class="ti ti-check"></i> ${t('Done matching')}`:`<i class="ti ti-target-arrow"></i> ${t('Match points')}`; });
   set('o3-refit',x=>x.disabled=!o.pairs.length); set('o3-clear',x=>x.disabled=!o.pairs.length);
+  set('o3-edges',x=>{ x.disabled=!o.parts.length||!o.img; x.classList.toggle('on',!!o.edge); }); set('o3-snap',x=>x.checked=o.snapOn);
   set('o3-stage',x=>x.classList.toggle('pick',!!o.pick));
 }
 
@@ -3439,7 +3460,7 @@ function o3ZoomAt(k,x,y){ const o=_o3, st=$('o3-stage'); x=x==null?st.clientWidt
   o.view.ox=x-(x-o.view.ox)*k; o.view.oy=y-(y-o.view.oy)*k; o.view.z=z; o.viewTouched=true; }
 window.o3Zoom=(k)=>{ if(!_o3||!_o3.img) return; o3ZoomAt(k); o3Draw(); };
 function o3ResetPose(){ const o=_o3, T=o.g.T; o.q.setFromEuler(new T.Euler(28*Math.PI/180,-20*Math.PI/180,0,'XYZ')); o.t.set(0,0,-o.f*(o.radius*2)/(0.95*Math.min(o.W,o.H))); o.fitted=false; }
-function o3Moved(){ _o3.fitted=false; }
+function o3Moved(){ const o=_o3; o.fitted=false; o.edge=null; o.lensEdges=false; }
 function o3SetLens(mm){ const o=_o3, f=mm/36*Math.max(o.W,o.H), k=f/o.f; o.t.z*=k; o.f=f; }    // keeps the model the same size on screen
 function o3Turn(dx,dy){ const o=_o3, T=o.g.T; o.q.premultiply(new T.Quaternion().setFromEuler(new T.Euler(dy*0.008,dx*0.008,0,'XYZ'))).normalize(); o3Moved(); }
 function o3Roll(rad){ const o=_o3, T=o.g.T; o.q.premultiply(new T.Quaternion().setFromAxisAngle(o.t.clone().normalize().negate(),rad)).normalize(); o3Moved(); }   // about the line from the camera to the model
@@ -3454,17 +3475,23 @@ window.o3Set=(k,v)=>{
 };
 window.o3Nudge=(k,dir,e)=>{ const o=_o3; if(!o||!o.parts.length) return; const big=e&&e.shiftKey?5:1; if(k==='size') o3Size(Math.pow(1.03,dir*big)); else o3Roll(dir*big*Math.PI/180); o3Draw(); };
 window.o3Part=(i,on)=>{ const o=_o3; if(!o||!o.parts[i]) return; o.parts[i].show=!!on; o3Draw(); };
-window.o3Reset=()=>{ const o=_o3; if(!o||!o.parts.length) return; o3ResetPose(); o3Draw(); };
+window.o3Reset=()=>{ const o=_o3; if(!o||!o.parts.length) return; o3ResetPose(); o.edge=null; o.lensEdges=false; o3Draw(); };
 window.o3PickPhoto=(i)=>o3LoadPhoto(+i||0,null);
 window.o3PickModel=(v)=>{ if(v!=='') o3LoadModel(+v,null); };
 
 /* ---- pointer input: mouse, pen, one and two fingers ---- */
 function o3Pt(e){ const r=$('o3-stage').getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; }
 function o3PDown(e){ const o=_o3; if(!o||!o.img) return; try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(_){} const p=o3Pt(e);
-  o.ptrs.set(e.pointerId,{x:p.x,y:p.y,btn:e.button,shift:e.shiftKey}); o.tap=o.ptrs.size===1?{x:p.x,y:p.y,at:performance.now(),moved:false}:null; }
+  o.ptrs.set(e.pointerId,{x:p.x,y:p.y,btn:e.button,shift:e.shiftKey}); o.tap=o.ptrs.size===1?{x:p.x,y:p.y,at:performance.now(),moved:false}:null;
+  // placing a point on the photo: press, slide to aim with the magnifier, lift. (Hand tool: drag still moves the picture, a tap places.)
+  if(o.pick&&o.pick.stage==='photo'&&o.tool!=='view'&&o.ptrs.size===1&&e.button===0&&!e.shiftKey){ o.aim={x:p.x,y:p.y,touch:e.pointerType!=='mouse',down:true}; o3Draw(); }
+  else if(o.aim){ o.aim=null; o3Draw(); } }
 function o3PMove(e){
   const o=_o3; if(!o||!o.img) return; const p=o3Pt(e), a=o.ptrs.get(e.pointerId);
-  if(!a){ if(o.pick&&o.pick.stage==='model'){ const hv=o3NearSnap(p.x,p.y); if(hv!==o.pick.hover){ o.pick.hover=hv; o3Draw(); } } return; }
+  if(!a){ if(o.pick&&o.pick.stage==='model'){ const hv=o3NearSnap(p.x,p.y); if(hv!==o.pick.hover){ o.pick.hover=hv; o3Draw(); } }
+    else if(o.pick&&o.pick.stage==='photo'&&e.pointerType==='mouse'){ o.aim={x:p.x,y:p.y,touch:false,down:false}; o3Draw(); }   // mouse: the magnifier follows the pointer
+    return; }
+  if(o.aim&&o.aim.down&&o.ptrs.size===1){ o.aim.x=p.x; o.aim.y=p.y; a.x=p.x; a.y=p.y; o3Draw(); return; }
   if(o.ptrs.size===1){
     const dx=p.x-a.x, dy=p.y-a.y; if(o.tap&&Math.hypot(p.x-o.tap.x,p.y-o.tap.y)>6) o.tap.moved=true;
     if(o.tap&&!o.tap.moved) return;
@@ -3482,6 +3509,7 @@ function o3PMove(e){
   }
 }
 function o3PUp(e){ const o=_o3; if(!o) return; const had=o.ptrs.has(e.pointerId); o.ptrs.delete(e.pointerId); const tp=o.tap; o.tap=null;
+  const aim=o.aim; if(aim&&aim.down){ o.aim=null; if(had&&e.type==='pointerup'&&o.pick&&o.pick.stage==='photo') o3PickPlace(aim.x,aim.y); o3Draw(); return; }
   if(had&&e.type==='pointerup'&&tp&&!tp.moved&&performance.now()-tp.at<600&&o.pick) o3PickTap(tp.x,tp.y); }
 function o3Wheel(e){ const o=_o3; if(!o||!o.img) return; e.preventDefault(); const p=o3Pt(e), k=Math.min(1.25,Math.max(0.8,Math.exp(-e.deltaY*0.0015)));   // one wheel event never jumps the size
   if(o.tool==='view'||e.ctrlKey) o3ZoomAt(k,p.x,p.y); else if(o.parts.length) o3Size(k); o3Draw(); }
@@ -3502,7 +3530,7 @@ function o3NearSnap(x,y){
 function o3PickTap(x,y){
   const o=_o3;
   if(o.pick.stage==='model'){ const i=o3NearSnap(x,y); if(i<0) return; o.pick.cur=i; o.pick.stage='photo'; }
-  else { const pp=o3S2P(x,y), s=o.snaps[o.pick.cur]; o.pairs.push({p:s.p.slice(), u:pp.u, v:pp.v}); o.pick.cur=-1; o.pick.stage='model'; o3Solve(); }
+  else o3PickPlace(x,y);
   o3Draw();
 }
 // Pose from matched points: least squares on the miss in photo pixels (Levenberg-Marquardt, numeric slopes).
@@ -3561,7 +3589,7 @@ function o3Spread(){
 }
 function o3Solve(){
   const o=_o3; if(!o||!o.pairs.length||!o.g) return;
-  o3SolvePose(); o.fitted=true; o.lensFitted=false;
+  o3SolvePose(); o.fitted=true; o.lensFitted=false; o.edge=null; o.lensEdges=false;
   if(o.autoLens&&o3Spread()){
     // golden-section search on the lens: each try re-solves the pose; the lens with the smallest miss wins
     const q0=o.q.clone(), t0=o.t.clone(), f0=o.f, tryMM=mm=>{ o.q.copy(q0); o.t.copy(t0); o.f=f0; o3SetLens(mm); o3SolvePose(); const F=o3Miss(); return F?F.rms:1e9; };
@@ -3571,6 +3599,286 @@ function o3Solve(){
   }
 }
 
+/* ---- reading the photo: grey copy, blur, slopes ---- */
+function o3Blur(G,w,h){            // 1-4-6-4-1 both ways
+  const A=new Float32Array(w*h), B=new Float32Array(w*h);
+  for(let y=0;y<h;y++){ const r=y*w; for(let x=0;x<w;x++){ const a=x>1?x-2:0, b=x>0?x-1:0, c=x<w-1?x+1:w-1, e=x<w-2?x+2:w-1; A[r+x]=(G[r+a]+4*G[r+b]+6*G[r+x]+4*G[r+c]+G[r+e])/16; } }
+  for(let y=0;y<h;y++){ const a=(y>1?y-2:0)*w, b=(y>0?y-1:0)*w, c=(y<h-1?y+1:h-1)*w, e=(y<h-2?y+2:h-1)*w, r=y*w; for(let x=0;x<w;x++) B[r+x]=(A[a+x]+4*A[b+x]+6*A[r+x]+4*A[c+x]+A[e+x])/16; }
+  return B;
+}
+function o3Slopes(B,w,h){ const gx=new Float32Array(w*h), gy=new Float32Array(w*h);
+  for(let y=1;y<h-1;y++){ const r=y*w; for(let x=1;x<w-1;x++){ gx[r+x]=(B[r+x+1]-B[r+x-1])/2; gy[r+x]=(B[r+x+w]-B[r+x-w])/2; } }
+  return {gx,gy}; }
+function o3Bil(A,w,h,x,y){ if(!(x>=0&&y>=0&&x<w-1&&y<h-1)) return 0; const x0=x|0, y0=y|0, fx=x-x0, fy=y-y0, i=y0*w+x0; return (A[i]*(1-fx)+A[i+1]*fx)*(1-fy)+(A[i+w]*(1-fx)+A[i+w+1]*fx)*fy; }
+function o3Grey(cv,w,h){           // null when the browser will not let the page read the picture (a store that refused CORS)
+  let d; try{ d=cv.getContext('2d').getImageData(0,0,w,h).data; }catch(e){ return null; }
+  const G=new Float32Array(w*h); for(let i=0,j=0;i<G.length;i++,j+=4) G[i]=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2];
+  return G;
+}
+// a small blurred grey square of the photo around (u,v): `half` photo px each way, shrunk to at most n px across
+function o3Crop(u,v,half,n){
+  const o=_o3; if(o.noRead||o.tainted||!o.img) return null;
+  const size=Math.max(24,Math.min(n,Math.round(half*2))), k=size/(half*2);
+  const cv=o._crop||(o._crop=document.createElement('canvas')); cv.width=size; cv.height=size;
+  const g=cv.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high';
+  g.fillStyle='#808080'; g.fillRect(0,0,size,size);
+  // only the part of the square that is on the photo
+  const x0=Math.max(0,u-half), y0=Math.max(0,v-half), x1=Math.min(o.W,u+half), y1=Math.min(o.H,v+half); if(x1-x0<2||y1-y0<2) return null;
+  g.drawImage(o.img,x0,y0,x1-x0,y1-y0,(x0-(u-half))*k,(y0-(v-half))*k,(x1-x0)*k,(y1-y0)*k);
+  const G=o3Grey(cv,size,size); if(!G){ o.noRead=true; return null; }
+  return {size, k, B:o3Blur(G,size,size), u0:u-half, v0:v-half};
+}
+
+/* ---- snap a point placed on a hole in the photo to the centre of that hole ---- */
+// ellipse through rim points (least squares on a·x²+b·xy+c·y²+d·x+e·y=1, worst points dropped twice)
+function o3Ellipse(pts){
+  let use=pts, out=null;
+  for(let round=0;round<3;round++){
+    const n=use.length; if(n<14) return null;
+    let mx=0,my=0; for(const p of use){ mx+=p[0]/n; my+=p[1]/n; }
+    let sc=0; for(const p of use) sc+=Math.hypot(p[0]-mx,p[1]-my)/n; if(sc<1e-6) return null;
+    const A=[0,1,2,3,4].map(()=>[0,0,0,0,0]), bv=[0,0,0,0,0];
+    for(const p of use){ const x=(p[0]-mx)/sc, y=(p[1]-my)/sc, r=[x*x,x*y,y*y,x,y]; for(let i=0;i<5;i++){ bv[i]+=r[i]; for(let j=0;j<5;j++) A[i][j]+=r[i]*r[j]; } }
+    const s=o3Gauss(A,bv); if(!s) return null;
+    const a=s[0], b=s[1], c=s[2], d=s[3], e=s[4], det=4*a*c-b*b; if(!(det>1e-9)||a<=0) return null;      // not an ellipse
+    const x0=(b*e-2*c*d)/det, y0=(b*d-2*a*e)/det, K=1-(a*x0*x0+b*x0*y0+c*y0*y0+d*x0+e*y0); if(!(K>0)) return null;
+    const hd=Math.hypot((a-c)/2,b/2), l1=(a+c)/2+hd, l2=(a+c)/2-hd; if(!(l2>0)) return null;
+    // how far each point is from the ellipse, as a share of the radius in its own direction
+    const rel=use.map(p=>{ const x=(p[0]-mx)/sc-x0, y=(p[1]-my)/sc-y0; return Math.abs(Math.sqrt((a*x*x+b*x*y+c*y*y)/K)-1); });
+    const srt=rel.slice().sort((p,q)=>p-q), med=srt[srt.length>>1];
+    out={x:mx+x0*sc, y:my+y0*sc, ra:Math.sqrt(K/l2)*sc, rb:Math.sqrt(K/l1)*sc, ang:0.5*Math.atan2(b,a-c), rel:Math.sqrt(rel.reduce((q,x)=>q+x*x,0)/n), kept:n};
+    if(round===2) break;
+    const lim=Math.max(0.05,2.5*med); use=use.filter((p,i)=>rel[i]<=lim);
+  }
+  return out;
+}
+// hole: rays out from the placed point find the rim (the strongest change of brightness), an ellipse through the rim gives the centre.
+// rexp = the radius the model expects in photo px (0 = not known yet: look close around the point first, then wider)
+function o3SnapHole(u,v,rexp){
+  if(rexp) return o3SnapHoleAt(u,v,rexp,Math.min(600,Math.max(18,rexp*2.3)));
+  for(const px of [12,24,48]){ const r=o3SnapHoleAt(u,v,0,px/o3Scl()); if(r) return r; }
+  return null;
+}
+function o3SnapHoleAt(u,v,rexp,half){
+  const c=o3Crop(u,v,half,128); if(!c) return null;
+  const n=c.size, mid=n/2, S=o3Slopes(c.B,n,n);
+  const rlo=rexp?Math.max(2.5,rexp*c.k*0.25):2.5, rhi=rexp?Math.min(mid-2,rexp*c.k*1.6):mid-2; if(rhi-rlo<3) return null;     // a tilted hole is a narrow ellipse: its near rim can be much closer than the model radius
+  let cx=mid, cy=mid, fit=null, settled=false;
+  for(let pass=0;pass<5&&!settled;pass++){
+    const pts=[], str=[];
+    for(let a=0;a<48;a++){ const dx=Math.cos(a*Math.PI/24), dy=Math.sin(a*Math.PI/24), val=[]; let best=0, br=rlo;
+      for(let r=rlo;r<=rhi;r+=0.5){ const x=cx+dx*r, y=cy+dy*r, g=Math.abs(o3Bil(S.gx,n,n,x,y)*dx+o3Bil(S.gy,n,n,x,y)*dy); val.push(g); if(g>best) best=g; }
+      // the first clear edge going outward (at least half as strong as the strongest on this ray) = the rim, not something past it
+      for(let i=1;i<val.length;i++){ if(val[i]>=0.5*best&&val[i]>=val[i-1]&&(i===val.length-1||val[i]>=val[i+1])){ br=rlo+i*0.5; best=val[i]; break; } }
+      pts.push([cx+dx*br,cy+dy*br]); str.push(best); }
+    const med=str.slice().sort((p,q)=>p-q)[24]; if(med<1.2) return null;                 // no clear rim
+    fit=o3Ellipse(pts.filter((p,i)=>str[i]>=0.3*med)); if(!fit) return null;
+    const moved=Math.hypot(fit.x-cx,fit.y-cy); cx=fit.x; cy=fit.y; settled=moved<0.2;
+  }
+  // only a clean rim counts: the centre stopped moving, 3 rays in 4 lie on the ellipse within 4% of its radius, the press
+  // was inside the hole near its centre, and (when the size is known) the ellipse is the size the model says
+  if(!settled||fit.kept<36||fit.rel>0.04||fit.rb<0.2*fit.ra||Math.hypot(cx-mid,cy-mid)>0.6*fit.rb) return null;
+  if(rexp&&Math.abs(fit.ra/(rexp*c.k)-1)>0.3) return null;
+  return {u:c.u0+cx/c.k, v:c.v0+cy/c.k, ell:{ra:fit.ra/c.k, rb:fit.rb/c.k, ang:fit.ang}};
+}
+// Corners are NOT snapped: on the 136145 test photo the corner finder jumped to weld spatter and background
+// clutter 10-17 px away, so a corner is placed by eye with the magnifier.
+function o3PhotoSnap(u,v,s){
+  const o=_o3; if(!o.snapOn||o.noRead||!s) return null;
+  try{
+    if(s.kind==='hole'){ let rexp=0; if(s.r>0&&o.fitted&&o.pairs.length>=4){ const pp=o3ToPhoto(s.p); if(pp) rexp=s.r*o.f/pp.d; } return o3SnapHole(u,v,rexp); }
+  }catch(e){ console.warn('photo snap skipped', e); }
+  return null;
+}
+// the magnifier while a point is being placed on the photo: a close-up of the spot under the finger, drawn clear of the finger
+function o3Loupe(m){
+  const o=_o3, a=o.aim; if(!a||!o.pick||o.pick.stage!=='photo') return;
+  const st=$('o3-stage'), w=st.clientWidth, h=st.clientHeight, D=Math.min(176,Math.round(Math.min(w,h)*0.44)), S=Math.max(1,o3Scl()*4), gap=a.touch?34:14;
+  let cx=a.touch?a.x:a.x+D/2+gap, cy=a.y-D/2-gap;
+  if(cy-D/2<4){ if(a.touch){ cx=a.x>w/2?a.x-D/2-gap-16:a.x+D/2+gap+16; cy=a.y-D/4; } else cy=a.y+D/2+gap; }   // no room above a finger: beside it, never under the hand
+  cx=Math.min(w-D/2-4,Math.max(D/2+4,cx)); cy=Math.min(h-D/2-4,Math.max(D/2+4,cy));
+  const pp=o3S2P(a.x,a.y), half=D/2/S, x0=cx-D/2, y0=cy-D/2, sn=a.snap;
+  m.save(); m.beginPath(); m.rect(x0,y0,D,D); m.clip();
+  m.fillStyle='#14171b'; m.fillRect(x0,y0,D,D); m.imageSmoothingEnabled=S<3;
+  const sx0=Math.max(0,pp.u-half), sy0=Math.max(0,pp.v-half), sx1=Math.min(o.W,pp.u+half), sy1=Math.min(o.H,pp.v+half);
+  if(sx1>sx0&&sy1>sy0) m.drawImage(o.img,sx0,sy0,sx1-sx0,sy1-sy0,cx+(sx0-pp.u)*S,cy+(sy0-pp.v)*S,(sx1-sx0)*S,(sy1-sy0)*S);
+  const two=(f)=>{ m.strokeStyle='#000'; m.lineWidth=3; f(); m.stroke(); m.strokeStyle=sn?'#7be495':'#fff'; m.lineWidth=1.3; f(); m.stroke(); };
+  if(sn){ const ex=cx+(sn.u-pp.u)*S, ey=cy+(sn.v-pp.v)*S;                                 // where the point will go: the rim found and its centre
+    if(sn.ell) two(()=>{ m.beginPath(); m.ellipse(ex,ey,Math.max(1,sn.ell.rb*S),Math.max(1,sn.ell.ra*S),sn.ell.ang,0,7); });
+    two(()=>{ m.beginPath(); m.moveTo(ex-9,ey); m.lineTo(ex+9,ey); m.moveTo(ex,ey-9); m.lineTo(ex,ey+9); }); }
+  else two(()=>{ m.beginPath(); m.moveTo(cx-D/2,cy); m.lineTo(cx-5,cy); m.moveTo(cx+5,cy); m.lineTo(cx+D/2,cy); m.moveTo(cx,cy-D/2); m.lineTo(cx,cy-5); m.moveTo(cx,cy+5); m.lineTo(cx,cy+D/2); });
+  m.restore();
+  m.strokeStyle=sn?'#7be495':'#ffd166'; m.lineWidth=2; m.strokeRect(x0,y0,D,D);
+  const lbl=sn?t('on the hole centre'):t('placed where you point');
+  m.font='800 11.5px "Hanken Grotesk", Arial, sans-serif'; m.textBaseline='middle'; m.textAlign='left';
+  const tw=m.measureText(lbl).width+10; m.fillStyle='rgba(20,23,27,.9)'; m.fillRect(x0,y0+D-18,tw,18); m.fillStyle=sn?'#7be495':'#fff'; m.fillText(lbl,x0+5,y0+D-9);
+}
+function o3PickPlace(x,y){
+  const o=_o3, s=o.snaps[o.pick.cur]; if(!s) return;
+  const pp=o3S2P(x,y), sn=o3PhotoSnap(pp.u,pp.v,s);
+  o.pairs.push({p:s.p.slice(), u:sn?sn.u:pp.u, v:sn?sn.v:pp.v, s:sn?1:0});
+  o.pick.cur=-1; o.pick.stage='model'; o.aim=null; o3Solve();
+}
+
+/* ---- fit to the edges in the photo ----
+   The matched points put the model close; this slides and turns it until its visible edges sit on the edges in the photo.
+   1. Photo → grey, lightly blurred, long side at most 1400 px; slope of brightness at every pixel.
+   2. Model edges that can be seen from the camera (sharp edges and the outline of round faces; an edge is dropped when
+      both faces beside it face away, or something nearer covers it in a coarse depth picture) → a point every few pixels.
+   3. From each point, look square to its edge for the strongest change of brightness within R pixels.
+   4. Least squares on those distances (far-off points count less, Tukey weights); unknowns 3 turns + 3 slides, and the
+      lens when Auto is on. Repeated with R shrinking 22 → 14 → 8 → 6 → 4 px, each range until the model stops moving.
+   If that drags the model off the matched points, or fewer than 70% of the edge points end with an edge beside
+   them, the fit is refused and the model stays where it was.
+   Tested on the 136145 photo (2026-12-11): starts up to 36 px off all ended within 0.4 px of each other. */
+function o3Grad(){
+  const o=_o3; if(o.gim!==undefined) return o.gim;
+  o.gim=null; if(o.tainted||o.noRead||!o.img) return null;
+  const s=Math.min(1,1400/Math.max(o.W,o.H)), w=Math.max(8,Math.round(o.W*s)), h=Math.max(8,Math.round(o.H*s));
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const g=cv.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(o.img,0,0,w,h);
+  const G=o3Grey(cv,w,h); if(!G){ o.noRead=true; return null; }
+  const S=o3Slopes(o3Blur(G,w,h),w,h); let sum=0, cnt=0; for(let i=0;i<S.gx.length;i+=7){ sum+=Math.hypot(S.gx[i],S.gy[i]); cnt++; }
+  return (o.gim={s:w/o.W, w, h, gx:S.gx, gy:S.gy, mean:sum/cnt});
+}
+function o3Rot(q){ const x=q.x,y=q.y,z=q.z,w=q.w; return [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w), 2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w), 2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]; }
+// coarse depth picture of the model as the camera sees it (1/distance per pixel, 0 = nothing there)
+function o3ZBuf(q,t,f){
+  const o=_o3, zs=Math.min(1,640/Math.max(o.W,o.H)), w=Math.max(8,Math.round(o.W*zs)), h=Math.max(8,Math.round(o.H*zs)), Z=new Float32Array(w*h), R=o3Rot(q);
+  for(const P of o.parts){ if(!P.show) continue;
+    const V=P.V, nv=V.length/3, X=new Float32Array(nv), Y=new Float32Array(nv), I=new Float32Array(nv);
+    for(let i=0;i<nv;i++){ const px=V[i*3],py=V[i*3+1],pz=V[i*3+2], d=-(R[6]*px+R[7]*py+R[8]*pz+t.z); if(d<1e-6){ I[i]=-1; continue; }
+      X[i]=(o.W/2+f*(R[0]*px+R[1]*py+R[2]*pz+t.x)/d)*zs; Y[i]=(o.H/2-f*(R[3]*px+R[4]*py+R[5]*pz+t.y)/d)*zs; I[i]=1/d; }
+    const Tr=P.Tr;
+    for(let k=0;k<Tr.length;k+=3){ const a=Tr[k],b=Tr[k+1],c=Tr[k+2]; if(I[a]<0||I[b]<0||I[c]<0) continue;
+      const x0=X[a],y0=Y[a],x1=X[b],y1=Y[b],x2=X[c],y2=Y[c], area=(x1-x0)*(y2-y0)-(x2-x0)*(y1-y0); if(Math.abs(area)<1e-9) continue;
+      const xa=Math.max(0,Math.floor(Math.min(x0,x1,x2))), xb=Math.min(w-1,Math.ceil(Math.max(x0,x1,x2))), ya=Math.max(0,Math.floor(Math.min(y0,y1,y2))), yb=Math.min(h-1,Math.ceil(Math.max(y0,y1,y2)));
+      for(let yy=ya;yy<=yb;yy++){ const py=yy+0.5; for(let xx=xa;xx<=xb;xx++){ const px=xx+0.5;
+        const w0=((x1-px)*(y2-py)-(x2-px)*(y1-py))/area, w1=((x2-px)*(y0-py)-(x0-px)*(y2-py))/area, w2=1-w0-w1; if(w0<0||w1<0||w2<0) continue;
+        const iz=w0*I[a]+w1*I[b]+w2*I[c], j=yy*w+xx; if(iz>Z[j]) Z[j]=iz; } } }
+  }
+  return {Z,w,h,zs};
+}
+// points along the model edges the camera can see: [x,y,z (model), px,py (grey-picture px), nx,ny (square to the edge)] × n
+function o3EdgeSamples(q,t,f,zb,gim,space,margin){
+  const o=_o3, R=o3Rot(q), gs=gim.s, out=[];
+  // the camera, in the model's own coordinates
+  const ex=-(R[0]*t.x+R[3]*t.y+R[6]*t.z), ey=-(R[1]*t.x+R[4]*t.y+R[7]*t.z), ez=-(R[2]*t.x+R[5]*t.y+R[8]*t.z);
+  let carry=0;
+  for(const P of o.parts){ if(!P.show) continue;
+    const V=P.V, N=P.N, Tr=P.Tr, fl=P.flip;
+    const faces=k=>{ const a=Tr[k*3]*3; return (N[k*3]*(ex-V[a])+N[k*3+1]*(ey-V[a+1])+N[k*3+2]*(ez-V[a+2]))*fl>0; };
+    const seg=(ia,ib)=>{ const a=ia*3, b=ib*3;
+      const da=-(R[6]*V[a]+R[7]*V[a+1]+R[8]*V[a+2]+t.z), db=-(R[6]*V[b]+R[7]*V[b+1]+R[8]*V[b+2]+t.z); if(da<1e-6||db<1e-6) return;
+      const ua=(o.W/2+f*(R[0]*V[a]+R[1]*V[a+1]+R[2]*V[a+2]+t.x)/da)*gs, va=(o.H/2-f*(R[3]*V[a]+R[4]*V[a+1]+R[5]*V[a+2]+t.y)/da)*gs;
+      const ub=(o.W/2+f*(R[0]*V[b]+R[1]*V[b+1]+R[2]*V[b+2]+t.x)/db)*gs, vb=(o.H/2-f*(R[3]*V[b]+R[4]*V[b+1]+R[5]*V[b+2]+t.y)/db)*gs;
+      const L=Math.hypot(ub-ua,vb-va); if(L<1e-6) return;
+      const nx=-(vb-va)/L, ny=(ub-ua)/L;
+      for(let s=space-carry; s<=L; s+=space){ const tt=s/L, px=ua+(ub-ua)*tt, py=va+(vb-va)*tt;
+        if(px<margin||py<margin||px>gim.w-1-margin||py>gim.h-1-margin) continue;
+        const iz=(1-tt)/da+tt/db, tau=(tt/db)/iz;                       // 1/distance runs straight across the picture
+        // covered by something nearer? compare with the farthest surface in the 3×3 depth pixels around it
+        const zx=Math.min(zb.w-2,Math.max(1,(px/gs*zb.zs)|0)), zy=Math.min(zb.h-2,Math.max(1,(py/gs*zb.zs)|0)); let mn=Infinity;
+        for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){ const z=zb.Z[(zy+j)*zb.w+zx+i]; if(z<mn) mn=z; }
+        if(iz<mn/1.012) continue;
+        out.push(V[a]+(V[b]-V[a])*tau, V[a+1]+(V[b+1]-V[a+1])*tau, V[a+2]+(V[b+2]-V[a+2])*tau, px, py, nx, ny); }
+      carry=(carry+L)%space; };
+    for(let k=0;k<P.sharp.length;k+=2){ const t1=P.sharpT[k], t2=P.sharpT[k+1]; if(t2<0||faces(t1)||faces(t2)) seg(P.sharp[k],P.sharp[k+1]); }
+    const sm=P.smooth; for(let k=0;k<sm.length;k+=4){ if(faces(sm[k+2])!==faces(sm[k+3])) seg(sm[k],sm[k+1]); }
+  }
+  return {a:out, n:out.length/7};
+}
+// for each edge point: how far, square to its edge, the photo's edge is (NaN = none found within R)
+function o3EdgeSearch(S,gim,R){
+  const n=S.n, a=S.a, d=new Float32Array(n), v=new Float32Array(2*R+1), thr=Math.max(2.5,1.3*gim.mean), {gx,gy,w,h}=gim;
+  for(let i=0;i<n;i++){ const px=a[i*7+3], py=a[i*7+4], nx=a[i*7+5], ny=a[i*7+6];
+    for(let k=-R;k<=R;k++){ const x=px+k*nx, y=py+k*ny; v[k+R]=Math.abs(o3Bil(gx,w,h,x,y)*nx+o3Bil(gy,w,h,x,y)*ny); }
+    let best=0, bk=NaN;
+    for(let k=-R+1;k<=R-1;k++){ const c=v[k+R]; if(c<thr||c<v[k+R-1]||c<v[k+R+1]) continue;
+      const score=c*(1-0.5*Math.abs(k)/R); if(score>best){ best=score; const den=v[k+R-1]-2*c+v[k+R+1]; bk=k+(den<-1e-9?0.5*(v[k+R-1]-v[k+R+1])/den:0); } }
+    d[i]=bk; }
+  return d;
+}
+function o3Tukey(r){                 // weights that let far-off points count less, and the spread they were worked out from
+  const ab=Array.from(r,Math.abs).sort((p,q)=>p-q), sig=Math.max(0.5,1.4826*ab[ab.length>>1]), c=4.685*sig;
+  return {w:Array.from(r,x=>{ const u=x/c; return Math.abs(u)<1?(1-u*u)*(1-u*u):0; }), sig};
+}
+// one pass at search range R: sample, search, least squares. Returns the new pose or null when too few edges were found
+function o3EdgeStage(q,t,f,R,withF){
+  const o=_o3, gim=o.gim, zb=o3ZBuf(q,t,f);
+  let S=o3EdgeSamples(q,t,f,zb,gim,4,R+2); if(S.n>800) S=o3EdgeSamples(q,t,f,zb,gim,4*S.n/650,R+2);
+  const d=o3EdgeSearch(S,gim,R), a=S.a, idx=[]; for(let i=0;i<S.n;i++) if(!isNaN(d[i])) idx.push(i);
+  if(idx.length<60||idx.length<0.35*S.n) return {few:true, found:idx.length, of:S.n};
+  const m=idx.length, gs=gim.s;
+  // miss of each point, square to its edge, in grey-picture px, for a pose
+  const res=(q,t,f)=>{ const Rm=o3Rot(q), r=new Float64Array(m);
+    for(let j=0;j<m;j++){ const i=idx[j]*7, x=a[i],y=a[i+1],z=a[i+2], dd=-(Rm[6]*x+Rm[7]*y+Rm[8]*z+t.z); if(dd<1e-6){ r[j]=1e3; continue; }
+      const u=(o.W/2+f*(Rm[0]*x+Rm[1]*y+Rm[2]*z+t.x)/dd)*gs, v=(o.H/2-f*(Rm[3]*x+Rm[4]*y+Rm[5]*z+t.y)/dd)*gs;
+      r[j]=(u-a[i+3])*a[i+5]+(v-a[i+4])*a[i+6]-d[idx[j]]; }
+    return r; };
+  const np=withF?7:6, step=(q,t,f,dv)=>{ const s=o3Step(q,t,dv); let ff=f; if(withF){ const k=Math.exp(dv[6]); s.t.z*=k; ff=f*k; } return {q:s.q,t:s.t,f:ff}; };   // lens and distance move together, so the size stays
+  let r=res(q,t,f), lam=1e-3;
+  for(let it=0;it<5;it++){
+    const W=o3Tukey(r).w, cost=x=>{ let s=0; for(let j=0;j<m;j++) s+=W[j]*x[j]*x[j]; return s; }, c0=cost(r), J=[];
+    for(let k=0;k<np;k++){ const dv=new Array(np).fill(0), e=k<3?1e-5:(k<6?1e-4*Math.max(1,t.length()):1e-4); dv[k]=e; const s=step(q,t,f,dv), r2=res(s.q,s.t,s.f), col=new Float64Array(m); for(let j=0;j<m;j++) col[j]=(r2[j]-r[j])/e; J.push(col); }
+    const A=[], g=[]; for(let i=0;i<np;i++){ A.push([]); for(let j=0;j<np;j++){ let s=0; for(let k=0;k<m;k++) s+=W[k]*J[i][k]*J[j][k]; A[i].push(s); } let s=0; for(let k=0;k<m;k++) s+=W[k]*J[i][k]*r[k]; g.push(-s); }
+    let moved=false;
+    for(let tries=0;tries<6;tries++){
+      const dv=o3Gauss(A.map((row,i)=>row.map((x,j)=>i===j?x*(1+lam)+1e-12:x)),g.slice());
+      if(dv){ const s=step(q,t,f,dv), r2=res(s.q,s.t,s.f); if(s.t.z<0&&cost(r2)<c0){ q=s.q; t=s.t; f=s.f; r=r2; lam=Math.max(lam/3,1e-9); moved=true; break; } }
+      lam*=5;
+    }
+    if(!moved) break;
+  }
+  const T=o3Tukey(r); let s=0, k=0; for(let j=0;j<m;j++) if(T.w[j]>0){ s+=r[j]*r[j]; k++; }
+  return {q, t, f, found:m, of:S.n, used:k, rms:Math.sqrt(s/Math.max(1,k))/gs};
+}
+// how far a pose change moves the model on the photo, in photo px (the six ends of its bounding ball)
+function o3PoseShift(a,b){
+  const R=_o3.radius; let mx=0;
+  for(const p of [[R,0,0],[-R,0,0],[0,R,0],[0,-R,0],[0,0,R],[0,0,-R]]){ const A=o3ToPhoto(p,a.q,a.t,a.f), B=o3ToPhoto(p,b.q,b.t,b.f); if(!A||!B) return 1e9; mx=Math.max(mx,Math.hypot(A.u-B.u,A.v-B.v)); }
+  return mx;
+}
+function o3EdgeRun(withF){
+  const o=_o3, gim=o.gim, L=Math.max(gim.w,gim.h);
+  let q=o.q.clone(), t=o.t.clone(), f=o.f, last=null;
+  const Rs=[0.016,0.010,0.006,0.004,0.003].map(k=>Math.max(3,Math.round(k*L)));
+  for(let i=0;i<Rs.length;i++){
+    // each search range is repeated (up to 4 times) until the model stops moving, then the range shrinks
+    for(let rep=0;rep<4;rep++){
+      const s=o3EdgeStage(q,t,f,Rs[i],withF&&i>=2);
+      if(s.few){ if(!last) return s; return last; }
+      const sh=o3PoseShift({q,t,f},s); q=s.q; t=s.t; f=s.f; last=s; if(sh<0.25/gim.s) break;
+    }
+  }
+  return last;
+}
+function o3EdgeFit(){
+  const o=_o3; if(!o||!o.parts.length||!o.img) return;
+  if(!o3Grad()){ o.msg={text:t('The browser was not allowed to read this photo, so its edges cannot be found.'), kind:'err'}; return; }
+  const before=o3Miss(), q0=o.q.clone(), t0=o.t.clone(), f0=o.f, long=Math.max(o.W,o.H), mm=f=>f/long*36;
+  // the lens is only worked out when Auto is on and the part has real depth in the picture (it is deeper than 1/8 of its distance)
+  const wantF=o.autoLens&&o.radius*2>o.t.length()/8;
+  let s=o3EdgeRun(wantF), lensEdges=wantF;
+  if(wantF&&(s.few||mm(s.f)<14||mm(s.f)>80||Math.abs(Math.log(s.f/f0))>0.35)){ s=o3EdgeRun(false); lensEdges=false; }
+  // under 70% of the model's edge points with an edge beside them = the model is not sitting on the part
+  if(s.few||s.found<0.7*s.of){ o.msg={text:t('Not enough clear edges were found in the photo. Match a few points first, or use a photo with a plainer background.')+' ('+s.found+' / '+s.of+')', kind:'err'}; return; }
+  o.q.copy(s.q); o.t.copy(s.t); o.f=s.f;
+  const after=o3Miss();
+  if(before&&before.n>=4&&after.rms>Math.max(before.rms*2,before.rms+0.003*long)){
+    o.q.copy(q0); o.t.copy(t0); o.f=f0;
+    o.msg={text:t('The edges pulled the model away from your matched points, so the point fit was kept.')+' ('+before.rms.toFixed(1)+' → '+after.rms.toFixed(1)+' px)', kind:'err'}; return; }
+  o.edge={found:s.used, of:s.of, rms:+s.rms.toFixed(2), inch:+(s.rms*o.t.length()/o.f).toFixed(4)};
+  if(lensEdges){ o.lensFitted=true; o.lensEdges=true; }
+  o.msg=null;
+}
+window.o3FitEdges=()=>{
+  const o=_o3; if(!o||!o.parts.length||!o.img||o.busyFit) return;
+  o.busyFit=true; o3Busy(t('Finding the edges in the photo…'));
+  setTimeout(()=>{ if(_o3!==o) return;
+    try{ o3EdgeFit(); }catch(e){ console.error('edge fit failed', e); o.msg={text:t('The edge fit did not work on this photo.')+' '+((e&&e.message)||''), kind:'err'}; }
+    o.busyFit=false; o3Busy(''); o3Draw(); },30);
+};
+
 /* ---- loading the photo and the model ---- */
 async function o3LoadPhoto(pi,ps){
   const o=_o3, p=o.photos[pi]; if(!p) return; o.pi=pi;
@@ -3579,7 +3887,7 @@ async function o3LoadPhoto(pi,ps){
     const r=await ovLoadImage(p.url, !p.file); if(_o3!==o) return;
     const lens=o.img?o3LensMM():27;
     o.img=r.img; o.tainted=r.tainted; o.W=r.img.naturalWidth; o.H=r.img.naturalHeight;
-    o.f=lens/36*Math.max(o.W,o.H); o.pairs=[]; o.fitted=false; o.lensFitted=false; if(o.pick) o.pick={stage:'model',cur:-1,hover:-1};
+    o.f=lens/36*Math.max(o.W,o.H); o.pairs=[]; o.fitted=false; o.lensFitted=false; o.edge=null; o.lensEdges=false; o.gim=undefined; o.noRead=false; o.aim=null; if(o.pick) o.pick={stage:'model',cur:-1,hover:-1};
     if(o.msg&&o.msg.kind==='err') o.msg=null;
   }catch(e){ o.msg={text:t('Could not load the photo.')+' '+((e&&e.message)||''), kind:'err'}; }
   finally{ o3Busy(''); }
@@ -3613,24 +3921,25 @@ function o3UseModel(m,c,ps){
   const ce=o.centre;
   o.parts=m.parts.map((p,i)=>o3BuildPart(p,i,ce));
   const idx={}; o.parts.forEach((p,i)=>{ idx[p.name]=i; });
-  o.snaps=vals(m.snaps).filter(s=>s&&s.kind!=='arc'&&Array.isArray(s.p)).map(s=>({p:[s.p[0]-ce[0],s.p[1]-ce[1],s.p[2]-ce[2]], kind:s.kind, pi:idx[s.part]||0}));
-  o.pairs=[]; o.fitted=false; o.lensFitted=false; o.pick=null;
+  o.snaps=vals(m.snaps).filter(s=>s&&s.kind!=='arc'&&Array.isArray(s.p)).map(s=>({p:[s.p[0]-ce[0],s.p[1]-ce[1],s.p[2]-ce[2]], kind:s.kind, r:+s.r||0, pi:idx[s.part]||0}));
+  o.pairs=[]; o.fitted=false; o.lensFitted=false; o.edge=null; o.lensEdges=false; o.pick=null; o.aim=null;
   if(ps&&o.img&&o3Nums(ps.q).length===4&&o3Nums(ps.t).length===3){
     // a saved overlay: the pose was stored against the model's own coordinates, so a re-exported model still lands right
     const q=o3Nums(ps.q), tt=o3Nums(ps.t), k=ps.pw?o.W/ps.pw:1;
     o.q.set(+q[0],+q[1],+q[2],+q[3]).normalize(); o.f=(+ps.f||o.f)*k;
     const rc=new T.Vector3(ce[0],ce[1],ce[2]).applyQuaternion(o.q); o.t.set(+tt[0]+rc.x,+tt[1]+rc.y,+tt[2]+rc.z);
-    o.pairs=vals(ps.pairs).filter(x=>x&&o3Nums(x.p).length===3).map(x=>{ const p=o3Nums(x.p); return {p:[p[0]-ce[0],p[1]-ce[1],p[2]-ce[2]], u:+x.u*k, v:+x.v*k}; });
-    o.fitted=!!ps.fitted; o.lensFitted=!!ps.lensFitted;
+    o.pairs=vals(ps.pairs).filter(x=>x&&o3Nums(x.p).length===3).map(x=>{ const p=o3Nums(x.p); return {p:[p[0]-ce[0],p[1]-ce[1],p[2]-ce[2]], u:+x.u*k, v:+x.v*k, s:x.s?1:0}; });
+    o.fitted=!!ps.fitted; o.lensFitted=!!ps.lensFitted; o.lensEdges=!!ps.lensEdges;
+    if(ps.edge&&ps.edge.found) o.edge={found:+ps.edge.found, of:+ps.edge.of||0, rms:(+ps.edge.rms||0)*k, inch:+ps.edge.inch||0};
     const hide=vals(ps.hide); o.parts.forEach(P=>{ if(hide.indexOf(P.name)>=0) P.show=false; });
   } else if(o.img) o3ResetPose();
 }
 function o3Pose(){
   const o=_o3, T=o.g.T, ce=o.centre, rc=new T.Vector3(ce[0],ce[1],ce[2]).applyQuaternion(o.q), r=(x,n)=>+(+x).toFixed(n);
   return { q:o.q.toArray().map(x=>r(x,6)), t:[o.t.x-rc.x,o.t.y-rc.y,o.t.z-rc.z].map(x=>r(x,4)), f:r(o.f,2), lensMM:r(o3LensMM(),1), pw:o.W, ph:o.H,
-    autoLens:!!o.autoLens, fitted:!!o.fitted, lensFitted:!!o.lensFitted, look:o.look, op:r(o.op,2), tint:!!o.tint, hidden:!!o.hidden,
+    autoLens:!!o.autoLens, fitted:!!o.fitted, lensFitted:!!o.lensFitted, lensEdges:!!o.lensEdges, ...(o.edge?{edge:o.edge}:{}), look:o.look, op:r(o.op,2), tint:!!o.tint, hidden:!!o.hidden,
     hide:o.parts.filter(P=>!P.show).map(P=>P.name),
-    pairs:o.pairs.map(pr=>({p:[pr.p[0]+ce[0],pr.p[1]+ce[1],pr.p[2]+ce[2]].map(x=>r(x,4)), u:r(pr.u,1), v:r(pr.v,1)})) };
+    pairs:o.pairs.map(pr=>({p:[pr.p[0]+ce[0],pr.p[1]+ce[1],pr.p[2]+ce[2]].map(x=>r(x,4)), u:r(pr.u,2), v:r(pr.v,2), ...(pr.s?{s:1}:{})})) };
 }
 // keep a model in the drawing library (Storage qc/drawings + qc/drawings/<id>) so every device can use it
 async function o3StoreModel(m,fileName){
