@@ -255,6 +255,7 @@ which is what collapses):
 - Printed drawings are turned sideways (2026-12-12): a wide drawing page is rotated 90 degrees in `tsDrawingImages` (PDFs, on the canvas) or by the `rot` class set in the print window (picture files), so it fills the upright letter page. Applies to both the Work Queues print and the Today task-sheet print with drawings ticked.
 - Work package layout (2026-12-12): when drawings are included, each employee's print is a package. The cover sheet is titled "Work package", lists the tasks and tags each line "Drawing N"; every drawing then follows on its own page with a header (Drawing N of M, part, job, customer, the task numbers it belongs to). A drawing shared by several tasks is attached once. Without drawings the sheet is still titled "Task sheet".
 - Faster preparing (2026-12-12): `tsPrintCore` prepares all drawings up front, four at a time (`tsPool`). `tsDrawingImages` keeps the prepared pages in memory per drawing address (`_tsPageJobs`, newest 40, until reload), so a repeat print is near instant, and the same open PDF fills the cover-picture caches through `qbPicFromPage` instead of a second download.
+- Logo (2026-12-12): the cover sheet header shows `docs/img/bsmp-logo.png` (the dark paper logo) in place of the typed company name; if the image fails to load the typed name is shown.
 
 ## App update check (added 2026-10-05)
 

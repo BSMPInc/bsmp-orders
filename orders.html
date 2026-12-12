@@ -10627,6 +10627,7 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
   const keys=[...groups.keys()].sort((a,b)=>{ if(a==='__none__') return 1; if(b==='__none__') return -1; return (personById(a)?.name||'').localeCompare(personById(b)?.name||''); });
   const dateLong=new Date(dateISO+'T00:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   const drawCache=new Map();
+  const tsLogo=new URL('docs/img/bsmp-logo.png',location.href).href;   // the dark paper logo; falls back to the name in text
   const pics=new Map();                                  // order id -> picture of the part (iso view)
   // All the drawings are prepared up front, several at a time: first the ones that print
   // as pages (that load also yields their cover picture), then the remaining pictures.
@@ -10660,7 +10661,7 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
         <td class="c q">${s.qtyDone?`<small>so far ${esc2(s.qtyDone)}</small>`:''}</td>
         <td></td></tr>`; }).join('');
     pages.push(`<section class="sheet">
-      <div class="hd"><div class="wm">BERT'S<small>SHEET METAL PRODUCTS INC.</small></div>
+      <div class="hd"><div class="wm"><img src="${tsLogo}" alt="Bert's Sheet Metal Products Inc." onerror="this.outerHTML='BERT\'S<small>SHEET METAL PRODUCTS INC.</small>'"></div>
         <div class="ttl"><div class="t1">${pkg?'Work package':'Task sheet'}</div><div class="t2">${esc2(dateLong)}</div></div></div>
       <div class="who"><span>Employee</span><b>${esc2(name)}</b><em>${arr.length} task${arr.length!==1?'s':''}${pkg?` · ${dlist.length} drawing${dlist.length!==1?'s':''} attached (${dPages} page${dPages!==1?'s':''})`:''}</em></div>
       <table><thead><tr><th class="c" style="width:4%">#</th><th style="width:9%">Job</th><th style="width:16%">Picture</th><th style="width:19%">Part number</th><th style="width:14%">Operation</th><th class="c" style="width:8%">Qty req.</th><th class="c" style="width:10%">Qty done</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>
@@ -10682,7 +10683,7 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
     *{box-sizing:border-box} body{font-family:'Hanken Grotesk',Arial,sans-serif;color:#111;margin:0;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     section{page-break-after:always} section:last-child{page-break-after:auto}
     .hd{display:flex;align-items:flex-end;border-bottom:3px solid #6a1f2e;padding-bottom:8px}
-    .wm{flex:1;font-size:24px;font-weight:800;letter-spacing:1px}.wm small{display:block;font-size:9.5px;font-weight:600;letter-spacing:2px;color:#444}
+    .wm{flex:1;font-size:24px;font-weight:800;letter-spacing:1px}.wm small{display:block;font-size:9.5px;font-weight:600;letter-spacing:2px;color:#444}.wm img{display:block;height:0.62in;width:auto}
     .ttl{text-align:right}.t1{font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#6a1f2e}.t2{font-size:12px;color:#444}
     .who{display:flex;align-items:baseline;gap:12px;margin:14px 0 10px}.who span{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#555}.who b{font-size:26px;font-weight:800}.who em{font-style:normal;margin-left:auto;font-size:12px;color:#555}
     table{width:100%;border-collapse:collapse;table-layout:fixed}
