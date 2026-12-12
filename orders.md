@@ -146,6 +146,25 @@ through, and have the decisions land on per-employee task sheets in Work Queues.
 - Test harness: `dev/build_board_dialog_test.py` writes `_bodtest.html`, the whole app on
   fake data with Firebase stubbed (no live reads or writes). Delete the html when done.
 
+### Part picture ("axon") on the task sheets (added 2026-12-12)
+
+Each task-sheet row shows the part's isometric view, cut out of the attached drawing PDF.
+- **Where:** Work Queues > By employee rows and the Order pop-up (`qbAxonHtml`), and a new
+  **Picture** column on every printed task sheet (`tsPrintCore` awaits `qbAxonSrc` per order).
+- **How the view is found** (`qbAxonBox`): page 1 is a BSMP-template sheet when the words
+  REVISIONS and ZONE sit at the template's distances from the top-right corner. The iso view
+  is in the tallest text-free band under that table, from the table's left edge (6.63 in from
+  the right) to the border; the band ends at the Process table, or the title block on
+  templates without one. `qbAxonRender` draws that band, turns the watermark white, drops
+  table rules and trims to the picture (max 380 px, JPEG).
+- **Fallbacks:** drawing is an image file = the image; PDF with no Revisions table in that
+  spot (customer drawings) = the whole first page, small; no drawing = empty cell.
+- **Cache:** `_qbAxons` in memory + localStorage `bsmp_qbx_<hash>` (newest 60, value `none`
+  when no iso was found), next to the whole-page thumbs (`bsmp_qbt_`). One PDF load
+  (`qbPicLoad`) fills both. Nothing is written to Firebase.
+- PDFs still need Storage CORS, so on localhost real Storage drawings show the PDF icon.
+  Tested on a fake-data copy with real drawing PDFs served from `dev/`.
+
 ### Purchasing to discuss (weekly meeting, added 2026-12-10)
 
 For the Friday planning meeting: one read-only list of what has to be bought, sent out or
