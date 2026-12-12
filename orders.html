@@ -9327,6 +9327,22 @@ async function qbAxonRender(page, box){
   oc.imageSmoothingQuality='high'; oc.drawImage(c, x0,y0,cw,ch, 0,0,o.width,o.height);
   return o.toDataURL('image/jpeg', 0.8);
 }
+// Fill both picture caches (small whole page + iso view) from page 1 of an open PDF.
+async function qbPicFromPage(url, page){
+  const t=qbThumbCached(url);
+  if(!t || t==='loading' || t==='fail'){
+    const v0=page.getViewport({scale:1});
+    const vp=page.getViewport({scale: 360/Math.max(v0.width, v0.height)});
+    const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
+    const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
+    await page.render({canvasContext:ctx, viewport:vp}).promise;
+    const data=c.toDataURL('image/jpeg', 0.75);
+    _qbThumbs[url]=data; qbThumbStore(url, data);
+  }
+  let ax='';
+  try{ const box=await qbAxonBox(page); if(box) ax=await qbAxonRender(page, box); }catch(e){ ax=''; }
+  _qbAxons[url]=ax||'none'; qbThumbStore(url, ax||'none', 'bsmp_qbx2_');
+}
 // Load one PDF drawing and fill both caches. Never throws; one load per url at a time.
 function qbPicLoad(url){
   if(_qbPicJobs[url]) return _qbPicJobs[url];
@@ -9335,20 +9351,7 @@ function qbPicLoad(url){
     try{
       if(!window.pdfjsLib) throw new Error('no pdf.js');
       pdf=await pdfjsLib.getDocument({url}).promise;
-      const page=await pdf.getPage(1);
-      const t=qbThumbCached(url);
-      if(!t || t==='loading' || t==='fail'){
-        const v0=page.getViewport({scale:1});
-        const vp=page.getViewport({scale: 360/Math.max(v0.width, v0.height)});
-        const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
-        const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
-        await page.render({canvasContext:ctx, viewport:vp}).promise;
-        const data=c.toDataURL('image/jpeg', 0.75);
-        _qbThumbs[url]=data; qbThumbStore(url, data);
-      }
-      let ax='';
-      try{ const box=await qbAxonBox(page); if(box) ax=await qbAxonRender(page, box); }catch(e){ ax=''; }
-      _qbAxons[url]=ax||'none'; qbThumbStore(url, ax||'none', 'bsmp_qbx2_');
+      await qbPicFromPage(url, await pdf.getPage(1));
     }catch(e){ if(!_qbThumbs[url] || _qbThumbs[url]==='loading') _qbThumbs[url]='fail'; }
     try{ if(pdf) pdf.destroy(); }catch(e){}
     delete _qbPicJobs[url];
@@ -10565,7 +10568,22 @@ window._tsOpen=()=>{
 };
 window._tsClose=()=>{ document.getElementById('ts-modal').style.display='none'; };
 // A drawing as printable images: an image file as is, a PDF rendered page by page (first 4).
-async function tsDrawingImages(d){
+// Prepared pages are remembered until the page is reloaded (newest 40 drawings), so a
+// second print is quick; the same open PDF also supplies the cover-sheet picture.
+const _tsPageJobs=new Map();      // url -> promise of the page images
+function tsDrawingImages(d){
+  if(_tsPageJobs.has(d.url)) return _tsPageJobs.get(d.url);
+  const job=tsDrawingRender(d).then(out=>{ if(!out.length) _tsPageJobs.delete(d.url); return out; });
+  _tsPageJobs.set(d.url, job);
+  while(_tsPageJobs.size>40) _tsPageJobs.delete(_tsPageJobs.keys().next().value);
+  return job;
+}
+// Run jobs a few at a time (drawings download and render side by side).
+async function tsPool(list, fn, n=4){
+  let i=0;
+  await Promise.all(Array.from({length:Math.min(n,list.length)}, async()=>{ while(i<list.length){ const x=list[i++]; try{ await fn(x); }catch(e){} } }));
+}
+async function tsDrawingRender(d){
   const isPdf=/\.pdf(\?|$)/i.test(d.url) || (d.ctype||'')==='application/pdf';
   if(!isPdf) return [d.url];
   if(!window.pdfjsLib) return [];
@@ -10574,6 +10592,7 @@ async function tsDrawingImages(d){
     const pdf=await pdfjsLib.getDocument({url:d.url}).promise;
     for(let n=1;n<=Math.min(pdf.numPages,4);n++){
       const page=await pdf.getPage(n), v0=page.getViewport({scale:1});
+      if(n===1 && !qbAxonCached(d.url)){ try{ await qbPicFromPage(d.url, page); }catch(e){} }
       const vp=page.getViewport({scale:2000/Math.max(v0.width,v0.height)});
       const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
       const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
@@ -10609,7 +10628,12 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
   const dateLong=new Date(dateISO+'T00:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   const drawCache=new Map();
   const pics=new Map();                                  // order id -> picture of the part (iso view)
-  for(const it of items){ if(!pics.has(it.r.id)) pics.set(it.r.id, await qbAxonSrc(it.r)); }
+  // All the drawings are prepared up front, several at a time: first the ones that print
+  // as pages (that load also yields their cover picture), then the remaining pictures.
+  const dUrls=new Map(), pRows=new Map();
+  items.forEach(it=>{ const d=it.r.drawing; if(d&&d.url&&wantDraw(it)&&!dUrls.has(d.url)) dUrls.set(d.url,d); if(!pRows.has(it.r.id)) pRows.set(it.r.id,it.r); });
+  await tsPool([...dUrls.values()], async d=>{ drawCache.set(d.url, await tsDrawingImages(d)); });
+  await tsPool([...pRows.values()], async r=>{ pics.set(r.id, await qbAxonSrc(r)); });
   const pages=[];
   for(const k of keys){
     const arr=groups.get(k), name=k==='__none__'?'Unassigned':(personById(k)?.name||'—');
