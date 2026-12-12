@@ -146,6 +146,14 @@ through, and have the decisions land on per-employee task sheets in Work Queues.
 - Test harness: `dev/build_board_dialog_test.py` writes `_bodtest.html`, the whole app on
   fake data with Firebase stubbed (no live reads or writes). Delete the html when done.
 
+### By employee: one sheet open at a time (added 2026-12-12)
+
+Each employee sheet on Work Queues > By employee is a closed header (name, counts, Order,
+Print). Clicking the header opens that sheet's table and closes the others; clicking it
+again closes it. `_qpOpen` holds the open employee id (localStorage `bsmp_qp_open`, per
+device; all closed on first use). `_qpOpenSheet(pid)` toggles; the open sheet spans the
+full grid width (`.qp-sheet.open`). Order and Print work from a closed header.
+
 ### Part picture ("axon") on the task sheets (added 2026-12-12)
 
 Each task-sheet row shows the part's isometric view, cut out of the attached drawing PDF.

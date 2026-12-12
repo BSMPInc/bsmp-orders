@@ -625,7 +625,13 @@ tr:hover .del-btn{opacity:1}
 .qp-top .over,.qp-tb .over{color:var(--red);font-weight:700}
 .qp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(620px,100%),1fr));gap:14px;align-items:start}
 .qp-sheet{background:var(--card);border:1px solid var(--border2);border-top:3px solid var(--accent);box-shadow:0 1px 3px rgba(16,24,40,.07);min-width:0}
-.qp-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px}
+.qp-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;cursor:pointer;user-select:none}
+.qp-hd:hover{background:#faf8f2}
+.qp-hd:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.qp-chev{font-size:18px;color:var(--text3);flex:none}
+.qp-sheet.open{grid-column:1 / -1}
+.qp-sheet.open .qp-hd{border-bottom:1px solid var(--border2)}
+.qp-sheet:not(.open){border-top-color:var(--border2)}
 .qp-who{display:flex;flex-direction:column;min-width:0}
 .qp-who span{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
 .qp-who b{font-size:20px;font-weight:800;line-height:1.1}
@@ -10457,6 +10463,10 @@ window._empPrint=async()=>{
 // One sheet per employee, laid out like the printed task sheet: #, job, part number,
 // operation, qty required, qty done, notes. The numbered rows are the steps ticked for
 // the sheet (step.sheet); everything else assigned to that person sits underneath.
+let _qpOpen=null;                              // the one employee sheet that is expanded ('' = all closed)
+try{ _qpOpen=localStorage.getItem('bsmp_qp_open'); }catch(e){}
+window._qpOpenSheet=(pid)=>{ _qpOpen = _qpOpen===pid ? '' : pid; try{ localStorage.setItem('bsmp_qp_open', _qpOpen); }catch(e){} renderQueuePeople();
+  if(_qpOpen){ const el=document.querySelector('.qp-sheet.open'); if(el && el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'}); } };
 let _qpMore=new Set(), _qpLess=new Set();     // sheets whose "also assigned" list was opened / closed by hand
 function qpRowHtml(it, n, mgr, pid, first, last){
   const {r, step, ext, hold, ready, cur}=it, col=PROCESS_COLORS[step.name]||'#888';
@@ -10492,14 +10502,15 @@ function renderQueuePeople(){
     const onRows = on.length ? on.map((it,i)=>qpRowHtml(it,i+1,mgr,p.id,i===0,i===on.length-1)).join('')
       : `<tr class="none"><td colspan="${mgr?8:7}">Nothing is on ${esc2(p.name)}’s sheet yet.${mgr?' Tick the printer on a job below, or on the order card.':''}</td></tr>`;
     const more = off.length ? `<tr class="more" onclick="window._qpToggle('${p.id}',${open?0:1})"><td colspan="${mgr?8:7}"><i class="ti ti-chevron-${open?'down':'right'}"></i> ${off.length} more assigned, not on the sheet</td></tr>`+(open?off.map((it,i)=>qpRowHtml(it,0,mgr,p.id,i===0,i===off.length-1)).join(''):'') : '';
-    return `<section class="qp-sheet">
-      <div class="qp-hd"><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
+    const shown = _qpOpen===p.id;
+    return `<section class="qp-sheet${shown?' open':''}">
+      <div class="qp-hd" role="button" tabindex="0" aria-expanded="${shown}" title="${shown?'Close':'Open'} ${esc2(p.name)}’s sheet" onclick="window._qpOpenSheet('${p.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window._qpOpenSheet('${p.id}')}"><i class="ti ti-chevron-${shown?'down':'right'} qp-chev"></i><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
         <div class="qp-who"><span>Employee</span><b>${esc2(p.name)}</b></div>
         <em>${on.length} on the sheet · ${items.length} assigned</em>
-        ${mgr?`<button class="btn sm" title="Put the jobs in order, pick drawings to print" onclick="window._empOpen('${p.id}')"><i class="ti ti-arrows-sort"></i> Order</button>
-        <button class="btn sm" title="Print this task sheet" onclick="window._qpPrint('${p.id}')"${on.length?'':' disabled'}><i class="ti ti-printer"></i> Print</button>`:''}
+        ${mgr?`<button class="btn sm" title="Put the jobs in order, pick drawings to print" onclick="event.stopPropagation();window._empOpen('${p.id}')"><i class="ti ti-arrows-sort"></i> Order</button>
+        <button class="btn sm" title="Print this task sheet" onclick="event.stopPropagation();window._qpPrint('${p.id}')"${on.length?'':' disabled'}><i class="ti ti-printer"></i> Print</button>`:''}
       </div>
-      <div class="qp-scroll"><table class="qp-tb"><thead>${head}</thead><tbody>${onRows}${more}</tbody></table></div>
+      ${shown?`<div class="qp-scroll"><table class="qp-tb"><thead>${head}</thead><tbody>${onRows}${more}</tbody></table></div>`:''}
     </section>`; }).join('');
   wrap.innerHTML=`<div class="qp-top"><span><b>${nSheet}</b> task${nSheet!==1?'s':''} on the sheets${noOne&&mgr?` · <span class="over">${noOne} job${noOne!==1?'s have':' has'} a next step with no one assigned</span>`:''}</span>
       ${mgr?`<button class="btn sm" style="margin-left:auto" onclick="window._qpPrint('')"${nSheet?'':' disabled'}><i class="ti ti-printer"></i> Print all sheets</button>`:''}</div>
