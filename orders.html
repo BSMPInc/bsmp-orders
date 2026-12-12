@@ -10574,11 +10574,16 @@ async function tsDrawingImages(d){
     const pdf=await pdfjsLib.getDocument({url:d.url}).promise;
     for(let n=1;n<=Math.min(pdf.numPages,4);n++){
       const page=await pdf.getPage(n), v0=page.getViewport({scale:1});
-      const vp=page.getViewport({scale:1500/Math.max(v0.width,v0.height)});
+      const vp=page.getViewport({scale:2000/Math.max(v0.width,v0.height)});
       const c=document.createElement('canvas'); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
       const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height);
       await page.render({canvasContext:ctx, viewport:vp}).promise;
-      out.push(c.toDataURL('image/jpeg',0.85));
+      // A wide drawing is turned sideways so it fills the upright letter page.
+      if(c.width>c.height){
+        const t=document.createElement('canvas'); t.width=c.height; t.height=c.width;
+        const tx=t.getContext('2d'); tx.translate(t.width,0); tx.rotate(Math.PI/2); tx.drawImage(c,0,0);
+        out.push(t.toDataURL('image/jpeg',0.85));
+      } else out.push(c.toDataURL('image/jpeg',0.85));
     }
     try{ pdf.destroy(); }catch(e){}
   }catch(e){}
@@ -10608,31 +10613,43 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
   const pages=[];
   for(const k of keys){
     const arr=groups.get(k), name=k==='__none__'?'Unassigned':(personById(k)?.name||'—');
+    // The package: this cover sheet lists the tasks, then each drawing follows on its own page.
+    // A drawing shared by two tasks is attached once; both task numbers are named on it.
+    const dlist=[], dByUrl=new Map();
+    for(let i=0;i<arr.length;i++){ const it=arr[i];
+      if(!wantDraw(it)) continue;
+      const d=it.r.drawing; if(!d||!d.url) continue;
+      if(!dByUrl.has(d.url)){
+        if(!drawCache.has(d.url)) drawCache.set(d.url, await tsDrawingImages(d));
+        const e={n:dlist.length+1, it, tasks:[], imgs:drawCache.get(d.url)}; dByUrl.set(d.url,e); dlist.push(e);
+      }
+      dByUrl.get(d.url).tasks.push(i+1);
+    }
+    const pkg=dlist.length>0, dPages=dlist.reduce((n,e)=>n+Math.max(e.imgs.length,1),0);
+    const dOf=it=>{ const d=it.r.drawing; return d&&d.url ? dByUrl.get(d.url) : null; };
     const rows=arr.map((it,i)=>{ const r=it.r, s=it.step;
       return `<tr><td class="c n">${i+1}</td><td class="job">${esc2(r.job||'—')}</td>
         <td class="pic">${pics.get(r.id)?`<img src="${esc2(pics.get(r.id))}" alt="">`:''}</td>
-        <td><b>${esc2(r.part||'—')}</b><small>${esc2(r.customer||'')}</small></td>
+        <td><b>${esc2(r.part||'—')}</b><small>${esc2(r.customer||'')}</small>${pkg?(dOf(it)?`<span class="dref">Drawing ${dOf(it).n}</span>`:`<small>No drawing attached</small>`):''}</td>
         <td>${esc2(shortProc(s.name))}${it.ext?'<small>send out</small>':''}</td>
         <td class="c q">${esc2(r.qty||'—')}</td>
         <td class="c q">${s.qtyDone?`<small>so far ${esc2(s.qtyDone)}</small>`:''}</td>
         <td></td></tr>`; }).join('');
     pages.push(`<section class="sheet">
       <div class="hd"><div class="wm">BERT'S<small>SHEET METAL PRODUCTS INC.</small></div>
-        <div class="ttl"><div class="t1">Task sheet</div><div class="t2">${esc2(dateLong)}</div></div></div>
-      <div class="who"><span>Employee</span><b>${esc2(name)}</b><em>${arr.length} task${arr.length!==1?'s':''}</em></div>
+        <div class="ttl"><div class="t1">${pkg?'Work package':'Task sheet'}</div><div class="t2">${esc2(dateLong)}</div></div></div>
+      <div class="who"><span>Employee</span><b>${esc2(name)}</b><em>${arr.length} task${arr.length!==1?'s':''}${pkg?` · ${dlist.length} drawing${dlist.length!==1?'s':''} attached (${dPages} page${dPages!==1?'s':''})`:''}</em></div>
       <table><thead><tr><th class="c" style="width:4%">#</th><th style="width:9%">Job</th><th style="width:16%">Picture</th><th style="width:19%">Part number</th><th style="width:14%">Operation</th><th class="c" style="width:8%">Qty req.</th><th class="c" style="width:10%">Qty done</th><th>Notes</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="iss"><span>Issues to raise / notes for the office</span></div>
-      <div class="ft">Work the list top to bottom. Write the quantity completed on each line and cross the task off when it is done.</div>
+      <div class="ft">Work the list top to bottom. Write the quantity completed on each line and cross the task off when it is done.${pkg?' The drawings follow this cover sheet, one per page, in the order of the list.':''}</div>
     </section>`);
-    {
-      const seen=new Set();
-      for(const it of arr){
-        if(!wantDraw(it)) continue;
-        const d=it.r.drawing; if(!d||!d.url||seen.has(d.url)) continue; seen.add(d.url);
-        if(!drawCache.has(d.url)) drawCache.set(d.url, await tsDrawingImages(d));
-        if(!drawCache.get(d.url).length) pages.push(`<section class="draw"><div class="dcap"><b>${esc2(name)}</b> · Job ${esc2(it.r.job||'—')} · ${esc2(it.r.part||'')}</div><p style="text-align:left;font-size:13px">This drawing could not be added to the sheet. Print it from the order card.</p></section>`);
-        drawCache.get(d.url).forEach((src,pi,all)=>pages.push(`<section class="draw"><div class="dcap"><b>${esc2(name)}</b> · Job ${esc2(it.r.job||'—')} · ${esc2(it.r.part||'')}${all.length>1?` · page ${pi+1} of ${all.length}`:''}</div><img src="${src}" alt="Drawing"></section>`));
-      }
+    for(const e of dlist){
+      const r=e.it.r, cnt=Math.max(e.imgs.length,1);
+      const hd=pi=>`<div class="dhd"><div class="dn"><span>Drawing</span><b>${e.n}</b><i>of ${dlist.length}</i></div>
+        <div class="dm"><b>${esc2(r.part||'—')}</b><small>Job ${esc2(r.job||'—')}${r.customer?' · '+esc2(r.customer):''}</small></div>
+        <div class="dt"><b>Task ${e.tasks.join(', ')}</b><small>${esc2(name)}${cnt>1?` · page ${pi+1} of ${cnt}`:''}</small></div></div>`;
+      if(!e.imgs.length) pages.push(`<section class="draw">${hd(0)}<p style="text-align:left;font-size:13px">This drawing could not be added to the package. Print it from the order card.</p></section>`);
+      e.imgs.forEach((src,pi)=>pages.push(`<section class="draw">${hd(pi)}<div class="dbox"><img src="${src}" alt="Drawing"></div></section>`));
     }
   }
   const doc=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Task sheets — ${esc2(dateLong)}</title>
@@ -10653,10 +10670,20 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
     tr{page-break-inside:avoid}
     .iss{border:1px solid #222;height:1.15in;margin-top:12px;padding:6px 8px}.iss span{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555}
     .ft{font-size:10.5px;color:#555;margin-top:8px}
-    .draw{text-align:center}.dcap{text-align:left;font-size:11px;border-bottom:1px solid #222;padding-bottom:4px;margin-bottom:8px}
-    .draw img{max-width:100%;max-height:9.3in;object-fit:contain}
+    .dref{display:inline-block;margin-top:3px;font-size:10px;font-weight:700;border:1px solid #6a1f2e;color:#6a1f2e;padding:0 5px}
+    .draw{text-align:center}
+    .dhd{display:flex;align-items:center;gap:14px;text-align:left;border-bottom:3px solid #6a1f2e;padding-bottom:6px;margin-bottom:8px;height:0.55in}
+    .dhd small{display:block;font-size:10.5px;color:#555;font-weight:400}
+    .dn{display:flex;align-items:baseline;gap:5px}.dn span{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#555}.dn b{font-size:26px;font-weight:800;color:#6a1f2e;line-height:1}.dn i{font-style:normal;font-size:11px;color:#555}
+    .dm{flex:1;min-width:0}.dm b{font-size:16px;font-weight:800}.dt{text-align:right}.dt b{font-size:14px;font-weight:800}
+    .dbox{height:9.1in;display:flex;align-items:center;justify-content:center;overflow:hidden}
+    .draw img{max-width:100%;max-height:9.1in;object-fit:contain;flex:none}
+    .draw img.rot{max-width:9.1in;max-height:7.6in;transform:rotate(90deg)}
     </style></head><body>${pages.join('')}
-    <script>window.onload=function(){setTimeout(function(){window.print();},300);}<\/script></body></html>`;
+    <script>window.onload=function(){
+      // picture files (not PDFs) that are wide get turned sideways here
+      document.querySelectorAll('.draw img').forEach(function(im){ if(im.naturalWidth>im.naturalHeight*1.05) im.classList.add('rot'); });
+      setTimeout(function(){window.print();},300);}<\/script></body></html>`;
   w.document.open(); w.document.write(doc); w.document.close();
 }
 // Collapsed people on the Today board — remembered per device across re-renders.

@@ -252,6 +252,8 @@ which is what collapses):
   records have no email; no unique match = normal behaviour). Their group sorts first
   and stays open; other groups start collapsed (`_dispOpened` / `bsmp_disp_opened`
   remembers the ones they open). Managers keep `_dispCollapsed` as before.
+- Printed drawings are turned sideways (2026-12-12): a wide drawing page is rotated 90 degrees in `tsDrawingImages` (PDFs, on the canvas) or by the `rot` class set in the print window (picture files), so it fills the upright letter page. Applies to both the Work Queues print and the Today task-sheet print with drawings ticked.
+- Work package layout (2026-12-12): when drawings are included, each employee's print is a package. The cover sheet is titled "Work package", lists the tasks and tags each line "Drawing N"; every drawing then follows on its own page with a header (Drawing N of M, part, job, customer, the task numbers it belongs to). A drawing shared by several tasks is attached once. Without drawings the sheet is still titled "Task sheet".
 
 ## App update check (added 2026-10-05)
 
