@@ -10525,7 +10525,7 @@ window._qpPrint=async(pid)=>{
   if(!items.length){ alert('Nothing is ticked for the sheet yet.'); return; }
   const w=window.open('','_blank'); if(!w){ alert('Allow pop-ups to print the task sheets.'); return; }
   let d=new Date(); do{ d=addDays(d,1); }while(isWeekend(d));       // sheets are printed the afternoon before
-  await tsPrintCore(items, tsLocalISO(d), ()=>false, w, empCmp);
+  await tsPrintCore(items, tsLocalISO(d), ()=>true, w, empCmp);       // each job's drawing follows its employee's sheet
 };
 // ── Employee task sheets (Today page) ──────────────────────────────────────────
 // Every ready task stays listed in the app; a manager ticks the few that go on paper

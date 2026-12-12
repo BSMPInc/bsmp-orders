@@ -163,6 +163,10 @@ Each task-sheet row shows the part's isometric view, cut out of the attached dra
 - **Cache:** `_qbAxons` in memory + localStorage `bsmp_qbx2_<hash>` (newest 60, value `none`
   when no iso was found), next to the whole-page thumbs (`bsmp_qbt_`). One PDF load
   (`qbPicLoad`) fills both. Nothing is written to Firebase.
+- **Drawings in the print package (2026-12-12):** Print and Print all sheets on the By
+  employee view (`_qpPrint`) now pass `wantDraw = true`, so each employee's sheet is followed
+  by the drawing of every job on it (first 4 pages each, one copy per drawing per employee).
+  The Order pop-up still prints only the drawings ticked there.
 - PDFs still need Storage CORS, so on localhost real Storage drawings show the PDF icon.
   Tested on a fake-data copy with real drawing PDFs served from `dev/`.
 
