@@ -154,12 +154,13 @@ Each task-sheet row shows the part's isometric view, cut out of the attached dra
 - **How the view is found** (`qbAxonBox`): page 1 is a BSMP-template sheet when the words
   REVISIONS and ZONE sit at the template's distances from the top-right corner. The iso view
   is in the tallest text-free band under that table, from the table's left edge (6.63 in from
-  the right) to the border; the band ends at the Process table, or the title block on
+  the right) to the border (only words count as text: balloon numbers and dimensions stay in the
+  picture); the band ends at the Process table, or the title block on
   templates without one. `qbAxonRender` draws that band, turns the watermark white, drops
   table rules and trims to the picture (max 380 px, JPEG).
 - **Fallbacks:** drawing is an image file = the image; PDF with no Revisions table in that
   spot (customer drawings) = the whole first page, small; no drawing = empty cell.
-- **Cache:** `_qbAxons` in memory + localStorage `bsmp_qbx_<hash>` (newest 60, value `none`
+- **Cache:** `_qbAxons` in memory + localStorage `bsmp_qbx2_<hash>` (newest 60, value `none`
   when no iso was found), next to the whole-page thumbs (`bsmp_qbt_`). One PDF load
   (`qbPicLoad`) fills both. Nothing is written to Firebase.
 - PDFs still need Storage CORS, so on localhost real Storage drawings show the PDF icon.
