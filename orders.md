@@ -146,13 +146,16 @@ through, and have the decisions land on per-employee task sheets in Work Queues.
 - Test harness: `dev/build_board_dialog_test.py` writes `_bodtest.html`, the whole app on
   fake data with Firebase stubbed (no live reads or writes). Delete the html when done.
 
-### By employee: one sheet open at a time (added 2026-12-12)
+### By employee: cards down the side (2026-12-15, replaces the 12-12 expanding headers)
 
-Each employee sheet on Work Queues > By employee is a closed header (name, counts, Order,
-Print). Clicking the header opens that sheet's table and closes the others; clicking it
-again closes it. `_qpOpen` holds the open employee id (localStorage `bsmp_qp_open`, per
-device; all closed on first use). `_qpOpenSheet(pid)` toggles; the open sheet spans the
-full grid width (`.qp-sheet.open`). Order and Print work from a closed header.
+Same list + detail layout as Open Orders. The employee cards (`.po-mini.qp-mini`, name and
+counts) are the list on the left; clicking one opens that person's sheet in the detail pane
+(`.po-split.qp-split` > `.po-list` + `.po-detail`), with Order and Print in its header.
+- One sheet is always open. `_qpOpenSheet(pid)` selects; `_qpOpen` is remembered per device
+  (localStorage `bsmp_qp_open`). No saved person, or one with no work = the first card.
+- 900px and below: the sheet stacks under the cards and a click scrolls to it, as in Open Orders.
+- `sizeCardPanes()` now sizes every visible `.po-split`, so both pages share it. It skips a
+  hidden page, so `showPage('orders')` calls it again. A repaint keeps both panes' scroll.
 
 ### Part picture ("axon") on the task sheets (added 2026-12-12)
 

@@ -623,15 +623,15 @@ tr:hover .del-btn{opacity:1}
 .ss-sheet.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .qp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin:0 0 12px}
 .qp-top .over,.qp-tb .over{color:var(--red);font-weight:700}
-.qp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(620px,100%),1fr));gap:14px;align-items:start}
 .qp-sheet{background:var(--card);border:1px solid var(--border2);border-top:3px solid var(--accent);box-shadow:0 1px 3px rgba(16,24,40,.07);min-width:0}
-.qp-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;cursor:pointer;user-select:none}
-.qp-hd:hover{background:#faf8f2}
-.qp-hd:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.qp-chev{font-size:18px;color:var(--text3);flex:none}
-.qp-sheet.open{grid-column:1 / -1}
-.qp-sheet.open .qp-hd{border-bottom:1px solid var(--border2)}
-.qp-sheet:not(.open){border-top-color:var(--border2)}
+.qp-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border2)}
+/* employee cards down the side, same list + detail layout as Open Orders (.po-split); the list
+   is narrower because the card is short and the sheet's table needs the room */
+.qp-mini{display:flex;align-items:center;gap:10px}
+.qp-mini:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.qp-mini .qp-who b{font-size:15px;overflow-wrap:anywhere}
+.qp-mini .qp-who small{font-size:11.5px;color:var(--text2);margin-top:2px}
+@media(min-width:901px){.po-split.qp-split{grid-template-columns:240px minmax(0,1fr)}}
 .qp-who{display:flex;flex-direction:column;min-width:0}
 .qp-who span{font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
 .qp-who b{font-size:20px;font-weight:800;line-height:1.1}
@@ -665,7 +665,7 @@ tr:hover .del-btn{opacity:1}
 .qp-ord button{border:1px solid var(--border2);background:#fff;width:28px;height:20px;line-height:0;cursor:pointer;color:var(--text2);font-size:13px;padding:0}
 .qp-ord button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
 .qp-ord button:disabled{opacity:.3;cursor:default}
-.qp-free{font-size:12px;color:var(--text3);margin-top:12px}
+.qp-free{font-size:12px;color:var(--text3);padding:3px 2px}
 .emp-head{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border2)}
 .emp-head .emp-name{font-size:19px;font-weight:800;line-height:1.15}
 .emp-head .emp-sub{font-size:12px;color:var(--text2)}
@@ -4449,24 +4449,28 @@ function renderCards(){
 let _lastRenderedPO=null;
 // Give the list and detail their own bounded height so the list scrolls while the
 // opened card stays in view. Only on wide (two-column) layouts; narrow screens flow normally.
+// Used by Open Orders and Work Queues > By employee; a page that is hidden is left alone.
 function sizeCardPanes(){
-  const list=document.querySelector('.po-list'); const det=document.querySelector('.po-detail');
-  if(!list) return;
-  if(window.innerWidth<=900){
-    [list,det].forEach(el=>{ if(el){ el.style.maxHeight=''; el.style.overflowY=''; } });
-    return;
-  }
-  requestAnimationFrame(()=>{
-    const top=list.getBoundingClientRect().top;
-    // stop above the fixed bottom dock, or the last lines sit under it
-    const dock=document.querySelector('.dock'); const dr=dock && dock.getBoundingClientRect();
-    const floor=(dr && dr.height) ? Math.min(dr.top, window.innerHeight) : window.innerHeight;
-    const h=Math.max(240, Math.round(floor - top - 14));
-    list.style.maxHeight=h+'px'; list.style.overflowY='auto';
-    if(det){ det.style.maxHeight=h+'px'; det.style.overflowY='auto'; }
+  document.querySelectorAll('.po-split').forEach(split=>{
+    const list=split.querySelector('.po-list'), det=split.querySelector('.po-detail');
+    if(!list) return;
+    if(window.innerWidth<=900){
+      [list,det].forEach(el=>{ if(el){ el.style.maxHeight=''; el.style.overflowY=''; } });
+      return;
+    }
+    requestAnimationFrame(()=>{
+      if(!list.offsetParent) return;
+      const top=list.getBoundingClientRect().top;
+      // stop above the fixed bottom dock, or the last lines sit under it
+      const dock=document.querySelector('.dock'); const dr=dock && dock.getBoundingClientRect();
+      const floor=(dr && dr.height) ? Math.min(dr.top, window.innerHeight) : window.innerHeight;
+      const h=Math.max(240, Math.round(floor - top - 14));
+      list.style.maxHeight=h+'px'; list.style.overflowY='auto';
+      if(det){ det.style.maxHeight=h+'px'; det.style.overflowY='auto'; }
+    });
   });
 }
-window.addEventListener('resize', ()=>{ if(document.querySelector('.po-list')) sizeCardPanes(); });
+window.addEventListener('resize', sizeCardPanes);
 window._selPO=(gk)=>{
   selectedPO=gk; renderCards();
   if(window.innerWidth<=900){ setTimeout(()=>document.querySelector('.po-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),30); }
@@ -8738,6 +8742,7 @@ window.showPage = (page) => {
   if(page==='trash') document.getElementById('nav-trash')?.classList.add('active');
   if(page==='settings') document.getElementById('nav-settings')?.classList.add('active');
   if(page==='dashboard') renderDashboard();
+  if(page==='orders') sizeCardPanes();   // the panes can't be measured while the page is hidden
   if(page==='queues') renderQueues();
   if(page==='shopmap') renderShopMap();
   if(page==='stats') renderSummary();
@@ -10475,10 +10480,18 @@ window._empPrint=async()=>{
 // One sheet per employee, laid out like the printed task sheet: #, job, part number,
 // operation, qty required, qty done, notes. The numbered rows are the steps ticked for
 // the sheet (step.sheet); everything else assigned to that person sits underneath.
-let _qpOpen=null;                              // the one employee sheet that is expanded ('' = all closed)
+// Same layout as Open Orders: the employee cards are the list down the side, and the one
+// clicked opens its sheet in the detail pane (stacked under the list at 900px and below).
+let _qpOpen=null;                              // the employee whose sheet is open (none or idle = the first card)
+let _qpLast=null;                              // whose sheet was painted last, to keep its scroll on a repaint
 try{ _qpOpen=localStorage.getItem('bsmp_qp_open'); }catch(e){}
-window._qpOpenSheet=(pid)=>{ _qpOpen = _qpOpen===pid ? '' : pid; try{ localStorage.setItem('bsmp_qp_open', _qpOpen); }catch(e){} renderQueuePeople();
-  if(_qpOpen){ const el=document.querySelector('.qp-sheet.open'); if(el && el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'}); } };
+window._qpOpenSheet=(pid)=>{
+  const keys=document.activeElement?.classList.contains('qp-mini');
+  _qpOpen=pid; try{ localStorage.setItem('bsmp_qp_open', pid); }catch(e){}
+  renderQueuePeople();
+  if(keys) document.querySelector('#qp-wrap .qp-mini.active')?.focus({preventScroll:true});
+  if(window.innerWidth<=900) setTimeout(()=>document.querySelector('#qp-wrap .po-detail')?.scrollIntoView({behavior:'smooth',block:'start'}),30);
+};
 let _qpMore=new Set(), _qpLess=new Set();     // sheets whose "also assigned" list was opened / closed by hand
 function qpRowHtml(it, n, mgr, pid, first, last){
   const {r, step, ext, hold, ready, cur}=it, col=PROCESS_COLORS[step.name]||'#888';
@@ -10525,26 +10538,42 @@ function renderQueuePeople(){
   let noOne=0;
   orders.forEach(r=>{ if(r.archived||['Completed','Invoiced'].includes(r.status)) return; const c=qbCurStep(r); if(c&&!isExternal(c.name)&&!c.assignee) noOne++; });
   const head=`<tr><th class="c" style="width:${mgr?44:34}px">#</th><th style="width:74px">Job</th><th>Part number</th><th style="width:118px">Operation</th><th class="c" style="width:60px">Qty req.</th><th class="c" style="width:122px">Qty done</th><th style="width:104px">Notes</th>${mgr?'<th class="c" style="width:40px" title="On the printed sheet"><i class="ti ti-printer"></i></th>':''}</tr>`;
-  const sheets=busy.map(({p,items})=>{
+  const sel=busy.find(x=>x.p.id===_qpOpen) || busy[0];
+  const cards=busy.map(({p,items})=>{
+    const active=p===sel.p, n=items.filter(it=>it.step.sheet).length;
+    return `<div class="po-mini qp-mini${active?' active':''}" role="button" tabindex="0" aria-pressed="${active}" title="Open ${esc2(p.name)}’s sheet" onclick="window._qpOpenSheet('${p.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window._qpOpenSheet('${p.id}')}">
+      <div class="pm-accent" style="background:${sigColor(p)}"></div><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
+      <div class="qp-who"><b>${esc2(p.name)}</b><small>${n} on the sheet · ${items.length} assigned</small></div>
+    </div>`; }).join('');
+  const sheetHtml=({p,items})=>{
     const on=items.filter(it=>it.step.sheet), off=items.filter(it=>!it.step.sheet);
     const open = _qpMore.has(p.id) || (!on.length && !_qpLess.has(p.id));
     const onRows = on.length ? on.map((it,i)=>qpRowHtml(it,i+1,mgr,p.id,i===0,i===on.length-1)).join('')
       : `<tr class="none"><td colspan="${mgr?8:7}">Nothing is on ${esc2(p.name)}’s sheet yet.${mgr?' Tick the printer on a job below, or on the order card.':''}</td></tr>`;
     const more = off.length ? `<tr class="more" onclick="window._qpToggle('${p.id}',${open?0:1})"><td colspan="${mgr?8:7}"><i class="ti ti-chevron-${open?'down':'right'}"></i> ${off.length} more assigned, not on the sheet</td></tr>`+(open?off.map((it,i)=>qpRowHtml(it,0,mgr,p.id,i===0,i===off.length-1)).join(''):'') : '';
-    const shown = _qpOpen===p.id;
-    return `<section class="qp-sheet${shown?' open':''}">
-      <div class="qp-hd" role="button" tabindex="0" aria-expanded="${shown}" title="${shown?'Close':'Open'} ${esc2(p.name)}’s sheet" onclick="window._qpOpenSheet('${p.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window._qpOpenSheet('${p.id}')}"><i class="ti ti-chevron-${shown?'down':'right'} qp-chev"></i><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
+    return `<section class="qp-sheet">
+      <div class="qp-hd"><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
         <div class="qp-who"><span>Employee</span><b>${esc2(p.name)}</b></div>
         <em>${on.length} on the sheet · ${items.length} assigned</em>
         ${mgr?`<button class="btn sm" title="Put the jobs in order, pick drawings to print" onclick="event.stopPropagation();window._empOpen('${p.id}')"><i class="ti ti-arrows-sort"></i> Order</button>
         <button class="btn sm" title="Print this task sheet" onclick="event.stopPropagation();window._qpPrint('${p.id}')"${on.length?'':' disabled'}><i class="ti ti-printer"></i> Print</button>`:''}
       </div>
-      ${shown?`<div class="qp-scroll"><table class="qp-tb"><thead>${head}</thead><tbody>${onRows}${more}</tbody></table></div>`:''}
-    </section>`; }).join('');
+      <div class="qp-scroll"><table class="qp-tb"><thead>${head}</thead><tbody>${onRows}${more}</tbody></table></div>
+    </section>`; };
+  const freeHtml=free.length?`<div class="qp-free">Nothing assigned: ${free.map(x=>esc2(x.p.name)).join(', ')}</div>`:'';
+  // same scroll handling as renderCards: a repaint keeps both panes where they were
+  const listTop=wrap.querySelector('.po-list')?.scrollTop||0;
+  const detTop=(sel && _qpLast===sel.p.id && wrap.querySelector('.po-detail')?.scrollTop)||0;
+  _qpLast=sel?sel.p.id:null;
   wrap.innerHTML=`<div class="qp-top"><span><b>${nSheet}</b> task${nSheet!==1?'s':''} on the sheets${noOne&&mgr?` · <span class="over">${noOne} job${noOne!==1?'s have':' has'} a next step with no one assigned</span>`:''}</span>
       ${mgr?`<button class="btn sm" style="margin-left:auto" onclick="window._qpPrint('')"${nSheet?'':' disabled'}><i class="ti ti-printer"></i> Print all sheets</button>`:''}</div>
-    ${sheets?`<div class="qp-grid">${sheets}</div>`:`<div class="empty-state"><i class="ti ti-users"></i><p>No steps are assigned to anyone yet. Open a job on the Board and pick who does each step.</p></div>`}
-    ${free.length?`<div class="qp-free">Nothing assigned: ${free.map(x=>esc2(x.p.name)).join(', ')}</div>`:''}`;
+    ${sel?`<div class="po-split qp-split"><div class="po-list">${cards}${freeHtml}</div><div class="po-detail">${sheetHtml(sel)}</div></div>`:`<div class="empty-state"><i class="ti ti-users"></i><p>No steps are assigned to anyone yet. Open a job on the Board and pick who does each step.</p></div>${freeHtml}`}`;
+  sizeCardPanes();
+  requestAnimationFrame(()=>{
+    const l=wrap.querySelector('.po-list'), d=wrap.querySelector('.po-detail');
+    if(l) l.scrollTop=listTop;
+    if(d) d.scrollTop=detTop;
+  });
 }
 // Move a task one place up or down on its employee's sheet. Sheet rows and the
 // "more assigned" rows each keep to their own group; the order is saved as step.eseq.
