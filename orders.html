@@ -649,6 +649,15 @@ tr:hover .del-btn{opacity:1}
 .qp-tb tr.off td{background:var(--bg)}
 .qp-tb tr.none td{cursor:default;color:var(--text2);font-size:12.5px;padding:12px 10px;background:#fff}
 .qp-tb tr.more td{font-size:12px;font-weight:700;color:var(--text2);background:var(--bg);padding:7px 10px}
+.qp-tb tbody tr.qp-note{cursor:default}.qp-tb tr.qp-note td{padding:0 7px 5px;border-top:0;font-size:12px}
+.qp-tb tr.qp-note:hover td{background:transparent}.qp-tb tr.qp-note.off td{background:var(--bg)}
+.qp-tb tr.has-note td{border-bottom:0}
+.qp-note label{display:flex;align-items:center;gap:6px;color:var(--text3)}
+.qp-note label i{font-size:15px;flex:none}
+.qp-note input{flex:1;min-width:0;font-family:inherit;font-size:12.5px;color:var(--text);padding:4px 7px;border:1px solid var(--border2);background:#fff}
+.qp-note input:focus{outline:0;border-color:var(--accent)}
+.qp-note input::placeholder{color:var(--text3)}
+.qp-note .ro{color:var(--text);font-weight:600}
 .qp-prog{display:inline-flex;align-items:center;gap:2px}.qp-prog .q-qty{width:58px}
 .qp-out{font-size:12px;color:var(--text2)}
 .qp-ord{display:inline-flex;flex-direction:column;align-items:center;gap:1px}
@@ -10478,7 +10487,13 @@ function qpRowHtml(it, n, mgr, pid, first, last){
   const wait = hold ? 'On hold' : (!ready && cur ? 'Waiting on '+shortProc(cur.name) : '');
   const prog = ext ? `<span class="qp-out"><i class="ti ti-truck-delivery"></i> Outside</span>`
     : `<button class="q-check" title="Mark this step complete" onclick="event.stopPropagation();window._toggleStepDone('${r.id}','${nJs}',event)"><i class="ti ti-circle" style="font-size:22px;color:var(--border2)"></i></button><input type="number" inputmode="numeric" min="0" placeholder="0" value="${step.qtyDone??''}" class="q-qty" aria-label="Parts completed" onclick="event.stopPropagation()" onchange="window._stepQty('${r.id}','${nJs}',this.value)">`;
-  return `<tr class="${n?'':'off'}${ready&&!hold?'':' wait'}" onclick="window._qbOpen('${r.id}')" title="Open the job card with the drawing">
+  // The note typed here prints in this row's Notes box on the task sheet (step.sheetNote).
+  // Managers get the box on every sheet row; anyone else sees a note only once one is written.
+  const note=String(step.sheetNote||''), cols=mgr?8:7;
+  const noteRow = (mgr && (n || note))
+    ? `<tr class="qp-note${n?'':' off'}"><td colspan="${cols}"><label title="Prints in the Notes box of this job on the task sheet"><i class="ti ti-pencil"></i><input type="text" maxlength="160" placeholder="Note to print on the sheet" value="${esc2(note)}" aria-label="Note to print on the sheet" onchange="window._stepSheetNote('${r.id}','${nJs}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></label></td></tr>`
+    : (note ? `<tr class="qp-note${n?'':' off'}"><td colspan="${cols}"><label><i class="ti ti-note"></i><span class="ro">${esc2(note)}</span></label></td></tr>` : '');
+  return `<tr class="${n?'':'off'}${ready&&!hold?'':' wait'}${noteRow?' has-note':''}" onclick="window._qbOpen('${r.id}')" title="Open the job card with the drawing">
     <td class="c n">${mgr?`<span class="qp-ord"><button type="button" title="Move up" ${first?'disabled':''} onclick="event.stopPropagation();window._qpMove('${pid}','${r.id}','${nJs}',-1)"><i class="ti ti-chevron-up"></i></button><b>${n||''}</b><button type="button" title="Move down" ${last?'disabled':''} onclick="event.stopPropagation();window._qpMove('${pid}','${r.id}','${nJs}',1)"><i class="ti ti-chevron-down"></i></button></span>`:(n||'')}</td>
     <td class="job">${esc2(r.job||'—')}</td>
     <td>${(r.drawing&&r.drawing.url)?qbAxonHtml(r,'qp'):''}<b>${esc2(r.part||r.desc||'—')}</b><small>${esc2(r.customer||'')}</small></td>
@@ -10487,8 +10502,19 @@ function qpRowHtml(it, n, mgr, pid, first, last){
     <td class="c"><span class="qp-prog">${prog}</span></td>
     <td class="nt"><span class="${over?'over':''}">Due ${r.due?fmtDate(r.due):'—'}</span>${wait?`<small>${esc2(wait)}</small>`:''}</td>
     ${mgr?`<td class="c"><button type="button" class="ss-sheet${step.sheet?' on':''}" title="${step.sheet?'On the task sheet. Click to take it off':'Put this on the task sheet'}" onclick="event.stopPropagation();window._stepSheet('${r.id}','${nJs}')"><i class="ti ti-printer"></i></button></td>`:''}
-  </tr>`;
+  </tr>${noteRow}`;
 }
+// A short typed note for one task, printed in its Notes box. Saved on the step, so it
+// goes out with that one order (saveDB writes only orders that changed).
+window._stepSheetNote=(id,name,val)=>{
+  if(userRole==='operator') return;
+  const r=orders.find(o=>o.id===id); if(!r) return;
+  const step=ensureSchedule(r).steps.find(s=>s.name===name); if(!step) return;
+  const t=String(val||'').trim().slice(0,160);
+  if(t===String(step.sheetNote||'')) return;
+  if(t) step.sheetNote=t; else delete step.sheetNote;
+  saveDB();
+};
 function renderQueuePeople(){
   const wrap=document.getElementById('qp-wrap'); if(!wrap) return;
   const mgr=userRole!=='operator';
@@ -10659,7 +10685,7 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
         <td>${esc2(shortProc(s.name))}${it.ext?'<small>send out</small>':''}</td>
         <td class="c q">${esc2(r.qty||'—')}</td>
         <td class="c q">${s.qtyDone?`<small>so far ${esc2(s.qtyDone)}</small>`:''}</td>
-        <td></td></tr>`; }).join('');
+        <td class="tn">${esc2(s.sheetNote||'')}</td></tr>`; }).join('');
     pages.push(`<section class="sheet">
       <div class="hd"><div class="wm"><img src="${tsLogo}" alt="Bert's Sheet Metal Products Inc." onerror="this.outerHTML='BERT\'S<small>SHEET METAL PRODUCTS INC.</small>'"></div>
         <div class="ttl"><div class="t1">${pkg?'Work package':'Task sheet'}</div><div class="t2">${esc2(dateLong)}</div></div></div>
@@ -10692,6 +10718,7 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
     td.pic{padding:3px;text-align:center;vertical-align:middle}td.pic img{display:block;margin:0 auto;max-width:100%;max-height:0.74in;object-fit:contain}
     td small{display:block;font-size:10px;color:#555;font-weight:400}
     .c{text-align:center}.n{font-weight:800;color:#6a1f2e}.job{font-weight:700}.q{font-size:15px;font-weight:700}
+    td.tn{font-size:12px;font-weight:600;line-height:1.25}
     tr{page-break-inside:avoid}
     .iss{border:1px solid #222;height:1.15in;margin-top:12px;padding:6px 8px}.iss span{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555}
     .ft{font-size:10.5px;color:#555;margin-top:8px}
