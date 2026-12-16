@@ -2139,8 +2139,8 @@ function renderResInv(){
       <label style="display:block;font-size:11px;font-weight:700;color:var(--text2);margin-bottom:4px">Invoice PDF</label>
       <div class="ri-drop" id="ri-drop" onclick="_riPick()" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="_riDrop(event)"></div>
       <div class="pr-top" style="margin-top:12px">
-        <div><label>Invoice #</label><input id="ri-inv" style="width:120px" value="${esc(f.inv)}" placeholder="6563" oninput="_riSet('inv',this.value)"></div>
-        <div><label>PO #</label><input id="ri-po" style="width:150px" value="${esc(f.po)}" placeholder="67005054" oninput="_riSet('po',this.value)"></div>
+        <div><label>Invoice #</label><input id="ri-inv" style="width:120px" value="${esc(f.inv)}" oninput="_riSet('inv',this.value)"></div>
+        <div><label>PO #</label><input id="ri-po" style="width:150px" value="${esc(f.po)}" oninput="_riSet('po',this.value)"></div>
         <div><label>Send from</label><select onchange="_riSet('from',this.value)">${boxes.map(a=>`<option value="${esc(a)}"${a===f.from?' selected':''}>${esc(a)}</option>`).join('')}</select></div>
       </div>
       <div class="pr-top" style="margin-bottom:0">
