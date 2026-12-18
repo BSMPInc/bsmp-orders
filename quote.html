@@ -3468,7 +3468,7 @@ function addOut(desc='',qty='',cost='',breaks=null){
   }
   wrap.innerHTML=`
     <div style="display:grid;grid-template-columns:1fr 80px 90px 30px 28px;gap:8px;align-items:center">
-      <input type="text" id="out-desc-${id}" placeholder="description" value="${desc}" onchange="calculate()">
+      <input type="text" id="out-desc-${id}" placeholder="description (vendor in parentheses)" title="Anything in parentheses stays off the customer's quote, so put the vendor there: Yellow chem film (Pacific Plating)" value="${desc}" onchange="calculate()">
       <input type="number" id="out-qty-${id}" placeholder="qty/part" value="${qty}" min="0" step="0.001" onchange="calculate()">
       <input type="number" id="out-cost-${id}" placeholder="$/piece" value="${cost}" min="0" step="0.01" onchange="calculate()">
       <button type="button" class="obr-btn" id="outbr-btn-${id}" onclick="toggleOutBreaks(${id})" title="Their price breaks — the price per piece at each of their quantity tiers">$$</button>
@@ -10100,6 +10100,12 @@ function clearHistoryFilters(){
 // Only lowercase letters that start a word are raised; existing capitals ("MIL-C-5541", "Type II",
 // "PEM") and numbers are left alone. A word starts after a space, "(", "/", "-" or a double quote
 // (not after an apostrophe, so "owner's" stays "Owner's").
+// Outside-process descriptions carry the vendor in parentheses for the shop,
+// e.g. "Yellow chem film (Pacific Plating)". The customer's copy drops whatever
+// is in parentheses, so vendor names never print.
+function custOutDesc(s){
+  return String(s||'').replace(/\s*\([^()]*\)/g,'').replace(/\s{2,}/g,' ').replace(/^[\s,;:\-]+|[\s,;:\-]+$/g,'');
+}
 function titleCaseLine(s){
   return String(s||'').replace(/(^|[\s(\/\-"])([a-z])/g, (m, p, c) => p + c.toUpperCase());
 }
@@ -10122,7 +10128,7 @@ function buildCombinedQuote(){
     if(q.material && q.material!=='—') descLines.push(q.material + ', Complete Part');
     // Pull outsource descriptions saved on the quote
     if(q.outLines && q.outLines.length){
-      q.outLines.forEach(l=>{ const t=(l.desc||'').trim(); if(t && !descLines.some(x=>x.toLowerCase()===t.toLowerCase())) descLines.push(t); });
+      q.outLines.forEach(l=>{ const t=custOutDesc(l.desc); if(t && !descLines.some(x=>x.toLowerCase()===t.toLowerCase())) descLines.push(t); });
     }
     const rate = q.pricePerPart || 0;
     const qty = q.qty || 0;
@@ -10380,7 +10386,7 @@ function printCustomerQuote(sourceId){
   // on the customer quote. Skip any that merely duplicate the finish line.
   if(d.outLines && d.outLines.length){
     d.outLines.forEach(l => {
-      const t = (l.desc||"").trim();
+      const t = custOutDesc(l.desc);
       if(t && t.toLowerCase() !== (finish||"").toLowerCase() && !descLines.some(x => x.toLowerCase() === t.toLowerCase())){
         descLines.push(t);
       }
@@ -10592,7 +10598,7 @@ function printQtyBreaks(){
   if(material) descLines.push(material + ", Complete Part");
   if(finish) descLines.push(finish);
   if(window._calc && window._calc.outLines){
-    window._calc.outLines.forEach(l=>{ const t=(l.desc||"").trim(); if(t && t.toLowerCase()!==(finish||"").toLowerCase() && !descLines.some(x=>x.toLowerCase()===t.toLowerCase())) descLines.push(t); });
+    window._calc.outLines.forEach(l=>{ const t=custOutDesc(l.desc); if(t && t.toLowerCase()!==(finish||"").toLowerCase() && !descLines.some(x=>x.toLowerCase()===t.toLowerCase())) descLines.push(t); });
   }
 
   // Build break rows from current results
