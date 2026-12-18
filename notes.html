@@ -252,6 +252,43 @@ label.fl{display:block;font-size:11px;font-weight:700;letter-spacing:.02em;text-
 .fv-pdfcard i{font-size:54px;color:var(--red)}
 @media(max-width:760px){ .fv-scroll{padding:14px 16px 40px} }
 
+/* ===== Document scan (full-screen, dark like a camera) ===== */
+.sc{position:fixed;inset:0;z-index:9500;background:#1c1e22;color:#fff;display:flex;flex-direction:column;overscroll-behavior:contain;-webkit-user-select:none;user-select:none}
+.sc[hidden]{display:none}
+.sc-top{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;flex:none}
+.sc-top .ttl{flex:1;text-align:center;font-weight:800;font-size:15px}
+.sc-top .pad{width:78px;flex:none}
+.sc-tray{display:flex;gap:10px;padding:8px 14px 2px;overflow-x:auto;flex:none;scrollbar-width:none}
+.sc-tray:empty{display:none}
+.sc-th{position:relative;flex:none;width:44px;height:57px;background:#fff;border:1px solid #5a5f69}
+.sc-th img{width:100%;height:100%;object-fit:cover;display:block}
+.sc-th .n{position:absolute;left:0;bottom:0;background:rgba(0,0,0,.7);color:#fff;font-size:10px;font-weight:700;padding:0 4px}
+.sc-th button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:none;background:var(--spark);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.sc-th button i{font-size:13px}
+.sc-stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.sc-stage.adj{touch-action:none;cursor:crosshair}
+.sc-wrap{position:relative;flex:none}
+.sc-wrap canvas{display:block;width:100%;height:100%}
+.sc-wrap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.sc-loupe{position:absolute;top:10px;left:10px;width:124px;height:124px;border-radius:50%;border:3px solid var(--accent);box-shadow:0 6px 22px rgba(0,0,0,.6);display:none;pointer-events:none;background:#000}
+.sc-prev{max-width:calc(100% - 28px);max-height:calc(100% - 16px);background:#fff;box-shadow:0 6px 30px rgba(0,0,0,.55)}
+.sc-start{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:20px;color:#c9ccd2;font-size:14px;max-width:420px}
+.sc-start i{font-size:56px;color:var(--accent)}
+.sc-start b{color:#fff;font-size:17px}
+.sc-hint{font-size:12.5px;color:#c9ccd2;text-align:center;padding:4px 14px;min-height:24px;flex:none}
+.sc-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:6px 12px calc(12px + env(safe-area-inset-bottom));flex:none}
+.sc-btn{height:44px;padding:0 15px;border:1px solid #4a4e57;background:#2a2d33;color:#fff;font-weight:700;border-radius:10px;display:inline-flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap}
+.sc-btn i{font-size:19px}
+.sc-btn:hover{border-color:var(--accent)}
+.sc-btn.primary{background:var(--accent);border-color:var(--accent-2);color:var(--on-accent)}
+.sc-btn.sm{height:36px;padding:0 12px;font-size:13px}
+.sc-btn:disabled{opacity:.45;cursor:default}
+.sc-seg{display:flex;background:#2a2d33;border:1px solid #4a4e57;border-radius:10px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+.sc-seg button{flex:none}
+.sc-seg button{height:42px;padding:0 12px;border:none;background:none;color:#d6d9de;font-weight:700;cursor:pointer;white-space:nowrap}
+.sc-seg button+button{border-left:1px solid #4a4e57}
+.sc-seg button.on{background:var(--accent);color:var(--on-accent)}
+
 .nt-toast{position:fixed;left:50%;bottom:calc(var(--dock-h) + 18px);transform:translateX(-50%) translateY(8px);background:var(--accent);color:var(--on-accent);padding:11px 18px;font-weight:700;font-size:13px;z-index:9600;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;align-items:center;gap:8px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:88vw}
 .nt-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .nt-toast.err{background:var(--spark);color:#fff}
@@ -520,6 +557,7 @@ function buildEditor(){
       <button class="eb" id="eb-strike" title="Strikethrough (Ctrl+Shift+X)" ${keep}onclick="ntFmt('strikeThrough')"><i class="ti ti-strikethrough"></i></button>
       <button class="eb hlbtn" id="eb-hl" title="Highlight (Ctrl+Shift+H)" ${keep}onclick="ntHl()"><i class="ti ti-highlight"></i><span class="hl-bar" style="background:${hlColor()}"></span></button>
       <label class="eb" title="Add a photo" ${keep}><i class="ti ti-photo"></i><input type="file" accept="image/*" multiple hidden onchange="ntPhotos(this)"></label>
+      <button class="eb" id="eb-scan" title="Scan a paper document" ${keep}onclick="ntScan()"><i class="ti ti-scan"></i></button>
       <span class="sp"></span>
       <button class="eb" id="eb-undo" title="Undo (Ctrl+Z)" disabled ${keep}onclick="ntUndo()"><i class="ti ti-arrow-back-up"></i></button>
       <button class="eb" id="eb-redo" title="Redo (Ctrl+Y)" disabled ${keep}onclick="ntRedo()"><i class="ti ti-arrow-forward-up"></i></button>
@@ -779,6 +817,466 @@ async function addPhotos(files){
       ntQueueSave();
     }catch(e){ ntSaveStatus('err'); ntToast('Photo did not upload: '+((e&&e.message)||e),'err'); }
   }
+}
+
+/* ---------- document scan ----------
+   Photo of a paper page -> flat, clean page, like the iOS Notes scanner. All in the browser (canvas):
+   scDetect finds the page's four corners on a small copy, the user can drag them, scWarp flattens the
+   page (perspective), scEnhance evens the lighting / whitens the paper / sharpens. Each finished page
+   is a JPEG that is saved exactly like a photo: Storage notes/<uid>/photos/, <img> in the note body. */
+const SC={step:'',src:null,srcData:null,quad:null,found:false,warp:null,mode:'color',pages:[],queue:[],drag:null,ds:1,busy:false,keeping:null};
+const SC_MODES=[['color','Color'],['gray','Grayscale'],['bw','Black & white'],['photo','Photo']];
+const scTouch=()=>window.matchMedia('(pointer:coarse)').matches;
+function scEl(){
+  let el=$('nt-scan'); if(el) return el;
+  el=document.createElement('div'); el.id='nt-scan'; el.className='sc'; el.hidden=true;
+  el.innerHTML=`<div class="sc-top"><button class="sc-btn sm" onclick="ntScanClose()">Cancel</button><div class="ttl" id="sc-ttl">Scan document</div><span class="pad"></span></div>
+    <div class="sc-tray" id="sc-tray"></div>
+    <div class="sc-stage" id="sc-stage"></div>
+    <div class="sc-hint" id="sc-hint"></div>
+    <div class="sc-bar" id="sc-bar"></div>
+    <input type="file" id="sc-cam" accept="image/*" capture="environment" hidden onchange="ntScanPick(this)">
+    <input type="file" id="sc-pick" accept="image/*" multiple hidden onchange="ntScanPick(this)">`;
+  document.body.appendChild(el);
+  const st=el.querySelector('#sc-stage');
+  st.addEventListener('pointerdown',scDown); st.addEventListener('pointermove',scMove);
+  st.addEventListener('pointerup',scUp); st.addEventListener('pointercancel',scUp);
+  el.addEventListener('dragover',e=>e.preventDefault());
+  el.addEventListener('drop',e=>{ e.preventDefault(); scAddFiles([...(e.dataTransfer&&e.dataTransfer.files||[])]); });
+  window.addEventListener('resize',scFit);
+  return el;
+}
+window.ntScan=()=>{
+  if(!editing) return;
+  const b=$('nt-body'); if(b) b.blur();                 // drop the phone keyboard; _lastRange keeps the caret
+  try{ const m=localStorage.getItem('nt-scan-mode'); if(SC_MODES.some(x=>x[0]===m)) SC.mode=m; }catch(e){}
+  scEl().hidden=false;
+  scStart();
+  if(scTouch()) $('sc-cam').click();                    // phone / iPad: straight to the camera
+};
+function scReset(){ SC.pages.forEach(p=>URL.revokeObjectURL(p.url)); Object.assign(SC,{step:'',src:null,srcData:null,quad:null,found:false,warp:null,pages:[],queue:[],drag:null,busy:false,keeping:null}); }
+window.ntScanClose=(force)=>{
+  if(SC.busy && force!==true) return;
+  if(force!==true && (SC.pages.length||SC.src) && !confirm('Discard this scan?')) return;
+  scReset(); const el=$('nt-scan'); if(el){ el.hidden=true; $('sc-stage').innerHTML=''; $('sc-tray').innerHTML=''; }
+};
+function scTitle(){ const t=$('sc-ttl'); if(t) t.textContent=SC.step==='start'&&!SC.pages.length?'Scan document':'Scan document · page '+(SC.pages.length+1); }
+function scHint(t){ const h=$('sc-hint'); if(h) h.textContent=t||''; }
+function scTray(){
+  $('sc-tray').innerHTML=SC.pages.map((p,i)=>`<div class="sc-th"><img src="${p.url}" alt=""><span class="n">${i+1}</span><button title="Remove page ${i+1}" onclick="ntScanDrop(${i})"><i class="ti ti-x"></i></button></div>`).join('');
+}
+window.ntScanDrop=(i)=>{ if(SC.busy) return; const p=SC.pages.splice(i,1)[0]; if(p) URL.revokeObjectURL(p.url); scTray(); scTitle(); scBar(); };
+const scSaveLbl=n=>n>1?'Save '+n+' pages':'Save to note';
+function scBar(){
+  const bar=$('sc-bar'); if(!bar) return;
+  const n=SC.pages.length;
+  if(SC.step==='start'){
+    bar.innerHTML=(scTouch()?`<button class="sc-btn${n?'':' primary'}" onclick="$('sc-cam').click()"><i class="ti ti-camera"></i> Take photo</button>`:'')
+      +`<button class="sc-btn${n||scTouch()?'':' primary'}" onclick="$('sc-pick').click()"><i class="ti ti-photo"></i> Choose photo</button>`
+      +(n?`<button class="sc-btn primary" onclick="ntScanSave()"><i class="ti ti-check"></i> ${scSaveLbl(n)}</button>`:'');
+  } else if(SC.step==='adjust'){
+    bar.innerHTML=`<button class="sc-btn" onclick="ntScanRetake()"><i class="ti ti-arrow-back-up"></i> Retake</button>
+      <button class="sc-btn" onclick="ntScanAuto()"><i class="ti ti-border-corners"></i> Auto-find</button>
+      <button class="sc-btn primary" onclick="ntScanFlatten()">Flatten <i class="ti ti-arrow-right"></i></button>`;
+  } else if(SC.step==='preview'){
+    bar.innerHTML=`<div class="sc-seg">${SC_MODES.map(([k,l])=>`<button class="${SC.mode===k?'on':''}" onclick="ntScanMode('${k}')">${l}</button>`).join('')}</div>
+      <button class="sc-btn" title="Turn the page" onclick="ntScanRotate()"><i class="ti ti-rotate-clockwise"></i></button>
+      <button class="sc-btn" onclick="ntScanCorners()"><i class="ti ti-border-corners"></i> Corners</button>`
+      +(SC.queue.length?`<button class="sc-btn primary" onclick="ntScanAdd()">Next photo (${SC.queue.length} left) <i class="ti ti-arrow-right"></i></button>`
+        :`<button class="sc-btn" onclick="ntScanAdd()"><i class="ti ti-plus"></i> Add page</button>
+          <button class="sc-btn primary" onclick="ntScanSave()"><i class="ti ti-check"></i> ${scSaveLbl(n+1)}</button>`);
+  } else bar.innerHTML='';
+}
+function scStart(){
+  SC.step='start'; SC.src=null; SC.srcData=null; SC.warp=null;
+  const st=$('sc-stage'); st.className='sc-stage';
+  st.innerHTML=`<div class="sc-start"><i class="ti ti-scan"></i><b>${SC.pages.length?'Add another page, or save.':'Scan a paper document'}</b><div>Lay the page flat on a darker surface and get all four corners in the picture. The app straightens and cleans it up.</div></div>`;
+  scHint(''); scTitle(); scBar();
+}
+window.ntScanPick=(inp)=>{ const fs=[...inp.files]; inp.value=''; scAddFiles(fs); };
+async function scAddFiles(files){
+  files=files.filter(f=>/^image\//.test(f.type||'')||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name||''));
+  if(!files.length) return;
+  SC.queue.push(...files);
+  if(SC.keeping) await SC.keeping;
+  if(SC.step==='start') scNext(); else scBar();
+}
+async function scNext(){
+  const f=SC.queue.shift(); if(!f){ scStart(); return; }
+  scHint('Opening the photo…');
+  try{
+    SC.src=await scLoad(f); SC.srcData=null; SC.warp=null;
+    const q=scDetect(SC.src);
+    SC.found=!!q; SC.quad=q||scDefaultQuad();
+    scAdjust();
+  }catch(e){ ntToast((e&&e.message)||'Could not open that photo.','err'); if(SC.queue.length) scNext(); else scStart(); }
+}
+async function scLoad(file){
+  const url=URL.createObjectURL(file);
+  try{
+    // an <img> honours the phone's EXIF rotation when drawn
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('This browser cannot open that photo.')); i.src=url; });
+    const k=Math.min(1,2600/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(img.naturalWidth*k)); c.height=Math.max(1,Math.round(img.naturalHeight*k));
+    c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0,c.width,c.height);
+    return c;
+  } finally{ URL.revokeObjectURL(url); }
+}
+function scDefaultQuad(){ const w=SC.src.width,h=SC.src.height,m=Math.round(Math.min(w,h)*.07); return [{x:m,y:m},{x:w-m,y:m},{x:w-m,y:h-m},{x:m,y:h-m}]; }
+
+/* --- step 2: corners --- */
+function scAdjust(){
+  SC.step='adjust';
+  const st=$('sc-stage'); st.className='sc-stage adj';
+  st.innerHTML=`<div class="sc-wrap" id="sc-wrap"><canvas id="sc-cv"></canvas><svg id="sc-svg"><polygon id="sc-poly" fill="rgba(247,215,116,.16)" stroke="#f7d774" stroke-width="2.5" stroke-linejoin="round"/>${[0,1,2,3].map(i=>`<circle id="sc-h${i}" r="11" fill="#fff" stroke="#f7d774" stroke-width="4"/>`).join('')}</svg></div><canvas class="sc-loupe" id="sc-loupe" width="248" height="248"></canvas>`;
+  scHint(SC.found?'Page found. Drag a corner if it is off, then Flatten.':'Could not find the page edges. Drag the four corners onto the page.');
+  scTitle(); scBar(); scFit();
+}
+function scFit(){
+  if(SC.step!=='adjust'||!SC.src) return;
+  const st=$('sc-stage'), wr=$('sc-wrap'), cv=$('sc-cv'); if(!wr) return;
+  const ds=Math.max(.01,Math.min((st.clientWidth-56)/SC.src.width,(st.clientHeight-48)/SC.src.height));
+  SC.ds=ds; const dw=Math.round(SC.src.width*ds), dh=Math.round(SC.src.height*ds);
+  wr.style.width=dw+'px'; wr.style.height=dh+'px';
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(dw*dpr); cv.height=Math.round(dh*dpr);
+  const g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(SC.src,0,0,cv.width,cv.height);
+  $('sc-svg').setAttribute('viewBox',`0 0 ${dw} ${dh}`);
+  scDraw();
+}
+function scDraw(){
+  const q=SC.quad, ds=SC.ds, poly=$('sc-poly'); if(!poly||!q) return;
+  poly.setAttribute('points',q.map(p=>(p.x*ds).toFixed(1)+','+(p.y*ds).toFixed(1)).join(' '));
+  q.forEach((p,i)=>{ const h=$('sc-h'+i); h.setAttribute('cx',p.x*ds); h.setAttribute('cy',p.y*ds); });
+}
+// a press anywhere near a corner grabs it (the finger does not have to land on the dot)
+function scDown(e){
+  if(SC.step!=='adjust'||!SC.quad||SC.drag) return;
+  const r=$('sc-wrap').getBoundingClientRect(), px=e.clientX-r.left, py=e.clientY-r.top;
+  let bi=-1, bd=1e9; SC.quad.forEach((p,i)=>{ const d=Math.hypot(p.x*SC.ds-px,p.y*SC.ds-py); if(d<bd){ bd=d; bi=i; } });
+  if(bd>60) return;
+  e.preventDefault();
+  SC.drag={i:bi,id:e.pointerId,ox:SC.quad[bi].x*SC.ds-px,oy:SC.quad[bi].y*SC.ds-py};
+  try{ $('sc-stage').setPointerCapture(e.pointerId); }catch(x){}
+  scLoupe(e);
+}
+function scMove(e){
+  const d=SC.drag; if(!d||e.pointerId!==d.id) return;
+  e.preventDefault();
+  const r=$('sc-wrap').getBoundingClientRect();
+  const x=Math.max(0,Math.min(SC.src.width,(e.clientX-r.left+d.ox)/SC.ds)), y=Math.max(0,Math.min(SC.src.height,(e.clientY-r.top+d.oy)/SC.ds));
+  SC.quad[d.i]={x,y}; SC.found=true; scDraw(); scLoupe(e);
+}
+function scUp(e){ const d=SC.drag; if(!d||e.pointerId!==d.id) return; SC.drag=null; const lp=$('sc-loupe'); if(lp) lp.style.display='none'; }
+// magnifier: shows what is under the corner being dragged (a finger hides it)
+function scLoupe(e){
+  const lp=$('sc-loupe'), d=SC.drag; if(!lp||!d) return;
+  const st=$('sc-stage').getBoundingClientRect();
+  const left=(e.clientX-st.left)<st.width/2 && (e.clientY-st.top)<st.height/2;
+  lp.style.left=left?'auto':'10px'; lp.style.right=left?'10px':'auto'; lp.style.display='block';
+  const g=lp.getContext('2d'), S=lp.width, p=SC.quad[d.i], r=S/4/(SC.ds*2.6)*2/2;   // half-width of the source patch (2.6x zoom)
+  g.fillStyle='#000'; g.fillRect(0,0,S,S);
+  g.imageSmoothingQuality='high';
+  const sx=Math.max(0,p.x-r), sy=Math.max(0,p.y-r), ex=Math.min(SC.src.width,p.x+r), ey=Math.min(SC.src.height,p.y+r), k=S/(2*r);
+  if(ex>sx&&ey>sy) g.drawImage(SC.src,sx,sy,ex-sx,ey-sy,(sx-(p.x-r))*k,(sy-(p.y-r))*k,(ex-sx)*k,(ey-sy)*k);
+  g.strokeStyle='#f7d774'; g.lineWidth=3; g.beginPath();
+  [SC.quad[(d.i+3)%4],SC.quad[(d.i+1)%4]].forEach(o=>{ g.moveTo(S/2,S/2); g.lineTo(S/2+(o.x-p.x)*k,S/2+(o.y-p.y)*k); });
+  g.stroke();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(S/2,S/2,5,0,7); g.fill();
+}
+window.ntScanRetake=()=>{ SC.src=null; if(SC.queue.length) scNext(); else scStart(); };
+window.ntScanAuto=()=>{
+  const q=scDetect(SC.src); SC.found=!!q; SC.quad=q||scDefaultQuad(); scDraw();
+  scHint(q?'Page found. Drag a corner if it is off, then Flatten.':'Could not find the page edges. Drag the four corners onto the page.');
+};
+window.ntScanFlatten=()=>{
+  if(!scConvex(SC.quad)){ ntToast('The corners are crossed. Put one on each corner of the page.','err'); return; }
+  scHint('Flattening…');
+  setTimeout(()=>{ try{ SC.warp=scWarp(SC.src,SC.quad); scPreview(); }catch(e){ console.error(e); ntToast('Could not flatten that photo.','err'); scHint(''); } },30);
+};
+function scConvex(q){ let s=0; for(let i=0;i<4;i++){ const a=q[i],b=q[(i+1)%4],c=q[(i+2)%4]; const z=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x); if(Math.abs(z)<1) return false; if(s&&Math.sign(z)!==s) return false; s=Math.sign(z); } return true; }
+
+/* --- step 3: flat page + clean-up --- */
+function scPreview(){
+  SC.step='preview';
+  const st=$('sc-stage'); st.className='sc-stage'; st.innerHTML='<canvas class="sc-prev" id="sc-prev"></canvas>';
+  scHint(''); scTitle(); scBar(); scRender();
+}
+function scRender(){
+  const w=SC.warp, cv=$('sc-prev'); if(!w||!cv) return;
+  cv.width=w.width; cv.height=w.height;
+  const img=w.getContext('2d').getImageData(0,0,w.width,w.height);
+  cv.getContext('2d').putImageData(scEnhance(img,SC.mode),0,0);
+}
+window.ntScanMode=(m)=>{ SC.mode=m; try{ localStorage.setItem('nt-scan-mode',m); }catch(e){} scBar(); scRender(); };
+window.ntScanRotate=()=>{
+  const w=SC.warp; if(!w) return;
+  const c=document.createElement('canvas'); c.width=w.height; c.height=w.width;
+  const g=c.getContext('2d',{willReadFrequently:true}); g.translate(c.width,0); g.rotate(Math.PI/2); g.drawImage(w,0,0);
+  SC.warp=c; scRender();
+};
+window.ntScanCorners=()=>{ if(SC.src) scAdjust(); };
+function scKeep(){
+  const cv=$('sc-prev');
+  SC.keeping=(async()=>{
+    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.88));
+    if(!blob) throw new Error('Could not make the page image.');
+    SC.pages.push({blob,url:URL.createObjectURL(blob)});
+    SC.src=null; SC.srcData=null; SC.warp=null; scTray();
+  })();
+  return SC.keeping.finally(()=>{ SC.keeping=null; });
+}
+window.ntScanAdd=async ()=>{
+  if(SC.busy||SC.step!=='preview') return;
+  // open the camera / picker inside the tap (iOS only allows it there), then put the page away
+  if(!SC.queue.length) $(scTouch()?'sc-cam':'sc-pick').click();
+  try{ await scKeep(); }catch(e){ ntToast((e&&e.message)||String(e),'err'); return; }
+  if(SC.queue.length) scNext(); else scStart();
+};
+window.ntScanSave=async ()=>{
+  if(SC.busy) return;
+  SC.busy=true;
+  try{
+    if(SC.step==='preview') await scKeep();
+    const n=SC.pages.length; if(!n) return;
+    $('sc-bar').innerHTML=''; SC.step='saving';
+    const d=new Date(), stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+    for(let i=0;i<n;i++){
+      const p=SC.pages[i]; if(p.remote) continue;                 // a retry does not upload a page twice
+      scHint('Saving page '+(i+1)+' of '+n+'…');
+      const url=await upload(new File([p.blob],'scan-'+stamp+'-p'+(i+1)+'.jpg',{type:'image/jpeg'}),'photos');
+      if(!url) throw new Error('upload failed');
+      p.remote=url;
+    }
+    const html=SC.pages.map(p=>`<img src="${esc(p.remote)}" alt="Scan"><br>`).join('');
+    SC.busy=false; ntScanClose(true);
+    restoreSel(); undoMark();
+    document.execCommand('insertHTML',false,html);
+    undoMark(); ntQueueSave();
+    ntToast(n>1?n+' pages added to the note.':'Scan added to the note.','ok');
+  }catch(e){
+    console.error('scan save failed',e);
+    ntToast('Scan did not save: '+((e&&e.message)||e),'err');
+    SC.step='start'; scStart(); scHint('Nothing was lost. Tap Save to try again.');
+  }finally{ SC.busy=false; }
+};
+
+/* --- finding the page ---
+   On a ~420 px copy: mark the pixels where the picture changes sharply (edges, measured as a ratio so a
+   dim corner counts the same as a bright one), then "pour" in the table from the photo's border: it
+   spreads through everything smooth, including shadows and uneven light, and stops at the page's edge.
+   What stays dry is the page. Wrap it in its convex hull, pick the largest 4-corner shape inside the
+   hull, then fit a straight line to each side along the sharpest change and cross the lines (so a
+   curled or rounded corner still lands on the true corner). Tried at four edge strengths; the biggest
+   page-like shape wins. null = nothing page-like (page runs off the photo, or no contrast with the
+   table): the user places the corners. */
+function scBlur3(a,w,h){
+  const o=new Uint8Array(a.length);
+  for(let y=0;y<h;y++){ const y0=y>0?y-1:y, y1=y<h-1?y+1:y;
+    for(let x=0;x<w;x++){ const x0=x>0?x-1:x, x1=x<w-1?x+1:x;
+      o[y*w+x]=(a[y0*w+x0]+a[y0*w+x]+a[y0*w+x1]+a[y*w+x0]+a[y*w+x]+a[y*w+x1]+a[y1*w+x0]+a[y1*w+x]+a[y1*w+x1])/9; } }
+  return o;
+}
+// grow (on=1) or shrink (on=0) a 0/1 mask by one pixel
+function scMorph(m,w,h,on){
+  const o=new Uint8Array(m.length);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ let v=on?0:1;
+    for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const xx=x+dx, yy=y+dy, t=(xx<0||yy<0||xx>=w||yy>=h)?0:m[yy*w+xx]; if(on){ if(t) v=1; } else if(!t) v=0; }
+    o[y*w+x]=v; }
+  return o;
+}
+function scBiggest(m,w,h){
+  const n=w*h, lab=new Int32Array(n), st=new Int32Array(n); let best=0,bestA=0,id=0;
+  for(let s=0;s<n;s++){
+    if(!m[s]||lab[s]) continue;
+    id++; let sp=0,a=0; st[sp++]=s; lab[s]=id;
+    while(sp){ const p=st[--sp]; a++; const x=p%w;
+      if(x>0&&m[p-1]&&!lab[p-1]){ lab[p-1]=id; st[sp++]=p-1; }
+      if(x<w-1&&m[p+1]&&!lab[p+1]){ lab[p+1]=id; st[sp++]=p+1; }
+      if(p>=w&&m[p-w]&&!lab[p-w]){ lab[p-w]=id; st[sp++]=p-w; }
+      if(p<n-w&&m[p+w]&&!lab[p+w]){ lab[p+w]=id; st[sp++]=p+w; } }
+    if(a>bestA){ bestA=a; best=id; }
+  }
+  return {lab,id:best,area:bestA};
+}
+function scHull(pts){
+  pts.sort((a,b)=>a.x-b.x||a.y-b.y);
+  const cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x), lo=[], up=[];
+  for(const p of pts){ while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0) lo.pop(); lo.push(p); }
+  for(let i=pts.length-1;i>=0;i--){ const p=pts[i]; while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0) up.pop(); up.push(p); }
+  lo.pop(); up.pop(); return lo.concat(up);
+}
+function scArea(q){ let a=0; for(let i=0;i<q.length;i++){ const p=q[i], n=q[(i+1)%q.length]; a+=p.x*n.y-n.x*p.y; } return Math.abs(a)/2; }
+function scFitLine(pts){
+  const fit=P=>{ let mx=0,my=0; P.forEach(p=>{ mx+=p.x; my+=p.y; }); mx/=P.length; my/=P.length;
+    let sxx=0,sxy=0,syy=0; P.forEach(p=>{ const dx=p.x-mx, dy=p.y-my; sxx+=dx*dx; sxy+=dx*dy; syy+=dy*dy; });
+    const t=.5*Math.atan2(2*sxy,sxx-syy); return {x:mx,y:my,dx:Math.cos(t),dy:Math.sin(t)}; };
+  let L=fit(pts);
+  const res=p=>Math.abs(L.dx*(p.y-L.y)-L.dy*(p.x-L.x));
+  const rs=pts.map(res).sort((a,b)=>a-b), lim=Math.max(1.2,2.5*rs[rs.length>>1]);
+  const keep=pts.filter(p=>res(p)<=lim);
+  if(keep.length>=6&&keep.length<pts.length) L=fit(keep);
+  return L;
+}
+function scCross(a,b){ const d=a.dx*b.dy-a.dy*b.dx; if(Math.abs(d)<1e-6) return null; const t=((b.x-a.x)*b.dy-(b.y-a.y)*b.dx)/d; return {x:a.x+t*a.dx,y:a.y+t*a.dy}; }
+function scQuadFrom(mask,grad,w,h){
+  const n=w*h, c=scBiggest(mask,w,h), lab=c.lab, id=c.id;
+  if(c.area<n*.06) return null;
+  const edge=[];
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const p=y*w+x; if(lab[p]!==id) continue;
+    if(x===0||y===0||x===w-1||y===h-1||lab[p-1]!==id||lab[p+1]!==id||lab[p-w]!==id||lab[p+w]!==id) edge.push({x,y}); }
+  let hull=scHull(edge); if(hull.length<4) return null;
+  const hullA=scArea(hull); if(c.area<hullA*.8) return null;       // not a solid sheet
+  // thin the hull to 20 points, always dropping the one that changes the outline least
+  while(hull.length>20){ let bi=0,ba=1e18; for(let i=0;i<hull.length;i++){ const a=hull[(i+hull.length-1)%hull.length], b=hull[i], d=hull[(i+1)%hull.length];
+      const ar=Math.abs((b.x-a.x)*(d.y-a.y)-(b.y-a.y)*(d.x-a.x)); if(ar<ba){ ba=ar; bi=i; } } hull.splice(bi,1); }
+  let q=null, qa=0; const H=hull.length;
+  for(let i=0;i<H;i++) for(let j=i+1;j<H;j++) for(let k=j+1;k<H;k++) for(let l=k+1;l<H;l++){ const a=scArea([hull[i],hull[j],hull[k],hull[l]]); if(a>qa){ qa=a; q=[hull[i],hull[j],hull[k],hull[l]]; } }
+  if(!q) return null;
+  // a straight line along each side: walk in from outside to the blob, then sit on the sharpest change there
+  const cx=(q[0].x+q[1].x+q[2].x+q[3].x)/4, cy=(q[0].y+q[1].y+q[2].y+q[3].y)/4, R=Math.max(4,Math.max(w,h)*.05);
+  const inside=(x,y)=>{ x=Math.round(x); y=Math.round(y); return x>=0&&y>=0&&x<w&&y<h&&lab[y*w+x]===id; };
+  const gAt=(x,y)=>{ x=Math.round(x); y=Math.round(y); return x>=0&&y>=0&&x<w&&y<h?grad[y*w+x]:0; };
+  const lines=q.map((A,i)=>{ const B=q[(i+1)%4]; let dx=B.x-A.x, dy=B.y-A.y; const len=Math.hypot(dx,dy)||1; dx/=len; dy/=len;
+    let nx=dy, ny=-dx; if(nx*((A.x+B.x)/2-cx)+ny*((A.y+B.y)/2-cy)<0){ nx=-nx; ny=-ny; }
+    const pts=[]; for(let s=0;s<32;s++){ const t=.1+.8*s/31, px=A.x+dx*len*t, py=A.y+dy*len*t;
+      for(let o=R;o>=-R;o-=.5){ if(!inside(px+nx*o,py+ny*o)) continue;
+        let sw=0, so=0; for(let e=o+1;e>=o-5;e-=.5){ const g=gAt(px+nx*e,py+ny*e), wt=g*g; sw+=wt; so+=wt*e; }
+        const oo=sw>0?so/sw:o; pts.push({x:px+nx*oo,y:py+ny*oo}); break; } }
+    return pts.length>=6?scFitLine(pts):{x:A.x,y:A.y,dx,dy}; });
+  const out=q.map((A,i)=>{ const p=scCross(lines[(i+3)%4],lines[i]); return p&&Math.hypot(p.x-A.x,p.y-A.y)<R*2?p:{x:A.x,y:A.y}; });
+  const outA=scArea(out);
+  if(!scConvex(out)||outA<n*.08||outA>n*.985) return null;
+  // the page being scanned covers the middle of the photo: a box off to one side is something else
+  let sg=0; for(let i=0;i<4;i++){ const A=out[i], B=out[(i+1)%4], z=Math.sign((B.x-A.x)*(h/2-A.y)-(B.y-A.y)*(w/2-A.x)); if(sg&&z&&z!==sg) return null; if(z) sg=z; }
+  const fit=hullA/outA; if(fit<.85||fit>1.25) return null;         // the blob is not 4-sided
+  // a pixel and a half inward, so no sliver of table shows at the page edge
+  out.forEach(p=>{ const d=Math.hypot(cx-p.x,cy-p.y)||1; p.x+=(cx-p.x)/d*1.5; p.y+=(cy-p.y)/d*1.5; });
+  return {q:out,area:outA};
+}
+function scOrder(q){
+  const cx=(q[0].x+q[1].x+q[2].x+q[3].x)/4, cy=(q[0].y+q[1].y+q[2].y+q[3].y)/4;
+  const s=q.slice().sort((a,b)=>Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx));   // clockwise on screen
+  let k=0; s.forEach((p,i)=>{ if(p.x+p.y<s[k].x+s[k].y) k=i; });
+  return [0,1,2,3].map(i=>s[(k+i)%4]);                                                    // top-left, top-right, bottom-right, bottom-left
+}
+function scDetect(src){
+  try{
+    const k=Math.min(1,420/Math.max(src.width,src.height));
+    const w=Math.max(16,Math.round(src.width*k)), h=Math.max(16,Math.round(src.height*k)), n=w*h;
+    const c=document.createElement('canvas'); c.width=w; c.height=h;
+    const g=c.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(src,0,0,w,h);
+    const d=g.getImageData(0,0,w,h).data;
+    const LG=new Float32Array(256); for(let v=0;v<256;v++) LG[v]=Math.log(v+12);
+    const grad=new Float32Array(n);
+    for(let ch=0;ch<3;ch++){
+      let a=new Uint8Array(n); for(let i=0;i<n;i++) a[i]=d[i*4+ch];
+      a=scBlur3(a,w,h);
+      for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const p=y*w+x, m=Math.hypot(LG[a[p+1]]-LG[a[p-1]],LG[a[p+w]]-LG[a[p-w]])/2; if(m>grad[p]) grad[p]=m; }
+    }
+    let best=null; const st=new Int32Array(n);
+    for(const th of [.2,.12,.075,.05]){
+      let e=new Uint8Array(n); for(let i=0;i<n;i++) e[i]=grad[i]>th?1:0;
+      e=scMorph(e,w,h,1);                                             // closes pin-hole gaps in the page's outline
+      const wet=new Uint8Array(n); let sp=0;
+      const seed=p=>{ if(!e[p]&&!wet[p]){ wet[p]=1; st[sp++]=p; } };
+      for(let x=0;x<w;x++){ seed(x); seed((h-1)*w+x); } for(let y=0;y<h;y++){ seed(y*w); seed(y*w+w-1); }
+      while(sp){ const p=st[--sp], x=p%w; if(x>0) seed(p-1); if(x<w-1) seed(p+1); if(p>=w) seed(p-w); if(p<n-w) seed(p+w); }
+      let m=new Uint8Array(n); for(let i=0;i<n;i++) m[i]=wet[i]?0:1;
+      for(let i=0;i<3;i++) m=scMorph(m,w,h,0);                        // shrink then grow: stray edge lines (wood grain,
+      for(let i=0;i<3;i++) m=scMorph(m,w,h,1);                        // a cable) hanging off the page drop away
+      const res=scQuadFrom(m,grad,w,h);
+      if(res&&(!best||res.area>best.area*1.03)) best=res;
+    }
+    if(!best) return null;
+    return scOrder(best.q.map(p=>({x:Math.max(0,Math.min(src.width,(p.x+.5)/k)),y:Math.max(0,Math.min(src.height,(p.y+.5)/k))})));
+  }catch(e){ console.warn('scan: page detect failed',e); return null; }
+}
+
+/* --- flattening (perspective) --- */
+function scSolve(A,b){
+  const n=b.length; for(let i=0;i<n;i++) A[i].push(b[i]);
+  for(let c=0;c<n;c++){ let p=c; for(let r=c+1;r<n;r++) if(Math.abs(A[r][c])>Math.abs(A[p][c])) p=r;
+    if(Math.abs(A[p][c])<1e-12) return null; const tmp=A[c]; A[c]=A[p]; A[p]=tmp;
+    for(let r=0;r<n;r++){ if(r===c) continue; const f=A[r][c]/A[c][c]; if(f) for(let k=c;k<=n;k++) A[r][k]-=f*A[c][k]; } }
+  return A.map((row,i)=>row[n]/row[i]);
+}
+// true width/height of the sheet from its four corners in the photo (Zhang & He, "Whiteboard scanning"):
+// a page shot at an angle looks shorter than it is, so side lengths alone give the wrong proportions
+function scAspect(q,sw,sh){
+  const m=q.map(p=>[p.x-sw/2,p.y-sh/2,1]), m1=m[0], m2=m[1], m3=m[3], m4=m[2];
+  const X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], D=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const k2=D(X(m1,m4),m3)/D(X(m2,m4),m3), k3=D(X(m1,m4),m2)/D(X(m3,m4),m2);
+  const n2=m2.map((v,i)=>k2*v-m1[i]), n3=m3.map((v,i)=>k3*v-m1[i]);
+  if(Math.abs(n2[2])<1e-7||Math.abs(n3[2])<1e-7) return 0;            // shot square-on: side lengths are right
+  const f2=-(n2[0]*n3[0]+n2[1]*n3[1])/(n2[2]*n3[2]); if(!(f2>0)) return 0;
+  const r=Math.sqrt(((n2[0]*n2[0]+n2[1]*n2[1])/f2+n2[2]*n2[2])/((n3[0]*n3[0]+n3[1]*n3[1])/f2+n3[2]*n3[2]));
+  return isFinite(r)?r:0;
+}
+function scWarp(src,q){
+  const sw=src.width, sh=src.height, L=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  let W=Math.max(L(q[0],q[1]),L(q[3],q[2])), H=Math.max(L(q[0],q[3]),L(q[1],q[2]));
+  const r0=W/H, r=scAspect(q,sw,sh);
+  if(r>r0*.4&&r<r0*2.5){ if(r<r0) H=W/r; else W=H*r; }       // stretch the squashed direction back out
+  // within 5% of a letter sheet: make it exactly 8.5 x 11
+  const LT=8.5/11, rr=W/H; if(Math.abs(rr/LT-1)<.05) W=H*LT; else if(Math.abs(rr*LT-1)<.05) H=W*LT;
+  const kk=Math.min(1,2000/Math.max(W,H));               // pages come out at most 2000 px on the long side, like photos
+  W=Math.max(8,Math.round(W*kk)); H=Math.max(8,Math.round(H*kk));
+  const d=[[0,0],[W,0],[W,H],[0,H]], A=[], bv=[];
+  for(let i=0;i<4;i++){ const u=d[i][0], v=d[i][1], x=q[i].x, y=q[i].y; A.push([u,v,1,0,0,0,-u*x,-v*x]); bv.push(x); A.push([0,0,0,u,v,1,-u*y,-v*y]); bv.push(y); }
+  const m=scSolve(A,bv); if(!m) throw new Error('bad corners');
+  if(!SC.srcData) SC.srcData=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,sw,sh).data;
+  const s=SC.srcData, out=new ImageData(W,H), o=out.data, xm=sw-1.001, ym=sh-1.001;
+  for(let j=0;j<H;j++){ const v=j+.5; let p=j*W*4;
+    for(let i=0;i<W;i++,p+=4){ const u=i+.5, den=m[6]*u+m[7]*v+1;
+      let x=(m[0]*u+m[1]*v+m[2])/den-.5, y=(m[3]*u+m[4]*v+m[5])/den-.5;
+      x=x<0?0:x>xm?xm:x; y=y<0?0:y>ym?ym:y;
+      const x0=x|0, y0=y|0, fx=x-x0, fy=y-y0, a=(y0*sw+x0)*4, bq=a+sw*4, w00=(1-fx)*(1-fy), w10=fx*(1-fy), w01=(1-fx)*fy, w11=fx*fy;
+      o[p]=s[a]*w00+s[a+4]*w10+s[bq]*w01+s[bq+4]*w11;
+      o[p+1]=s[a+1]*w00+s[a+5]*w10+s[bq+1]*w01+s[bq+5]*w11;
+      o[p+2]=s[a+2]*w00+s[a+6]*w10+s[bq+2]*w01+s[bq+6]*w11;
+      o[p+3]=255; } }
+  const c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d',{willReadFrequently:true}).putImageData(out,0,0);
+  return c;
+}
+
+/* --- clean-up ---
+   Paper brightness is measured block by block (the brightest fifth of each block = bare paper), smoothed
+   into a lighting map, and every pixel is divided by it: shadows and the yellow of indoor light go, the
+   paper comes out white. Then a light sharpen and a contrast curve. 'photo' = flattened only. */
+function scEnhance(img,mode){
+  if(mode==='photo') return img;
+  const W=img.width, H=img.height, s=img.data, bs=Math.max(8,Math.round(Math.max(W,H)/64)), gw=Math.ceil(W/bs), gh=Math.ceil(H/bs);
+  let bg=[new Float32Array(gw*gh),new Float32Array(gw*gh),new Float32Array(gw*gh)];
+  const hist=new Uint32Array(768);
+  for(let by=0;by<gh;by++) for(let bx=0;bx<gw;bx++){
+    hist.fill(0); let cnt=0; const y1=Math.min(H,(by+1)*bs), x1=Math.min(W,(bx+1)*bs);
+    for(let y=by*bs;y<y1;y+=2) for(let x=bx*bs;x<x1;x+=2){ const p=(y*W+x)*4; hist[s[p]]++; hist[256+s[p+1]]++; hist[512+s[p+2]]++; cnt++; }
+    for(let c=0;c<3;c++){ let need=cnt*.2, v=255; while(v>0&&(need-=hist[c*256+v])>0) v--; bg[c][by*gw+bx]=v; }
+  }
+  const grid=(a,op)=>{ const o=new Float32Array(a.length); for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){ let acc=op===1?999:op?0:-1, k=0;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=gw||yy>=gh) continue; const v=a[yy*gw+xx]; if(op===2){ acc+=v; k++; } else if(op===1?v<acc:v>acc) acc=v; }
+      o[y*gw+x]=op===2?acc/k:acc; } return o; };
+  // max then min (fills in blocks that are all ink / a solid logo without moving a shadow's edge), then smooth
+  bg=bg.map(a=>grid(grid(grid(a,0),1),2));
+  const ch=mode==='color'?3:1, N=new Uint8ClampedArray(W*H*ch);
+  const gx0=new Int32Array(W), gfx=new Float32Array(W);
+  for(let x=0;x<W;x++){ let g=(x+.5)/bs-.5; g=g<0?0:g>gw-1?gw-1:g; const i=Math.min(gw-2,g|0); gx0[x]=Math.max(0,i); gfx[x]=gw>1?g-Math.max(0,i):0; }
+  const row=[new Float32Array(gw),new Float32Array(gw),new Float32Array(gw)];
+  for(let y=0;y<H;y++){
+    let g=(y+.5)/bs-.5; g=g<0?0:g>gh-1?gh-1:g; const i0=Math.max(0,Math.min(gh-2,g|0)), fy=gh>1?g-i0:0, i1=Math.min(gh-1,i0+1);
+    for(let c=0;c<3;c++){ const a=bg[c], rw=row[c]; for(let x=0;x<gw;x++) rw[x]=a[i0*gw+x]*(1-fy)+a[i1*gw+x]*fy; }
+    for(let x=0;x<W;x++){ const p=(y*W+x)*4, j=gx0[x], f=gfx[x], j1=Math.min(gw-1,j+1);
+      const r=s[p]*255/Math.max(60,row[0][j]*(1-f)+row[0][j1]*f), gg=s[p+1]*255/Math.max(60,row[1][j]*(1-f)+row[1][j1]*f), b=s[p+2]*255/Math.max(60,row[2][j]*(1-f)+row[2][j1]*f);
+      if(ch===3){ const q=(y*W+x)*3; N[q]=r; N[q+1]=gg; N[q+2]=b; } else N[y*W+x]=Math.min(255,r)*.299+Math.min(255,gg)*.587+Math.min(255,b)*.114; }
+  }
+  const lut=new Uint8ClampedArray(256), lo=mode==='bw'?135:mode==='gray'?25:18, hi=mode==='bw'?205:mode==='gray'?222:225, gam=mode==='bw'?1:mode==='gray'?1.2:1.1;
+  for(let v=0;v<256;v++){ let t=(v-lo)/(hi-lo); t=t<0?0:t>1?1:t; if(mode==='bw') t=t*t*(3-2*t); lut[v]=Math.pow(t,gam)*255; }
+  const out=new ImageData(W,H), o=out.data, a=.5, rs=W*ch;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const q=(y*W+x)*ch, p=(y*W+x)*4, inner=x>0&&y>0&&x<W-1&&y<H-1;
+    for(let c=0;c<ch;c++){ let v=N[q+c]; if(inner){ v=v+a*(4*v-N[q+c-ch]-N[q+c+ch]-N[q+c-rs]-N[q+c+rs]); v=v<0?0:v>255?255:v; } o[p+c]=lut[v|0]; }
+    if(ch===1){ o[p+1]=o[p]; o[p+2]=o[p]; } o[p+3]=255; }
+  return out;
 }
 
 /* ---------- pin / delete ---------- */

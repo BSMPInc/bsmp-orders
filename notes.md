@@ -2,7 +2,7 @@
 
 > Read this together with the root `CLAUDE.md`. Deep-dive for the Notes app only.
 > App accent: **warm yellow** `--accent:#f7d774` (2026-10-06, was indigo) — yellow is a FILL with dark text
-> (`--on-accent`); text/borders on white use `--accent-ink:#8a5d00`. ~750 lines.
+> (`--on-accent`); text/borders on white use `--accent-ink:#8a5d00`. ~1,580 lines.
 
 ## What it does
 
@@ -17,7 +17,7 @@ icons are in the `<head>`).
   On desktop the newest note opens on load.
 - **Everything is in the text:** a note is ONE rich-text page. Its first line is the
   title (a new note starts on a Title line).
-- **Toolbar:** Aa (format strip) · checklist · photo · save status · pin · delete.
+- **Toolbar:** Aa (format strip) · checklist · strikethrough · highlight · photo · **scan** · undo / redo · save status · pin · delete.
 - **Aa strip** (inline under the toolbar, does not cover the text): Title (h1), Heading
   (h2), Subheading (h3), Body (div), Monospaced (pre); B I U S; bulleted / dashed /
   numbered lists; move left/right. Tab / Shift-Tab indent list lines; Ctrl/Cmd+Shift+L
@@ -27,6 +27,12 @@ icons are in the `<head>`).
 - **Photos** upload (shrunk to ≤2000 px JPEG) to Storage and are inserted as `<img>` at the
   caret; pasting an image does the same. Pasted text comes in as plain text.
 - Saves as you type (800 ms debounce, flush on note switch / tab hide).
+- **Scan a document** (2026-12-18, `ntScan` / the `sc*` functions): the scan button opens a
+  full-screen dark scanner. Photo of a paper page (camera on phone/iPad, picked or dropped file on
+  PC) -> the four page corners are found automatically and shown as draggable dots (with a
+  magnifier while dragging) -> **Flatten** squares the page up -> pick **Color / Grayscale /
+  Black & white / Photo**, turn the page if needed -> **Add page** for more pages -> **Save to
+  note**. Each page is saved exactly like a photo (see Data & storage); nothing new in the data.
 
 **Privacy model:** every user sees ONLY their own notes. This app deliberately has
 **no operator/manager split** — privacy comes from the per-uid data path plus the
@@ -63,7 +69,10 @@ matching security rules, not from roles.
     allow delete: if request.auth != null && request.auth.uid == uid;
   }
   ```
-- No reads of `orders` / `customers` any more. No localStorage keys, no AI.
+- **Scanned pages are photos:** a JPEG (long side <= 2000 px) under `notes/<uid>/photos/scan-<date>-<time>-pN.jpg`,
+  inserted in the body as `<img alt="Scan">`. Same Storage rule as photos, no new record shape.
+- No reads of `orders` / `customers` any more. No AI. localStorage: `nt-hl` (last highlight colour),
+  `nt-scan-mode` (last scan colour mode).
 
 > ⚠️ **Security rules (server-side, Firebase console) are what make notes private.**
 > Both must exist or saves fail silently / privacy breaks:
@@ -101,5 +110,24 @@ matching security rules, not from roles.
 - A Title/Heading tap on a list line takes the line out of the list first; a list tap on
   a heading turns it into Body first (headings can't hold lists).
 - Body HTML is lightly sanitized on save (`stripDangerous`); never `esc()` the body.
+- **Scanner internals** (all canvas, no library, no AI):
+  - `scDetect`: on a ~420 px copy, marks sharp changes (gradient of log brightness, so dim areas count
+    the same), floods in from the photo's border through everything smooth, and what stays unflooded is
+    the page; convex hull -> largest 4-corner shape -> a line fitted to each side -> corners. Tried at
+    four edge strengths, biggest page-like shape that covers the middle of the photo wins. Returns
+    `null` (corners start as a plain inset box, hint says to drag them) when the page runs off the
+    photo or has no contrast with the table. A global brightness threshold was tried first and failed
+    under uneven light: do not go back to it.
+  - `scWarp`: perspective warp (8-unknown homography, bilinear). Page proportions come from `scAspect`
+    (Zhang & He whiteboard formula), not the side lengths, so a page shot at a steep angle is not
+    squashed; within 5% of 8.5 x 11 it snaps to exactly letter.
+  - `scEnhance`: per-block paper brightness (80th percentile), max-then-min over the block grid, smooth,
+    divide (removes shadows and colour cast), light sharpen, contrast curve per mode.
+  - Pages wait as JPEG blobs in `SC.pages` until Save; a failed upload keeps them and Save can be
+    tapped again (pages already uploaded are not sent twice).
+  - `Add page` opens the camera/picker inside the tap on purpose (iOS only allows that from a tap).
+  - Checked 2026-12-18 with generated test photos (7 table colours / angles, corners within ~6 px on a
+    1600 px photo), plus one real signed-in save from the preview (upload, record, image loads back).
+    NOT yet checked: a real phone photo, iPad/iPhone Safari.
 - Deleting a note removes the record but not its photos in Storage (accepted, same as
   the other apps).
