@@ -723,6 +723,10 @@ const I18N = {
     'Rework':'Retrabajo','Scrap':'Desecho','Use as is':'Usar como está','Return to vendor':'Devolver al proveedor','Accept':'Aceptar',
     'Raise NCR':'Abrir no conformidad','Mark dispositioned':'Marcar con disposición','Close NCR':'Cerrar no conformidad','Back':'Atrás',
     'Open':'Abierta','Dispositioned':'Con disposición','Closed':'Cerrada',
+    'Customer return (the customer rejected parts)':'Devolución del cliente (el cliente rechazó partes)','RMA #':'RMA #',
+    'Assigned when you save':'Se asigna al guardar','Customer NCR #':'NCR del cliente #','Customer PO #':'OC del cliente #',
+    'Customer’s NCR (PDF or photo)':'NCR del cliente (PDF o foto)','Give this RMA number to the customer for the return.':'Dé este número de RMA al cliente para la devolución.',
+    'Customer return':'Devolución del cliente','Customer NCR':'NCR del cliente','Uploading the customer’s NCR…':'Subiendo el NCR del cliente…',
     // certs
     'Mill & material certifications, linkable to the orders that used them.':'Certificados de molino y material, vinculables a las órdenes que los usaron.',
     'Add cert':'Agregar certificado','Heat / Lot':'Colada / lote','Supplier':'Proveedor','Cert #':'N.º de cert.','Other cert / lot #s':'Otros N.º de cert. / lote','Linked orders':'Órdenes vinculadas',
@@ -8210,8 +8214,8 @@ function viewNcr(){
   const list=vals(NCRS).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   if(editId && (editId==='__new_ncr__' || NCRS[editId])) return ncrDetail(NCRS[editId]||null);
   const rows=list.map(n=>`<tr class="click" onclick="window.qcOpenNcr('${n.id}')">
-    <td><b>${esc(n.partNum||'—')}</b><div class="muted" style="font-size:12px">${esc(n.customer||'')} ${n.job?('· '+t('Job #')+' '+esc(n.job)):''}</div></td>
-    <td style="max-width:280px">${esc((n.description||'').slice(0,90))}</td>
+    <td><b>${esc(n.partNum||'—')}</b><div class="muted" style="font-size:12px">${esc(n.customer||'')} ${n.job?('· '+t('Job #')+' '+esc(n.job)):''}</div>${n.customerReturn?`<div style="margin-top:3px"><span class="badge warn" title="${t('Customer return')}"><i class="ti ti-truck-return"></i> ${esc(n.rmaNo||t('Customer return'))}</span></div>`:''}</td>
+    <td style="max-width:280px">${esc((n.description||'').slice(0,90))}${n.customerReturn&&(n.custNcrNo||n.custPo)?`<div class="muted" style="font-size:12px">${n.custNcrNo?(t('Customer NCR')+' '+esc(n.custNcrNo)):''}${n.custNcrNo&&n.custPo?' · ':''}${n.custPo?('PO '+esc(n.custPo)):''}</div>`:''}</td>
     <td>${esc(n.qtyAffected||'')}</td>
     <td>${ncrBadge(n.status)}</td>
     <td>${esc((n.raisedBy||'').split('@')[0])}<div class="muted" style="font-size:12px">${fmtWhen(n.createdAt)}</div></td>
@@ -8242,6 +8246,7 @@ function ncrDetail(n){
       <div class="field"><label class="fl">${t('Qty affected')}</label><input class="in" id="nc-qty" value="${esc(v('qtyAffected'))}" ${!isNew&&!mgr?'readonly':''}></div>
     </div>
     <div class="field"><label class="fl">${t('Description of nonconformance')}</label><textarea class="in" id="nc-desc" ${!isNew&&!mgr&&st!=='open'?'readonly':''}>${esc(v('description'))}</textarea></div>
+    ${ncrReturnHtml(n,isNew,mgr)}
     ${isNew?'':`
     <div class="field"><label class="fl">${t('Disposition')} ${mgr?'':t('(manager)')}</label>
       <select class="in" id="nc-disp" ${mgr?'':'disabled'}>${DISPOSITIONS.map(d=>`<option value="${esc(d)}" ${v('disposition')===d?'selected':''}>${d===''?'':t(d)}</option>`).join('')}</select></div>
@@ -8256,6 +8261,30 @@ function ncrDetail(n){
     </div>
   </div>`;
 }
+// Customer return: the customer rejected parts and sends them back. Same NCR record plus an RMA number
+// (RMA-<yy>-001, highest this year + 1, given once on the first save), the customer's own NCR # / PO #
+// and their NCR document (Storage qc/ncr/, linked as `custDoc`).
+function ncrNextRma(){
+  const yy=String(new Date().getFullYear()).slice(-2); let max=0;
+  vals(NCRS).forEach(n=>{ const m=String(n.rmaNo||'').match(/^RMA-(\d{2})-(\d+)$/); if(m&&m[1]===yy) max=Math.max(max,parseInt(m[2],10)); });
+  return 'RMA-'+yy+'-'+String(max+1).padStart(3,'0');
+}
+function ncrReturnHtml(n,isNew,mgr){
+  const can=isNew||mgr, on=!!(n&&n.customerReturn), d=n&&n.custDoc;
+  if(!can&&!on) return '';
+  const ro=can?'':'readonly';
+  return `<div class="field"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="nc-return" ${on?'checked':''} ${can?'':'disabled'} onchange="document.getElementById('nc-ret-box').style.display=this.checked?'':'none'"> <b>${t('Customer return (the customer rejected parts)')}</b></label></div>
+    <div id="nc-ret-box" style="display:${on?'':'none'}">
+      <div class="grid2">
+        <div class="field"><label class="fl">${t('RMA #')}</label><input class="in" value="${esc((n&&n.rmaNo)||'')}" placeholder="${t('Assigned when you save')}" readonly>${n&&n.rmaNo?`<div class="hint">${t('Give this RMA number to the customer for the return.')}</div>`:''}</div>
+        <div class="field"><label class="fl">${t('Customer NCR #')}</label><input class="in" id="nc-custncr" value="${esc((n&&n.custNcrNo)||'')}" ${ro}></div>
+        <div class="field"><label class="fl">${t('Customer PO #')}</label><input class="in" id="nc-custpo" value="${esc((n&&n.custPo)||'')}" ${ro}></div>
+        <div class="field"><label class="fl">${t('Customer’s NCR (PDF or photo)')}</label>
+          ${d&&d.url?`<div style="margin-bottom:6px"><a class="btn sm" href="${esc(d.url)}" target="_blank" rel="noopener" style="text-decoration:none"><i class="ti ti-file-text"></i> ${esc(d.name||t('Customer NCR'))}</a></div>`:''}
+          ${can?`<input type="file" class="in" id="nc-custdoc" accept="application/pdf,image/*">`:''}</div>
+      </div>
+    </div>`;
+}
 window.qcSaveNcr=async (action)=>{
   const isNew=editId==='__new_ncr__';
   const prev=isNew?null:NCRS[editId];
@@ -8264,6 +8293,22 @@ window.qcSaveNcr=async (action)=>{
     id, createdAt:(prev&&prev.createdAt)||Date.now(), raisedBy:(prev&&prev.raisedBy)||(QC_USER&&QC_USER.email)||'',
     partNum:gv('nc-part'), customer:gv('nc-customer'), job:gv('nc-job'), qtyAffected:gv('nc-qty'), description:gv('nc-desc')
   });
+  const retEl=$('nc-return');
+  if(retEl && !retEl.disabled){
+    rec.customerReturn=!!retEl.checked;
+    if(rec.customerReturn){
+      rec.custNcrNo=gv('nc-custncr'); rec.custPo=gv('nc-custpo');
+      if(!rec.rmaNo) rec.rmaNo=ncrNextRma();   // kept for good once given, even if the box is later unticked
+      const fEl=$('nc-custdoc'), f=fEl&&fEl.files&&fEl.files[0];
+      if(f){
+        qcToast(t('Uploading the customer’s NCR…'),'ok');
+        let url='';
+        try{ url=await upload(f,'ncr'); }catch(e){ console.warn('customer NCR upload failed', e); qcToast(t('File upload failed:')+' '+f.name+' — '+qcUploadWhy(e,f),'err'); return; }
+        if(!url){ qcToast(t('File upload failed:')+' '+f.name,'err'); return; }
+        rec.custDoc={ name:f.name||'customer NCR', url, type:f.type||'', uploadedAt:Date.now(), uploadedBy:(QC_USER&&QC_USER.email)||'' };
+      }
+    }
+  }
   if(isNew){ rec.status='open'; rec.orderId=gv('nc-order'); rec.disposition=''; rec.correctiveAction=''; }
   else {
     if(isMgr()){ rec.disposition=gv('nc-disp'); rec.correctiveAction=gv('nc-corr'); }
