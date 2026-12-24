@@ -726,7 +726,7 @@ const I18N = {
     'Customer return (the customer rejected parts)':'Devolución del cliente (el cliente rechazó partes)','RMA #':'RMA #',
     'Assigned when you save':'Se asigna al guardar','Customer NCR #':'NCR del cliente #','Customer PO #':'OC del cliente #',
     'Customer’s NCR (PDF or photo)':'NCR del cliente (PDF o foto)','Give this RMA number to the customer for the return.':'Dé este número de RMA al cliente para la devolución.',
-    'Customer return':'Devolución del cliente','Customer NCR':'NCR del cliente','Uploading the customer’s NCR…':'Subiendo el NCR del cliente…',
+    'Customer return':'Devolución del cliente','Print RMA':'Imprimir RMA','Please allow pop-ups to open the RMA sheet.':'Permita las ventanas emergentes para abrir la hoja de RMA.','Customer NCR':'NCR del cliente','Uploading the customer’s NCR…':'Subiendo el NCR del cliente…',
     // certs
     'Mill & material certifications, linkable to the orders that used them.':'Certificados de molino y material, vinculables a las órdenes que los usaron.',
     'Add cert':'Agregar certificado','Heat / Lot':'Colada / lote','Supplier':'Proveedor','Cert #':'N.º de cert.','Other cert / lot #s':'Otros N.º de cert. / lote','Linked orders':'Órdenes vinculadas',
@@ -8229,7 +8229,7 @@ function viewNcr(){
 }
 window.qcNewNcr=()=>{ editId='__new_ncr__'; render(); };
 window.qcOpenNcr=(id)=>{ editId=id; render(); };
-const DISPOSITIONS=['','Rework','Scrap','Use as is','Return to vendor','Accept'];
+const DISPOSITIONS=['','Rework','Replace','Scrap','Use as is','Return to vendor','Accept'];
 function ncrDetail(n){
   const isNew=editId==='__new_ncr__';
   if(isNew) n={};
@@ -8256,7 +8256,8 @@ function ncrDetail(n){
       ${isNew?`<button class="btn primary" onclick="window.qcSaveNcr('create')"><i class="ti ti-device-floppy"></i> ${t('Raise NCR')}</button>`
         :`<button class="btn" onclick="window.qcSaveNcr('save')"><i class="ti ti-device-floppy"></i> ${t('Save')}</button>
           ${mgr&&st==='open'?`<button class="btn primary mgr-only" onclick="window.qcSaveNcr('disposition')">${t('Mark dispositioned')}</button>`:''}
-          ${mgr&&st!=='closed'?`<button class="btn green mgr-only" onclick="window.qcSaveNcr('close')"><i class="ti ti-check"></i> ${t('Close NCR')}</button>`:''}`}
+          ${mgr&&st!=='closed'?`<button class="btn green mgr-only" onclick="window.qcSaveNcr('close')"><i class="ti ti-check"></i> ${t('Close NCR')}</button>`:''}
+          ${n.customerReturn&&n.rmaNo?`<button class="btn" onclick="window.qcRmaPrint('${esc(n.id)}')"><i class="ti ti-printer"></i> ${t('Print RMA')}</button>`:''}`}
       <button class="btn" onclick="editId=null;render()">${t('Back')}</button>
     </div>
   </div>`;
@@ -8285,6 +8286,81 @@ function ncrReturnHtml(n,isNew,mgr){
       </div>
     </div>`;
 }
+// Printable Return Material Authorization for a customer return (always English: it goes to the customer).
+// Shows what was saved, not what is typed in the open form. Same boxed-grid look as the CAR / CoC.
+// No root cause or corrective action on purpose: that belongs on a Corrective Action Report.
+function ncrRmaPrintHtml(n){
+  const logo=(typeof BSMP_PRINT_LOGO!=='undefined'&&BSMP_PRINT_LOGO)||'';
+  const cell=(label,val,span)=>pbCell(label, val||'—', span);
+  const longDate=(v)=>{ const d=new Date(v||Date.now()); return isNaN(d)?'':d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}); };
+  const poLabel=(po)=>po?(/^\s*P\.?O\.?\b/i.test(po)?po:'PO '+po):'';
+  const lbl=(x)=>`<span style="font-size:10px;font-weight:700;letter-spacing:.3px;color:#222">${x}</span>`;
+  const rma=esc(n.rmaNo||'');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc((n.rmaNo||'RMA')+' - '+(n.customer||'')+(n.custNcrNo?' - NCR '+n.custNcrNo:(n.custPo?' - '+poLabel(n.custPo):''))+' - Return Authorization')}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{background:#e5e7eb}
+    .sheet{width:8.5in;min-height:11in;background:#fff;padding:42px 46px 30px;color:#222;font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column}
+    ${PRINT_BOX_CSS}
+    @page{size:letter portrait;margin:.42in 0 .34in}
+    .actions{position:sticky;bottom:12px;text-align:center;padding:8px 0}
+    .actions button{font:700 14px Arial,Helvetica,sans-serif;background:#1e3a5f;color:#fff;border:none;border-radius:6px;padding:10px 26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+    @media screen{.sheet{margin:24px auto;box-shadow:0 2px 16px rgba(0,0,0,0.18)}}
+    @media print{html,body{background:#fff}.sheet{margin:0;box-shadow:none;padding:0 46px;min-height:10.15in}.actions{display:none}}
+  </style></head><body><div class="sheet">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px">
+      <div>
+        <div style="font-size:13px;font-weight:700;color:#000;letter-spacing:.3px">BERT'S SHEET METAL PRODUCTS INC.</div>
+        <div style="font-size:11px;color:#333;margin-top:6px;line-height:1.5">9521 Irondale Ave<br>Chatsworth, CA 91311<br>+1 818 775 0104<br>info@bertsmp.com</div>
+      </div>
+      ${logo?`<img src="${logo}" alt="Bert's Sheet Metal Products Inc." style="width:230px;height:auto;margin-top:2px">`:''}
+    </div>
+
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:10px">
+      <div style="font-size:30px;font-weight:400;color:#3a3a3a">Return Material Authorization</div>
+      <div style="text-align:right;font-size:12px;color:#333;line-height:1.5"><div>${lbl('RMA NO.')} <b style="color:#000">${rma||'—'}</b></div><div>${lbl('DATE')} ${longDate(n.rmaAt||n.createdAt)}</div></div>
+    </div>
+
+    <div class="bx">
+      ${cell('CUSTOMER', esc(n.customer||''), 6)}${cell('CUSTOMER NCR #', esc(n.custNcrNo||''), 3)}${cell('CUSTOMER PO', esc(n.custPo||''), 3)}
+      ${cell('PART NUMBER', esc(n.partNum||''), 6)}${cell('BSMP JOB #', esc(n.job||''), 3)}${cell('QTY AUTHORIZED FOR RETURN', esc(n.qtyAffected||''), 3)}
+    </div>
+
+    ${pbSection('REASON FOR RETURN (AS REPORTED BY THE CUSTOMER)', esc(n.description||''), n.description?0:54)}
+    ${pbSection('ACTION BY BERT\'S SHEET METAL PRODUCTS', esc(n.disposition||''), n.disposition?0:40)}
+
+    <div class="sec"><div class="bar">RETURN INSTRUCTIONS</div><div class="box" style="white-space:normal">
+      <div>1. Write <b>${rma}</b> on the outside of the package and include a copy of this sheet inside.</div>
+      <div>2. Return the parts listed above to:</div>
+      <div style="margin:4px 0 4px 16px;font-weight:700;color:#000">Bert's Sheet Metal Products Inc. &nbsp;·&nbsp; 9521 Irondale Ave &nbsp;·&nbsp; Chatsworth, CA 91311</div>
+      <div>3. This authorization covers only the part number and quantity shown.</div>
+    </div></div>
+
+    <div style="page-break-inside:avoid">
+      <div style="display:flex;gap:40px;margin-top:44px">
+        <div style="flex:1.4;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Bert's Sheet Metal Products — authorized by</div>
+        <div style="flex:1;border-top:1px solid #000;padding-top:6px;font-size:11px;color:#444">Date</div>
+      </div>
+      <div class="bx" style="margin-top:28px">
+        ${pbCell('RECEIVED AT BSMP BY', '&nbsp;', 5)}${pbCell('DATE RECEIVED', '&nbsp;', 4)}${pbCell('QTY RECEIVED', '&nbsp;', 3)}
+      </div>
+    </div>
+
+    <div style="margin-top:auto;padding-top:14px;font-size:10px;color:#666;display:flex;justify-content:space-between">
+      <div>${rma}${n.custNcrNo?' · Customer NCR '+esc(n.custNcrNo):''}</div>
+      <div>Questions: info@bertsmp.com · +1 818 775 0104</div>
+    </div>
+  </div>
+  <div class="actions"><button onclick="window.print()">Print</button></div>
+  <script>setTimeout(function(){window.focus();window.print();},350)<\/script></body></html>`;
+}
+window.qcRmaPrint=(id)=>{
+  const n=NCRS[id]; if(!n||!n.rmaNo) return;
+  const w=window.open('','_blank','width=850,height=1100');
+  if(!w){ alert(t('Please allow pop-ups to open the RMA sheet.')); return; }
+  w.document.write(ncrRmaPrintHtml(n));
+  w.document.close();
+};
 window.qcSaveNcr=async (action)=>{
   const isNew=editId==='__new_ncr__';
   const prev=isNew?null:NCRS[editId];
@@ -8298,7 +8374,7 @@ window.qcSaveNcr=async (action)=>{
     rec.customerReturn=!!retEl.checked;
     if(rec.customerReturn){
       rec.custNcrNo=gv('nc-custncr'); rec.custPo=gv('nc-custpo');
-      if(!rec.rmaNo) rec.rmaNo=ncrNextRma();   // kept for good once given, even if the box is later unticked
+      if(!rec.rmaNo){ rec.rmaNo=ncrNextRma(); rec.rmaAt=Date.now(); }   // kept for good once given, even if the box is later unticked
       const fEl=$('nc-custdoc'), f=fEl&&fEl.files&&fEl.files[0];
       if(f){
         qcToast(t('Uploading the customer’s NCR…'),'ok');
