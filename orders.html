@@ -658,6 +658,23 @@ tr:hover .del-btn{opacity:1}
 .qp-note input:focus{outline:0;border-color:var(--accent)}
 .qp-note input::placeholder{color:var(--text3)}
 .qp-note .ro{color:var(--text);font-weight:600}
+.qp-note input.qp-dayin{flex:none;width:128px;padding:3px 5px;font-size:12px}
+.qp-note input.qp-dayin.none{color:var(--text3)}
+.qp-tb tbody tr.qp-day{cursor:default}.qp-tb tr.qp-day:hover td{background:#efece2}
+.qp-tb tr.qp-day td{background:#efece2;padding:5px 9px;border-top:2px solid var(--border2)}
+.qp-tb tr.qp-day.goal td,.qp-tb tr.qp-day.goal:hover td{background:var(--accent);color:#fff}
+.qp-tb tr.qp-day.none td,.qp-tb tr.qp-day.none:hover td{background:var(--bg)}
+.qp-dayrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.qp-dayrow b{font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.qp-tb tr.qp-day.goal .qp-dayrow b{font-size:14px}
+.qp-dayrow em{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border:1px solid currentColor}
+.qp-tb tr.qp-day.past .qp-dayrow em{color:var(--red);background:#fff}
+.qp-tb tr.qp-day td .qp-dayrow small{display:inline;font-size:11.5px;color:inherit;opacity:.8}
+.qp-dayrow label{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600}
+.qp-dayrow label input{font-family:inherit;font-size:12px;padding:2px 5px;border:1px solid var(--border2);background:#fff;color:var(--text);width:128px}
+.qp-hd em b{color:var(--accent)}
+.emp-day{display:inline-flex;align-items:center;gap:5px;margin-left:8px;font-size:11px;color:var(--text3);vertical-align:middle}
+.emp-day input{font-family:inherit;font-size:12px;padding:2px 5px;border:1px solid var(--border2);background:#fff;color:var(--text)}
 .qp-prog{display:inline-flex;align-items:center;gap:2px}.qp-prog .q-qty{width:58px}
 .qp-out{font-size:12px;color:var(--text2)}
 .qp-ord{display:inline-flex;flex-direction:column;align-items:center;gap:1px}
@@ -6227,7 +6244,7 @@ let _prefillDrawing = null, _prefillDupOf = null;
 function stepsForReorder(steps){
   return normList(steps).map(s=>{
     const c = JSON.parse(JSON.stringify(s));
-    c.done=false; c.doneAt=null; c.qtyDone=null; delete c.laserAt; delete c.laserBy; delete c.sheet;
+    c.done=false; c.doneAt=null; c.qtyDone=null; delete c.laserAt; delete c.laserBy; delete c.sheet; delete c.sheetDay;
     delete c.start; delete c.end; delete c.manual; delete c.conflict;   // dates belong to the old job
     // legacy single-line purchase fields
     if('vendorPO' in c) c.vendorPO=''; if('poAt' in c) c.poAt='';
@@ -10437,7 +10454,7 @@ function empRender(){
         <div class="qb-cust" title="${esc2(r.customer||'')}">${esc2(r.customer||'—')}</div>
         <div class="qb-part">${r.part?`<b>${esc2(r.part)}</b>`:''}${r.part&&r.desc?' · ':''}${esc2(r.desc||'')}</div>
         <div class="qb-meta">${r.job?`<span>Job ${esc2(r.job)}</span>`:''}<span>Qty ${r.qty||'—'}</span><span class="${over?'over':''}">Due ${r.due?fmtDate(r.due):'—'}</span></div>
-        <div><span class="qb-step" style="color:${col}">${procIcon(step.name,14)}${esc2(shortProc(step.name))}</span>${wait?`<span class="emp-wait">${esc2(wait)}</span>`:''}</div>
+        <div><span class="qb-step" style="color:${col}">${procIcon(step.name,14)}${esc2(shortProc(step.name))}</span>${wait?`<span class="emp-wait">${esc2(wait)}</span>`:''}${step.sheet?`<label class="emp-day" title="The day this line is for on the printed sheet"><span>Day</span><input type="date" value="${sheetDayOf(step)}" aria-label="Day this line is for" onchange="window._stepSheetDay('${r.id}','${step.name.replace(/'/g,"\\'")}',this.value)"></label>`:''}</div>
       </div>
       <div class="emp-prog">${prog}</div>
       <label class="emp-tick" data-l="Print" title="Put this job on the printed task sheet"><input type="checkbox" ${step.sheet?'checked':''} onchange="window._empSheet(${i})"></label>
@@ -10463,7 +10480,7 @@ window._empMove=(i,dir)=>empReorder(i, i+dir);
 window._empDrag=(i,e)=>{ _empDragI=i; try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', String(i)); }catch(x){} e.currentTarget.classList.add('drag'); };
 window._empDrop=(i,e)=>{ e.preventDefault(); const from=_empDragI; _empDragI=null; if(from!=null) empReorder(from, i); };
 window._empDragEnd=()=>{ _empDragI=null; document.querySelectorAll('#emp-body .emp-row').forEach(x=>x.classList.remove('drag','over')); };
-window._empSheet=(i)=>{ const it=_empList[i]; if(!it) return; if(it.step.sheet){ delete it.step.sheet; _empDrawSel.delete(it.r.id); } else it.step.sheet=true; saveDB(); empRender(); };
+window._empSheet=(i)=>{ const it=_empList[i]; if(!it) return; if(it.step.sheet){ delete it.step.sheet; delete it.step.sheetDay; _empDrawSel.delete(it.r.id); } else it.step.sheet=true; saveDB(); empRender(); };
 window._empDraw=(i)=>{ const it=_empList[i]; if(!it) return; if(_empDrawSel.has(it.r.id)) _empDrawSel.delete(it.r.id); else _empDrawSel.add(it.r.id); };
 window._empQty=(i,v)=>{ const it=_empList[i]; if(it) window._stepQty(it.r.id, it.step.name, v); };
 window._empDone=(i,e)=>{ const it=_empList[i]; if(it) window._toggleStepDone(it.r.id, it.step.name, e); };
@@ -10494,6 +10511,7 @@ window._qpOpenSheet=(pid)=>{
 };
 let _qpMore=new Set(), _qpLess=new Set();     // sheets whose "also assigned" list was opened / closed by hand
 function qpRowHtml(it, n, mgr, pid, first, last){
+  const day=n?sheetDayOf(it.step):'';
   const {r, step, ext, hold, ready, cur}=it, col=PROCESS_COLORS[step.name]||'#888';
   const nJs=step.name.replace(/'/g,"\\'");
   const over=r.due && new Date(r.due+'T00:00:00')<new Date(new Date().toDateString());
@@ -10504,7 +10522,7 @@ function qpRowHtml(it, n, mgr, pid, first, last){
   // Managers get the box on every sheet row; anyone else sees a note only once one is written.
   const note=String(step.sheetNote||''), cols=mgr?8:7;
   const noteRow = (mgr && (n || note))
-    ? `<tr class="qp-note${n?'':' off'}"><td colspan="${cols}"><label title="Prints in the Notes box of this job on the task sheet"><i class="ti ti-pencil"></i><input type="text" maxlength="160" placeholder="Note to print on the sheet" value="${esc2(note)}" aria-label="Note to print on the sheet" onchange="window._stepSheetNote('${r.id}','${nJs}',this.value)" onkeydown="if(event.key==='Enter')this.blur()"></label></td></tr>`
+    ? `<tr class="qp-note${n?'':' off'}"><td colspan="${cols}"><label title="Prints in the Notes box of this job on the task sheet"><i class="ti ti-pencil"></i><input type="text" maxlength="160" placeholder="Note to print on the sheet" value="${esc2(note)}" aria-label="Note to print on the sheet" onchange="window._stepSheetNote('${r.id}','${nJs}',this.value)" onkeydown="if(event.key==='Enter')this.blur()">${n?`<input type="date" class="qp-dayin${day?'':' none'}" value="${day}" title="The day this line is for" aria-label="Day this line is for" onchange="window._stepSheetDay('${r.id}','${nJs}',this.value)">`:''}</label></td></tr>`
     : (note ? `<tr class="qp-note${n?'':' off'}"><td colspan="${cols}"><label><i class="ti ti-note"></i><span class="ro">${esc2(note)}</span></label></td></tr>` : '');
   return `<tr class="${n?'':'off'}${ready&&!hold?'':' wait'}${noteRow?' has-note':''}" onclick="window._qbOpen('${r.id}')" title="Open the job card with the drawing">
     <td class="c n">${mgr?`<span class="qp-ord"><button type="button" title="Move up" ${first?'disabled':''} onclick="event.stopPropagation();window._qpMove('${pid}','${r.id}','${nJs}',-1)"><i class="ti ti-chevron-up"></i></button><b>${n||''}</b><button type="button" title="Move down" ${last?'disabled':''} onclick="event.stopPropagation();window._qpMove('${pid}','${r.id}','${nJs}',1)"><i class="ti ti-chevron-down"></i></button></span>`:(n||'')}</td>
@@ -10540,21 +10558,25 @@ function renderQueuePeople(){
   const head=`<tr><th class="c" style="width:${mgr?44:34}px">#</th><th style="width:74px">Job</th><th>Part number</th><th style="width:118px">Operation</th><th class="c" style="width:60px">Qty req.</th><th class="c" style="width:122px">Qty done</th><th style="width:104px">Notes</th>${mgr?'<th class="c" style="width:40px" title="On the printed sheet"><i class="ti ti-printer"></i></th>':''}</tr>`;
   const sel=busy.find(x=>x.p.id===_qpOpen) || busy[0];
   const cards=busy.map(({p,items})=>{
-    const active=p===sel.p, n=items.filter(it=>it.step.sheet).length;
+    const active=p===sel.p, onI=items.filter(it=>it.step.sheet), n=onI.length, gd=sheetGoalDay(onI);
     return `<div class="po-mini qp-mini${active?' active':''}" role="button" tabindex="0" aria-pressed="${active}" title="Open ${esc2(p.name)}’s sheet" onclick="window._qpOpenSheet('${p.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window._qpOpenSheet('${p.id}')}">
       <div class="pm-accent" style="background:${sigColor(p)}"></div><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
-      <div class="qp-who"><b>${esc2(p.name)}</b><small>${n} on the sheet · ${items.length} assigned</small></div>
+      <div class="qp-who"><b>${esc2(p.name)}</b><small>${gd?`${onI.filter(it=>sheetDayOf(it.step)===gd).length} for ${esc2(sheetDayLabel(gd,1))} · `:''}${n} on the sheet · ${items.length} assigned</small></div>
     </div>`; }).join('');
   const sheetHtml=({p,items})=>{
-    const on=items.filter(it=>it.step.sheet), off=items.filter(it=>!it.step.sheet);
+    const on=items.filter(it=>it.step.sheet).sort(sheetDayCmp(empCmp)), off=items.filter(it=>!it.step.sheet);
+    const dayOn=on.some(it=>sheetDayOf(it.step)), goal=sheetGoalDay(on), today=tsLocalISO(new Date());
     const open = _qpMore.has(p.id) || (!on.length && !_qpLess.has(p.id));
-    const onRows = on.length ? on.map((it,i)=>qpRowHtml(it,i+1,mgr,p.id,i===0,i===on.length-1)).join('')
+    // With days set, each day gets a heading row; arrows move a line inside its own day.
+    const dayHd=(d,cnt)=>`<tr class="qp-day${d&&d===goal?' goal':''}${d&&d<today?' past':''}${d?'':' none'}"><td colspan="${mgr?8:7}"><span class="qp-dayrow"><b>${esc2(sheetDayLabel(d))}</b>${d===today?'<em>Today</em>':(d&&d<today?'<em>Past</em>':'')}<small>${cnt} task${cnt!==1?'s':''}</small>${mgr?`<label title="${d?'Move this whole day to another day':'Give every line here the same day'}"><span>${d?'Move day':'Set day'}</span><input type="date" value="${d}" aria-label="${d?'Move this whole day to another day':'Set the day for these lines'}" onchange="window._qpDayAll('${p.id}','${d}',this.value)"></label>`:''}</span></td></tr>`;
+    const onRows = on.length ? on.map((it,i)=>{ const d=sheetDayOf(it.step), pd=i?sheetDayOf(on[i-1].step):null, nd=i<on.length-1?sheetDayOf(on[i+1].step):null;
+        return (dayOn && d!==pd ? dayHd(d, on.filter(x=>sheetDayOf(x.step)===d).length) : '')+qpRowHtml(it,i+1,mgr,p.id,i===0||d!==pd,i===on.length-1||d!==nd); }).join('')
       : `<tr class="none"><td colspan="${mgr?8:7}">Nothing is on ${esc2(p.name)}’s sheet yet.${mgr?' Tick the printer on a job below, or on the order card.':''}</td></tr>`;
     const more = off.length ? `<tr class="more" onclick="window._qpToggle('${p.id}',${open?0:1})"><td colspan="${mgr?8:7}"><i class="ti ti-chevron-${open?'down':'right'}"></i> ${off.length} more assigned, not on the sheet</td></tr>`+(open?off.map((it,i)=>qpRowHtml(it,0,mgr,p.id,i===0,i===off.length-1)).join(''):'') : '';
     return `<section class="qp-sheet">
       <div class="qp-hd"><span class="pc-dot lg" style="background:${sigColor(p)}">${personInitials(p.name)}</span>
         <div class="qp-who"><span>Employee</span><b>${esc2(p.name)}</b></div>
-        <em>${on.length} on the sheet · ${items.length} assigned</em>
+        <em>${goal?`<b>${on.filter(it=>sheetDayOf(it.step)===goal).length} for ${esc2(sheetDayLabel(goal,1))}</b> · `:''}${on.length} on the sheet · ${items.length} assigned</em>
         ${mgr?`<button class="btn sm" title="Put the jobs in order, pick drawings to print" onclick="event.stopPropagation();window._empOpen('${p.id}')"><i class="ti ti-arrows-sort"></i> Order</button>
         <button class="btn sm" title="Print this task sheet" onclick="event.stopPropagation();window._qpPrint('${p.id}')"${on.length?'':' disabled'}><i class="ti ti-printer"></i> Print</button>`:''}
       </div>
@@ -10580,9 +10602,9 @@ function renderQueuePeople(){
 window._qpMove=(pid,id,name,dir)=>{
   if(userRole==='operator') return;
   const items=empItems(pid);
-  const list=items.filter(it=>it.step.sheet).concat(items.filter(it=>!it.step.sheet));
+  const list=items.filter(it=>it.step.sheet).sort(sheetDayCmp(empCmp)).concat(items.filter(it=>!it.step.sheet));
   const i=list.findIndex(it=>String(it.r.id)===String(id) && it.step.name===name), j=i+dir;
-  if(i<0 || j<0 || j>=list.length || !!list[i].step.sheet!==!!list[j].step.sheet) return;
+  if(i<0 || j<0 || j>=list.length || !!list[i].step.sheet!==!!list[j].step.sheet || sheetDayOf(list[i].step)!==sheetDayOf(list[j].step)) return;
   [list[i], list[j]]=[list[j], list[i]];
   list.forEach((it,k)=>{ it.step.eseq=k; });
   saveDB(); renderQueuePeople();
@@ -10604,8 +10626,48 @@ window._qpPrint=async(pid)=>{
 window._stepSheet=(id,name)=>{
   const r=orders.find(o=>o.id===id); if(!r) return;
   const step=ensureSchedule(r).steps.find(s=>s.name===name); if(!step) return;
-  if(step.sheet) delete step.sheet; else step.sheet=true;
+  if(step.sheet){ delete step.sheet; delete step.sheetDay; } else step.sheet=true;
   saveDB(); refreshActivePage();
+};
+// ── Work day on a task-sheet line ──────────────────────────────────────────────
+// step.sheetDay (ISO date) says which day a ticked line is meant for, so a sheet that
+// holds several days of work shows and prints grouped by day, the first day on top.
+// Lines with no day sit last under "Not scheduled". Saved on the step, like step.sheet.
+function sheetDayOf(step){ return step.sheet && /^\d{4}-\d{2}-\d{2}$/.test(step.sheetDay||'') ? step.sheetDay : ''; }
+function sheetDayCmp(tie){ return (a,b)=>{ const da=sheetDayOf(a.step)||'9999', db=sheetDayOf(b.step)||'9999'; return da<db?-1:da>db?1:(tie?tie(a,b):0); }; }
+function sheetDayLabel(iso, short){
+  if(!iso) return 'Not scheduled';
+  const d=new Date(iso+'T00:00:00');
+  return d.toLocaleDateString('en-US',{weekday:short?'short':'long'})+' '+(d.getMonth()+1)+'/'+d.getDate();
+}
+// The day a sheet is "for" right now: the first day from today on, else the earliest one.
+function sheetGoalDay(items){
+  const days=[...new Set(items.map(it=>sheetDayOf(it.step)).filter(Boolean))].sort(); if(!days.length) return '';
+  const today=tsLocalISO(new Date());
+  return days.find(d=>d>=today) || days[0];
+}
+window._stepSheetDay=(id,name,val)=>{
+  if(userRole==='operator') return;
+  const r=orders.find(o=>String(o.id)===String(id)); if(!r) return;
+  const step=ensureSchedule(r).steps.find(s=>s.name===name); if(!step || !step.sheet) return;
+  const v=/^\d{4}-\d{2}-\d{2}$/.test(val||'')?val:'';
+  if(v===(step.sheetDay||'')) return;
+  if(v) step.sheetDay=v; else delete step.sheetDay;
+  saveDB(); refreshActivePage();
+  if(_empId) empRender();
+};
+// Move one whole day group of an employee's sheet to another day (from='' = the lines
+// with no day yet). Used when a day's work slips, or to schedule a fresh list in one go.
+window._qpDayAll=(pid,from,val)=>{
+  if(userRole==='operator') return;
+  const v=/^\d{4}-\d{2}-\d{2}$/.test(val||'')?val:'';
+  if(v===from) return;
+  let n=0;
+  empItems(pid).forEach(it=>{ if(!it.step.sheet || sheetDayOf(it.step)!==from) return;
+    if(v) it.step.sheetDay=v; else delete it.step.sheetDay; n++; });
+  if(!n) return;
+  saveDB(); refreshActivePage();
+  if(_empId===pid) empRender();
 };
 function tsItems(which){
   return dispatchItems().filter(it=>!it.hold && (which==='all' || it.step.sheet));
@@ -10678,7 +10740,7 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
   w.document.write('<p style="font-family:sans-serif;padding:24px">Preparing the task sheets…</p>');
   const groups=new Map();
   items.forEach(it=>{ const k=dispGroupKey(it); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(it); });
-  groups.forEach(arr=>arr.sort(sortFn||dispDayCmp));
+  groups.forEach(arr=>arr.sort(sheetDayCmp(sortFn||dispDayCmp)));      // by work day first, when days are set
   const keys=[...groups.keys()].sort((a,b)=>{ if(a==='__none__') return 1; if(b==='__none__') return -1; return (personById(a)?.name||'').localeCompare(personById(b)?.name||''); });
   const dateLong=new Date(dateISO+'T00:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
   const drawCache=new Map();
@@ -10707,8 +10769,10 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
     }
     const pkg=dlist.length>0, dPages=dlist.reduce((n,e)=>n+Math.max(e.imgs.length,1),0);
     const dOf=it=>{ const d=it.r.drawing; return d&&d.url ? dByUrl.get(d.url) : null; };
-    const rows=arr.map((it,i)=>{ const r=it.r, s=it.step;
-      return `<tr><td class="c n">${i+1}</td><td class="job">${esc2(r.job||'—')}</td>
+    const dayOn=arr.some(it=>sheetDayOf(it.step)), day0=sheetDayOf(arr[0].step);
+    const rows=arr.map((it,i)=>{ const r=it.r, s=it.step, d=sheetDayOf(s);
+      const hd = dayOn && (i===0 || d!==sheetDayOf(arr[i-1].step)) ? `<tr class="day${d&&d===day0?' first':''}"><td colspan="8">${esc2(sheetDayLabel(d))}<span>${arr.filter(x=>sheetDayOf(x.step)===d).length} task${arr.filter(x=>sheetDayOf(x.step)===d).length!==1?'s':''}</span></td></tr>` : '';
+      return `${hd}<tr><td class="c n">${i+1}</td><td class="job">${esc2(r.job||'—')}</td>
         <td class="pic">${pics.get(r.id)?`<img src="${esc2(pics.get(r.id))}" alt="">`:''}</td>
         <td><b>${esc2(r.part||'—')}</b><small>${esc2(r.customer||'')}</small>${pkg?(dOf(it)?`<span class="dref">Drawing ${dOf(it).n}</span>`:`<small>No drawing attached</small>`):''}</td>
         <td>${esc2(shortProc(s.name))}${it.ext?'<small>send out</small>':''}</td>
@@ -10748,6 +10812,9 @@ async function tsPrintCore(items, dateISO, wantDraw, w, sortFn){
     td small{display:block;font-size:10px;color:#555;font-weight:400}
     .c{text-align:center}.n{font-weight:800;color:#6a1f2e}.job{font-weight:700}.q{font-size:15px;font-weight:700}
     td.tn{font-size:12px;font-weight:600;line-height:1.25}
+    tr.day td{height:auto;padding:5px 9px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;background:#efece2;color:#111;vertical-align:middle;page-break-after:avoid}
+    tr.day.first td{background:#6a1f2e;color:#fff;font-size:13.5px}
+    tr.day td span{float:right;font-weight:600;letter-spacing:0;text-transform:none}
     tr{page-break-inside:avoid}
     .iss{border:1px solid #222;height:1.15in;margin-top:12px;padding:6px 8px}.iss span{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555}
     .ft{font-size:10.5px;color:#555;margin-top:8px}

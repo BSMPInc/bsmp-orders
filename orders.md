@@ -157,6 +157,33 @@ counts) are the list on the left; clicking one opens that person's sheet in the 
 - `sizeCardPanes()` now sizes every visible `.po-split`, so both pages share it. It skips a
   hidden page, so `showPage('orders')` calls it again. A repaint keeps both panes' scroll.
 
+### Work day on a task-sheet line (added 2026-12-26)
+
+One employee's sheet can hold several days of work (Hector: line 1 Monday, lines 2-5 Tuesday,
+6-7 Wednesday). Each ticked line can now carry the day it is meant for, and the sheet shows
+and prints grouped by day, so the whole backlog stays visible but the first day reads as the goal.
+
+- **Data:** `step.sheetDay` (ISO date) on a step that has `step.sheet`. Saved with the order by
+  `saveDB()` like `step.sheet` / `step.sheetNote`; no new Firebase rule. Removed when the line
+  is unticked (`_stepSheet`, `_empSheet`) or the step is reset. Read it through `sheetDayOf(step)`.
+- **Set one line** (`_stepSheetDay`): date box at the right of the line's note row on Work
+  Queues > By employee, and a "Day" box on ticked rows of the Order pop-up. Managers only.
+- **Set many** (`_qpDayAll(pid, from, to)`): every day heading has a date box. On a dated
+  heading it moves that whole day to another day (work slipped); on "Not scheduled" it gives
+  every undated line the same day. This is the bulk tool; there is no multi-select.
+- **Order:** sheet rows sort by day, then `step.eseq` (`sheetDayCmp(empCmp)`); undated lines
+  last under "Not scheduled". The up/down arrows (`_qpMove`) stay inside one day. A sheet
+  with no days set looks exactly as before (no headings).
+- **Goal day** (`sheetGoalDay`): the first day from today on, else the earliest. Its heading
+  is the accent bar; the card and sheet header read "1 for Mon 12/28 · 8 on the sheet · 26
+  assigned". A day before today is tagged "Past".
+- **Print** (`tsPrintCore`): rows sort by day first for every caller, with a heading row per
+  day (first day dark, later days light). Numbering runs straight through, so the drawing
+  pages' "Task N" still match. The sheet date in the header is unchanged.
+- Test harness: `dev/build_sheet_day_test.py` writes `_daytest.html` (fake data, Firebase
+  stubbed). Checked there at ~880px and 700px: set, clear, move a day, past day, arrows,
+  untick, print layout. Not yet run on live orders. Delete the html when done.
+
 ### Part picture ("axon") on the task sheets (added 2026-12-12)
 
 Each task-sheet row shows the part's isometric view, cut out of the attached drawing PDF.
