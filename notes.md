@@ -33,6 +33,12 @@ icons are in the `<head>`).
   magnifier while dragging) -> **Flatten** squares the page up -> pick **Color / Grayscale /
   Black & white / Photo**, turn the page if needed -> **Add page** for more pages -> **Save to
   note**. Each page is saved exactly like a photo (see Data & storage); nothing new in the data.
+- **Download scans** (2026-12-28, `ntScanDownload`): a **PDF** button appears in the toolbar (after the
+  scan button) only when the open note has scanned pages. One tap puts every scan in the note, in note
+  order, into ONE PDF named after the note's title (`<title>.pdf`, or `Scan <date>.pdf` with no title).
+  PC: normal download. iPhone / iPad: the share sheet (Save to Files, Mail, Messages, Print); if iOS
+  refuses the sheet because the tap is too old, the toast says to tap PDF again (the PDF is kept ready).
+  Plain photos (`alt=""`) are left out.
 
 **Privacy model:** every user sees ONLY their own notes. This app deliberately has
 **no operator/manager split** — privacy comes from the per-uid data path plus the
@@ -129,5 +135,17 @@ matching security rules, not from roles.
   - Checked 2026-12-18 with generated test photos (7 table colours / angles, corners within ~6 px on a
     1600 px photo), plus one real signed-in save from the preview (upload, record, image loads back).
     NOT yet checked: a real phone photo, iPad/iPhone Safari.
+- **Scan PDF internals** (no library): `scanPdfFile` fetches each `<img alt="Scan">` (same `fetch` of the
+  Storage URL as the Files page download, so it needs the same Storage CORS), `jpegInfo` reads size /
+  channels from the JPEG header, `pdfFromJpegs` writes a PDF 1.4 with each JPEG embedded as it is
+  (DCTDecode, no re-compression), one page per scan, long side 11 in, page shape = picture shape. A
+  picture that is not a plain JPEG is redrawn as one first (`toJpeg`). `scanBtn()` shows / hides the
+  button (editor build, every input, undo / redo).
+  Checked 2026-12-28 in the preview, signed out, with generated pages (portrait, landscape, a PNG): the
+  3-page PDF opened in pdf.js with the right page sizes and title; xref offsets and stream lengths
+  verified. Also run on a real 5-page note (the saved JPEGs, served from a local copy): 5 pages, 1.5 MB,
+  rendered correctly. On localhost the button fails with "Failed to fetch": the Storage CORS allows
+  only `https://bsmpinc.github.io`, so the fetch itself can only be checked on the live site.
+  NOT yet checked: the live site, a real file landing in Downloads in Brave, the iPhone / iPad share sheet.
 - Deleting a note removes the record but not its photos in Storage (accepted, same as
   the other apps).

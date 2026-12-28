@@ -158,6 +158,8 @@ label.fl{display:block;font-size:11px;font-weight:700;letter-spacing:.02em;text-
 .eb.aa{font-size:17px;font-weight:600;letter-spacing:-.02em}
 .eb.back{display:none;color:var(--accent-ink);padding-left:2px}
 .eb.del:hover{color:var(--red)}
+.eb.dl{font-size:13px;color:var(--accent-ink)}
+.eb[hidden]{display:none}
 .ed-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .ed-date{text-align:center;font-size:12px;color:var(--text3);padding:14px 0 2px}
 .ed-body{max-width:760px;margin:0 auto;padding:10px 28px 60vh;outline:none;font-size:16px;line-height:1.5;color:var(--text);word-wrap:break-word;min-height:60vh}
@@ -558,6 +560,7 @@ function buildEditor(){
       <button class="eb hlbtn" id="eb-hl" title="Highlight (Ctrl+Shift+H)" ${keep}onclick="ntHl()"><i class="ti ti-highlight"></i><span class="hl-bar" style="background:${hlColor()}"></span></button>
       <label class="eb" title="Add a photo" ${keep}><i class="ti ti-photo"></i><input type="file" accept="image/*" multiple hidden onchange="ntPhotos(this)"></label>
       <button class="eb" id="eb-scan" title="Scan a paper document" ${keep}onclick="ntScan()"><i class="ti ti-scan"></i></button>
+      <button class="eb dl" id="eb-dl" title="Download the scans in this note as one PDF" hidden ${keep}onclick="ntScanDownload()"><i class="ti ti-download"></i>PDF</button>
       <span class="sp"></span>
       <button class="eb" id="eb-undo" title="Undo (Ctrl+Z)" disabled ${keep}onclick="ntUndo()"><i class="ti ti-arrow-back-up"></i></button>
       <button class="eb" id="eb-redo" title="Redo (Ctrl+Y)" disabled ${keep}onclick="ntRedo()"><i class="ti ti-arrow-forward-up"></i></button>
@@ -602,7 +605,8 @@ function buildEditor(){
     </div>`;
   const b=$('nt-body');
   try{ document.execCommand('defaultParagraphSeparator',false,'div'); }catch(e){}
-  b.addEventListener('input',()=>{ ntQueueSave(); clearTimeout(_unT); _unT=setTimeout(undoMark,600); const u=$('eb-undo'), r=$('eb-redo'); if(u) u.disabled=false; if(r) r.disabled=true; });
+  scanBtn();
+  b.addEventListener('input',()=>{ scanBtn(); ntQueueSave(); clearTimeout(_unT); _unT=setTimeout(undoMark,600); const u=$('eb-undo'), r=$('eb-redo'); if(u) u.disabled=false; if(r) r.disabled=true; });
   b.addEventListener('beforeinput',e=>{ if(e.inputType==='historyUndo'||e.inputType==='historyRedo'){ e.preventDefault(); e.inputType==='historyUndo'?ntUndo():ntRedo(); } });
   _undo=[]; _redo=[]; clearTimeout(_unT); _unCur=undoSnap(); undoBtns();
   b.addEventListener('click',ntBodyClick);
@@ -745,7 +749,7 @@ function undoApply(st){
   try{ if(!sn||!en) throw 0; r.setStart(sn,x.so); r.setEnd(en,x.eo); }catch(e){ r.selectNodeContents(b); r.collapse(false); }
   const s=getSelection(); s.removeAllRanges(); s.addRange(r);
   _lastRange=r.cloneRange();
-  undoBtns(); ntQueueSave(); refreshAa();
+  undoBtns(); scanBtn(); ntQueueSave(); refreshAa();
 }
 window.ntUndo=()=>{ undoMark(); if(!_undo.length) return; _redo.push(_unCur); undoApply(_undo.pop()); };
 window.ntRedo=()=>{ undoMark(); if(!_redo.length) return; _undo.push(_unCur); undoApply(_redo.pop()); };
@@ -1059,6 +1063,117 @@ window.ntScanSave=async ()=>{
     ntToast('Scan did not save: '+((e&&e.message)||e),'err');
     SC.step='start'; scStart(); scHint('Nothing was lost. Tap Save to try again.');
   }finally{ SC.busy=false; }
+};
+
+/* ---------- download scans ----------
+   Every scanned page in the open note (<img alt="Scan">, in note order) goes into ONE PDF named after
+   the note's title. No library: the saved JPEGs are put into the PDF as they are (no re-compression),
+   one page each, the page taking the picture's proportions. PC: a normal download. iPhone / iPad: the
+   share sheet (Save to Files, Mail, Messages, Print), because iOS has no plain download from a
+   Home Screen app. */
+let _scanPdf=null, _scanBusy=false;     // last PDF built, kept so a second tap can share it on iOS
+function scanImgs(){ const b=$('nt-body'); return b?[...b.querySelectorAll('img[alt="Scan"]')].filter(i=>i.getAttribute('src')):[]; }
+function scanBtn(){ const x=$('eb-dl'); if(x) x.hidden=!scanImgs().length; }
+function scanFileName(){
+  const b=$('nt-body');
+  let t=(b&&textLines(b.innerHTML)[0])||'';
+  t=t.replace(/[\\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80).replace(/[. ]+$/,'');
+  if(!t){ const d=new Date(); t='Scan '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  return t+'.pdf';
+}
+// width / height / colour channels of a JPEG, read from its frame header; null when it is not a plain JPEG
+function jpegInfo(u8){
+  if(u8.length<4 || u8[0]!==0xFF || u8[1]!==0xD8) return null;
+  let i=2;
+  while(i+9<u8.length){
+    if(u8[i]!==0xFF){ i++; continue; }
+    const m=u8[i+1];
+    if(m===0xFF){ i++; continue; }
+    if(m===0xD8 || m===0x01 || (m>=0xD0 && m<=0xD7)){ i+=2; continue; }
+    const len=(u8[i+2]<<8)|u8[i+3];
+    if(m===0xC0 || m===0xC1 || m===0xC2) return {h:(u8[i+5]<<8)|u8[i+6], w:(u8[i+7]<<8)|u8[i+8], n:u8[i+9]};
+    if(m===0xDA || len<2) return null;
+    i+=2+len;
+  }
+  return null;
+}
+// anything that is not a plain JPEG (a PNG, an odd JPEG) is redrawn as one
+async function toJpeg(blob){
+  const url=URL.createObjectURL(blob);
+  try{
+    const im=await new Promise((ok,no)=>{ const x=new Image(); x.onload=()=>ok(x); x.onerror=()=>no(new Error('picture did not open')); x.src=url; });
+    const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight;
+    const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0);
+    const out=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9)); if(!out) throw new Error('picture did not convert');
+    return new Uint8Array(await out.arrayBuffer());
+  }finally{ URL.revokeObjectURL(url); }
+}
+function pdfFromJpegs(pages,title){
+  const enc=new TextEncoder(), parts=[], offs=[]; let pos=0;
+  const put=x=>{ const u=typeof x==='string'?enc.encode(x):x; parts.push(u); pos+=u.length; };
+  const obj=(id,body)=>{ offs[id]=pos; put(id+' 0 obj\n'); body(); put('\nendobj\n'); };
+  let hex='FEFF'; for(const ch of String(title||'')){ const c=ch.codePointAt(0); if(c<0x10000) hex+=c.toString(16).padStart(4,'0'); }
+  put('%PDF-1.4\n'); put(new Uint8Array([0x25,0xE2,0xE3,0xCF,0xD3,0x0A]));
+  const n=pages.length, kids=pages.map((p,i)=>(4+i*3)+' 0 R').join(' ');
+  obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>put('<< /Type /Pages /Count '+n+' /Kids ['+kids+'] >>'));
+  obj(3,()=>put('<< /Title <'+hex.toUpperCase()+'> /Producer (BSMP Notes) >>'));
+  pages.forEach((p,i)=>{
+    const pg=4+i*3, ct=pg+1, im=pg+2;
+    const k=792/Math.max(p.w,p.h), W=+(p.w*k).toFixed(2), H=+(p.h*k).toFixed(2);     // long side = 11 in
+    const cs=p.n===1?'/DeviceGray':p.n===4?'/DeviceCMYK':'/DeviceRGB';
+    const draw='q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q';
+    obj(pg,()=>put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /XObject << /Im0 '+im+' 0 R >> >> /Contents '+ct+' 0 R >>'));
+    obj(ct,()=>put('<< /Length '+draw.length+' >>\nstream\n'+draw+'\nendstream'));
+    obj(im,()=>{ put('<< /Type /XObject /Subtype /Image /Width '+p.w+' /Height '+p.h+' /ColorSpace '+cs+' /BitsPerComponent 8 /Filter /DCTDecode'+(p.n===4?' /Decode [1 0 1 0 1 0 1 0]':'')+' /Length '+p.bytes.length+' >>\nstream\n'); put(p.bytes); put('\nendstream'); });
+  });
+  const total=3+n*3, xref=pos;
+  put('xref\n0 '+(total+1)+'\n0000000000 65535 f \n');
+  for(let id=1;id<=total;id++) put(String(offs[id]).padStart(10,'0')+' 00000 n \n');
+  put('trailer\n<< /Size '+(total+1)+' /Root 1 0 R /Info 3 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function scanPdfFile(){
+  const srcs=scanImgs().map(i=>i.src), name=scanFileName(), key=name+'\n'+srcs.join('\n');
+  if(_scanPdf && _scanPdf.key===key) return _scanPdf.file;
+  const pages=[];
+  for(const s of srcs){
+    const r=await fetch(s); if(!r.ok) throw new Error('HTTP '+r.status);
+    const blob=await r.blob();
+    let bytes=new Uint8Array(await blob.arrayBuffer()), info=jpegInfo(bytes);
+    if(!info || !info.w || !info.h || ![1,3,4].includes(info.n)){ bytes=await toJpeg(blob); info=jpegInfo(bytes); }
+    if(!info) throw new Error('a page did not open');
+    pages.push({bytes,w:info.w,h:info.h,n:info.n});
+  }
+  const file=new File([pdfFromJpegs(pages,name.replace(/\.pdf$/,''))],name,{type:'application/pdf'});
+  _scanPdf={key,file,pages:pages.length};
+  return file;
+}
+const isIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+window.ntScanDownload=async ()=>{
+  if(_scanBusy) return;
+  const n=scanImgs().length; if(!n){ ntToast('This note has no scans.'); return; }
+  _scanBusy=true; const btn=$('eb-dl'); if(btn) btn.disabled=true;
+  try{
+    const ready=_scanPdf&&_scanPdf.file;
+    if(!ready || _scanPdf.key.split('\n').length!==n+1) ntToast('Getting the scan ready…');
+    const file=await scanPdfFile();
+    if(isIOS() && navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file], title:file.name}); }
+      catch(e){
+        if(e&&e.name==='NotAllowedError') ntToast('Ready. Tap PDF again to save it.','ok');     // iOS only opens the sheet inside a tap
+        else if(!(e&&e.name==='AbortError')) throw e;
+      }
+      return;
+    }
+    const u=URL.createObjectURL(file), a=document.createElement('a');
+    a.href=u; a.download=file.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u), 60000);
+    ntToast('Downloaded '+file.name+(n>1?' ('+n+' pages).':'.'),'ok');
+  }catch(e){
+    console.error('scan download failed',e);
+    ntToast('Scan did not download: '+((e&&e.message)||e),'err');
+  }finally{ _scanBusy=false; if(btn) btn.disabled=false; }
 };
 
 /* --- finding the page ---
