@@ -485,7 +485,8 @@ function statusChip(f){
 }
 function rowHtml(f,mode){
   const due=dueOf(f), late=due && mode==='queue' && due<todayStr();
-  const pick=(mode==='queue' && !f.orderId && !f.job)?orderMatches(f).length:0;
+  const pick=(mode==='queue' && !f.orderId)?(f.job?jobMatches(f):orderMatches(f)).length:0;
+  const noOrd=mode==='queue' && pick<2 && (!f.orderId || f.orderId==='none' || !ORD[f.orderId]) && ORDERS.length>0;
   const DUE='\u0001';   // placeholder, swapped for the (possibly red) due date after everything is escaped
   const bits=[f.customer, f.job?'Job '+f.job:'', f.po?'PO '+f.po:'', due?DUE:'', (mode==='lib' || (mode==='queue' && qSort!=='mat'))?[f.material,f.thick].filter(Boolean).join(' '):'', dims(f), f.note].filter(Boolean).map(x=>x===DUE?(late?'<b style="color:var(--red)">Due '+esc(fmtDue(due))+'</b>':'Due '+esc(fmtDue(due))):esc(String(x).replace(/\u0001/g,''))).join(' · ');
   let act='';
@@ -493,7 +494,7 @@ function rowHtml(f,mode){
   else if(mode==='cut') act='<button class="btn sm" onclick="event.stopPropagation();lzUncut(\''+f.id+'\')"><i class="ti ti-arrow-back-up"></i> Put back</button>';
   else act=(f.status==='queue'?'':'<button class="btn sm primary" onclick="event.stopPropagation();lzSend(\''+f.id+'\')"><i class="ti ti-bolt"></i> Send to laser</button>')+'<button class="btn sm" onclick="event.stopPropagation();lzDownload(\''+f.id+'\',true)"><i class="ti ti-download"></i></button>';
   const need=(mode==='queue' && (!f.customer || !f.material || !f.thick))?'<span class="chip dl" title="Customer, material or thickness is missing. Click the row to fill it in."><i class="ti ti-alert-circle"></i> Needs details</span>':'';
-  const chip=need+(pick>1?'<span class="chip new" title="More than one open order has this part. Click the row to choose."><i class="ti ti-list-search"></i> Pick order ('+pick+')</span>':'')+(mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f));
+  const chip=need+(pick>1?'<span class="chip new" title="More than one open order has this part. Click the row to choose."><i class="ti ti-list-search"></i> Pick order ('+pick+')</span>':'')+(noOrd?'<span class="chip dl" title="Not linked to an open order, so a cut here will not update the Orders app. Click the row to link it."><i class="ti ti-unlink"></i> No order</span>':'')+(mode==='lib'?(f.status==='queue'?'<span class="chip new">In To Cut</span>':(f.cutAt?'<span class="chip old">Last cut '+esc(fmtWhen(f.cutAt))+'</span>':'')):statusChip(f));
   return '<div class="row" onclick="lzOpen(\''+f.id+'\')">'
     +'<div style="min-width:0;display:flex;gap:12px;align-items:center">'+thumbHtml(f)+'<div style="min-width:0;flex:1"><div class="pn">'+esc(f.part||f.name)+(f.rev?'<span class="rev">Rev '+esc(f.rev)+'</span>':'')+'</div>'
     +'<div class="meta">'+chip+bits+'</div></div></div>'
@@ -575,6 +576,14 @@ function orderMatches(f){
     return names.some(n=> n===op || n===od || (op.length>=4 && n.includes(op)) || (od.length>=6 && n.includes(od)) || (n.length>=5 && (op.includes(n) || od.includes(n))));
   });
 }
+// open orders with the file's job number; when several share it, the part name narrows it down
+function jobMatches(f){
+  const j=sq(f.job); if(!j) return [];
+  const hits=ORDERS.filter(o=>sq(o.job)===j);
+  if(hits.length<2) return hits;
+  const ids=new Set(orderMatches(f).map(o=>o.id)), both=hits.filter(o=>ids.has(o.id));
+  return both.length?both:hits;
+}
 function orderLabel(o){ return [o.job&&('Job '+o.job), o.po&&('PO '+o.po), o.customer, o.part||o.desc, o.qty?('qty '+o.qty):'', o.due?('due '+fmtDue(o.due)):''].filter(Boolean).join(' · '); }
 function orderPatch(f,o){ return {orderId:o.id, job:String(o.job||''), po:String(o.po||''), due:String(o.due||''), qty:String(f.qty||'')||String(o.qty==null?'':o.qty), customer:f.customer||String(o.customer||'')}; }
 // a waiting file with no job number and exactly one matching open order is filled in by itself
@@ -582,8 +591,9 @@ const _autoTried={};
 async function orderAutoMatch(){
   if(!ORDERS.length || !LZ_USER) return;
   for(const f of live()){
-    if(f.status!=='queue' || f.replacedBy || f.orderId || f.job) continue;
-    const m=orderMatches(f); if(m.length!==1) continue;
+    if(f.status!=='queue' || f.replacedBy || f.orderId) continue;
+    // a job number typed on the file names its order by itself; without one, go by customer + part
+    const m=f.job?jobMatches(f):orderMatches(f); if(m.length!==1) continue;
     const k=f.id+'|'+m[0].id; if(_autoTried[k]) continue; _autoTried[k]=1;
     try{ await window.lzUpdate('laser/files/'+f.id, clean(orderPatch(f,m[0]))); }catch(e){ console.warn('order auto-match failed',f.name,e); }
   }
@@ -611,7 +621,7 @@ function orderSectionHtml(f){
     h+='<div class="hist"><span>'+(o?esc(orderLabel(o))+' · '+esc(o.status||''):'Job '+esc(f.job||'')+(f.po?' · PO '+esc(f.po):'')+' · no longer an open order')+'</span><span class="sp"></span><button class="btn sm" onclick="lzUnlinkOrder(\''+f.id+'\')">Unlink</button></div>';
     return h+'<div style="height:14px"></div>';
   }
-  const m=orderMatches(f);
+  const jm=jobMatches(f), m=jm.length?jm:orderMatches(f);
   if(m.length) h+='<div class="muted" style="font-size:12.5px;margin-bottom:2px">'+(m.length===1?'One open order has this part:':m.length+' open orders have this part. Choose one:')+'</div>'+m.slice(0,8).map(x=>orderRowHtml(x,f.id)).join('');
   else h+='<div class="muted" style="font-size:12.5px;margin-bottom:6px">'+(ORDERS.length?'No open order matches this part.':'Open orders have not loaded.')+'</div>';
   h+='<input class="in" style="margin-top:8px" placeholder="Find an open order: job, PO, customer or part" value="'+esc(_oq)+'" oninput="lzOrderSearch(this.value)"><div id="dw-ofound">'+orderFoundHtml()+'</div>';
@@ -660,7 +670,9 @@ async function orderStepApply(oid, delta, markDone, undoDone){
 }
 // what the Mark cut box says about the order, and whether "Laser step finished" starts ticked
 function cutOrderInfo(f){
-  const o=(f.orderId && f.orderId!=='none')?ORD[f.orderId]:null;
+  let o=(f.orderId && f.orderId!=='none')?ORD[f.orderId]:null;
+  // not linked yet: one open order with this job number (or, with no job, this part) is taken as the order
+  if(!o && !f.orderId){ const m=f.job?jobMatches(f):orderMatches(f); if(m.length===1) o=m[0]; }
   if(!o) return {o:null, text:(f.orderId && f.orderId!=='none')?'The linked order is no longer open, so the Orders app is not updated.':'Not linked to an order, so the Orders app is not updated.'};
   const lbl=o.job?'Job '+o.job:'PO '+(o.po||'');
   if(!o.laser) return {o:null, text:lbl+' has no Laser step, so the Orders app is not updated.'};
@@ -698,13 +710,14 @@ window.lzCutGo=async (id)=>{
   if(raw==='' || !Number.isInteger(n) || n<0){ $('m-cuterr').textContent='Type how many parts were cut (a whole number).'; $('m-cutqty').focus(); return; }
   const btn=$('m-cutgo'); if(btn.disabled) return; btn.disabled=true;
   const note=$('m-cutnote').value.trim(), at=Date.now(), lid='c_'+at.toString(36)+Math.floor(Math.random()*1e5).toString(36);
+  const info=cutOrderInfo(f), linkId=info.o?info.o.id:((f.orderId && f.orderId!=='none')?f.orderId:'');
   try{
     await dbSet('laser/cutLog/'+lid,{id:lid,fileId:id,name:f.name||'',part:f.part||'',rev:f.rev||'',customer:f.customer||'',material:f.material||'',thick:f.thick||'',
-      job:f.job||'',po:f.po||'',orderId:(f.orderId && f.orderId!=='none')?f.orderId:'',qtyOrdered:parseInt(f.qty,10)>0?parseInt(f.qty,10):'',qtyCut:n,note:note,at:at,by:me()});
-    await dbUpdate('laser/files/'+id,{status:'done',cutAt:at,cutBy:me(),cutQty:n,cutLogId:lid,cuts:(+f.cuts||0)+1});
+      job:f.job||'',po:f.po||'',orderId:linkId,qtyOrdered:parseInt(f.qty,10)>0?parseInt(f.qty,10):'',qtyCut:n,note:note,at:at,by:me()});
+    await dbUpdate('laser/files/'+id,{status:'done',cutAt:at,cutBy:me(),cutQty:n,cutLogId:lid,cuts:(+f.cuts||0)+1, ...((info.o && !f.orderId)?{orderId:info.o.id,job:String(f.job||info.o.job||''),po:String(info.o.po||f.po||''),due:String(info.o.due||f.due||'')}:{})});
   }catch(e){ btn.disabled=false; return; }
   // then the order's Laser step; the log line keeps what was added so Put back can take it off again
-  const info=cutOrderInfo(f), cb=$('m-cutdone'), wantDone=!!(cb && cb.checked);
+  const cb=$('m-cutdone'), wantDone=!!(cb && cb.checked);
   let ordMsg='';
   if(info.o && (n>0 || wantDone)){
     try{
