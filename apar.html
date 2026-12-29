@@ -472,7 +472,7 @@ body{margin:0;font-family:'Hanken Grotesk',-apple-system,Segoe UI,Arial,sans-ser
 .lw-top .dep-calc{margin-bottom:0;flex:1 1 300px}
 .lw-src{font-size:12px;padding:6px 8px;border:1px solid var(--border);font-family:inherit;background:#fff;color:var(--text);margin-top:8px;width:100%}
 .lw-list{background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden}
-.lw-head,.lw-row{display:grid;grid-template-columns:minmax(76px,1.2fr) minmax(84px,1fr) 54px minmax(96px,1.1fr) 112px 92px 92px 22px;gap:8px;align-items:center;padding:9px 14px}
+.lw-head,.lw-row{display:grid;grid-template-columns:minmax(76px,1.2fr) minmax(84px,1fr) 54px minmax(96px,1.1fr) 112px 88px 88px 92px 22px;gap:8px;align-items:center;padding:9px 14px}
 .lw-duecell{display:flex;flex-direction:column;gap:2px;min-width:0}
 .lw-due{width:100%;min-width:0;border:1px solid var(--border);background:#fff;font-size:11.5px;font-weight:700;font-family:inherit;padding:5px 3px;color:var(--text)}
 .lw-due:focus{outline:none;border-color:var(--navy)}
@@ -497,6 +497,7 @@ body{margin:0;font-family:'Hanken Grotesk',-apple-system,Segoe UI,Arial,sans-ser
 .lw-sched small.lw-bill.diff{color:var(--amber)}
 .lw-chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;font-size:11.5px;font-weight:700;font-family:inherit;padding:5px 6px;border:1px solid var(--border);background:#fff;color:var(--text3);cursor:pointer;white-space:nowrap}
 .lw-chip.on-notice{color:var(--red);background:#fbeceb;border-color:#a32d2d44}
+.lw-chip.on-plan{color:var(--amber);background:#BA75170d;border-color:#BA751744}
 .lw-chip.on-conf{color:#1f7d57;background:#e7f4ee;border-color:#1f7d5744}
 .lw-acctcell{display:flex;flex-direction:column;gap:2px;min-width:0}
 .lw-acctno{border:1px solid transparent;background:transparent;font-size:10.5px;font-family:inherit;padding:2px 7px;color:var(--text3);min-width:0;width:100%}
@@ -1663,6 +1664,7 @@ const PAGE_HELP={
     <ul><li>Each row is one LADWP account. Type its <b>New charge</b> and a <b>Multiplier</b> (how many bills' worth to pay). <b>Scheduled payment</b> = New charge &times; Multiplier.</li>
     <li>Pick each account's <b>Due date</b> from its bill. The line under it counts the days left &mdash; amber inside a week, red once it is past due. When you send the plan to Cash Flow, the bill carries that due date.</li>
     <li>Flag an account that has a <b>Disconnect notice</b> &mdash; it gets a red edge so it stands out while you decide where the money goes.</li>
+    <li>Click <b>Repayment plan</b> to mark an account that is on an LADWP repayment plan. It is a note only &mdash; it does not change any amount.</li>
     <li><b>Payment confirmed</b> ticks itself when LADWP's "thanks for using our online payment service" email arrives. The email is matched by its <b>Account Number</b> &mdash; the small field under each account name. The first time, if that field is empty, a payment whose amount equals exactly one unconfirmed row's Scheduled payment is matched to that row and its account number is filled in for you. The confirmation number and date show under the tick.</li>
     <li>The page looks for those emails when you open it, every couple of minutes while it's open, and when you press <b>Check email</b>. Only emails since the round started count. You can still tick or untick by hand; an email you've unticked won't tick it again.</li>
     <li><b>Available balance</b> follows the <b>Utilities</b> account's balance from Cash Flow &mdash; update it there and it changes here. Use the dropdown under it to follow a different account or to type an amount instead.</li>
@@ -4703,6 +4705,7 @@ function renderLadwp(){
       <div class="lw-sched" id="lw-sched-${r.id}">${lwSchedHtml(r)}</div>
       <div class="lw-duecell"><input class="lw-due" type="date" value="${esc(r.due||'')}" title="The due date on this account's LADWP bill" onchange="lwSave('${r.id}','due',this.value)"><div id="lw-due-${r.id}">${lwDueHtml(r)}</div></div>
       <button class="lw-chip${r.notice?' on-notice':''}" onclick="lwToggle('${r.id}','notice')" title="Click to change">${r.notice?'<i class="ti ti-alert-triangle"></i> Notice':'No notice'}</button>
+      <button class="lw-chip${r.plan?' on-plan':''}" onclick="lwToggle('${r.id}','plan')" title="Is this account on an LADWP repayment plan? Click to change">${r.plan?'<i class="ti ti-calendar-dollar"></i> On plan':'No plan'}</button>
       <div class="lw-confcell"><button class="lw-chip${r.confirmed?' on-conf':''}" onclick="lwToggle('${r.id}','confirmed')" title="Click to change">${r.confirmed?'<i class="ti ti-check"></i> Confirmed':'Not yet'}</button>${lwConfInfoHtml(r)}</div>
       <span class="dep-del" onclick="lwDel('${r.id}')" title="Remove account"><i class="ti ti-trash"></i></span>
     </div>`;
@@ -4718,7 +4721,7 @@ function renderLadwp(){
       </div>
     </div>
     <div class="lw-list">
-      <div class="lw-head"><span>Account</span><span class="r">New charge</span><span class="r">Multiplier</span><span class="r">Scheduled payment</span><span>Due date</span><span>Disconnect notice</span><span>Payment confirmed</span><span></span></div>
+      <div class="lw-head"><span>Account</span><span class="r">New charge</span><span class="r">Multiplier</span><span class="r">Scheduled payment</span><span>Due date</span><span>Disconnect notice</span><span>Repayment plan</span><span>Payment confirmed</span><span></span></div>
       ${rows.length?rows.map(row).join(''):!_lwLoaded?`<div class="acct-empty" style="padding:16px"><i class="ti ti-loader"></i> Loading your plan…</div>`:`<div class="acct-empty" style="padding:16px">No LADWP accounts yet. Add them one at a time, or load the four from your payment-schedule spreadsheet.</div>`}
       <div class="lw-sum" id="lw-sum">${lwSumHtml()}</div>
     </div>
@@ -4858,7 +4861,7 @@ window.lwNextRound=()=>{
 let _lwLoaded=false;
 const lwArr=v=>Array.isArray(v)?v.filter(Boolean):Object.values(v||{}).filter(Boolean);   // RTDB may hand a list back as an object
 function lwSnapLines(){
-  return lwRows().filter(r=>r.billId).map(r=>({label:r.label||'',acctNo:r.acctNo||'',charge:Number(r.charge)||0,mult:Number(r.mult)||0,notice:!!r.notice,
+  return lwRows().filter(r=>r.billId).map(r=>({label:r.label||'',acctNo:r.acctNo||'',charge:Number(r.charge)||0,mult:Number(r.mult)||0,notice:!!r.notice,plan:!!r.plan,
     conf:(r.confirmInfo&&r.confirmInfo.conf)||'',confAt:(r.confirmInfo&&Number(r.confirmInfo.at))||0,billId:r.billId}));
 }
 function lwRoundId(lines){ return 'r_'+lines.map(l=>l.billId).sort()[0]; }
@@ -4906,7 +4909,7 @@ function lwLogHtml(){
     const wds=[...new Set(lines.map(l=>l.withdrawn).filter(Boolean))].sort();
     const when=wds.length?(wds.length===1?fmtDate(wds[0]):fmtDate(wds[0])+' \u2013 '+fmtDate(wds[wds.length-1])):md(e.at);
     const trs=lines.map(l=>`<tr>
-        <td><b>${esc(l.label||'(unnamed)')}</b>${l.acctNo?` <span class="mut">acct ${esc(l.acctNo)}</span>`:''}${l.notice?` <span class="ntc">disconnect notice</span>`:''}</td>
+        <td><b>${esc(l.label||'(unnamed)')}</b>${l.acctNo?` <span class="mut">acct ${esc(l.acctNo)}</span>`:''}${l.notice?` <span class="ntc">disconnect notice</span>`:''}${l.plan?` <span class="mut">repayment plan</span>`:''}</td>
         <td class="r mut">${fmtMoney(Number(l.charge)||0)} \u00d7 ${Number(l.mult)||0}</td>
         <td class="r mut">${l.conf?`conf. #${esc(l.conf)}${l.confAt?' \u00b7 '+md(l.confAt):''}`:'no confirmation email'}</td>
         <td class="r mut">${l.withdrawn?'withdrawn '+fmtDate(l.withdrawn):''}</td>
